@@ -1,0 +1,6 @@
+[submodule "simulators/ns3"]
+	path = simulators/ns3
+	url = git@github.com:andreicezar/adropt-ns3.git
+[submodule "simulators/flora"]
+	path = simulators/flora
+	url = git@github.com:andreicezar/FLoRa_dev.git
