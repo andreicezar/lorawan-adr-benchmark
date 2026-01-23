@@ -1,0 +1,177 @@
+"""
+Loader for Base Scenario (1 ED -> 1 GW).
+
+Expected CSV columns:
+  distance, sf, tp, sent, received, plr, der [, z_ed]
+"""
+
+from pathlib import Path
+from typing import List, Dict, Optional
+import pandas as pd
+import numpy as np
+
+from .common import (
+    discover_files, filter_summary_files, filter_rssi_snr_files,
+    group_by_model, load_and_merge_rssi_snr, parse_filename,
+    safe_int, safe_float
+)
+
+
+class BaseLoader:
+    """
+    Loader for Base scenario: single ED to single GW.
+    
+    This scenario measures coverage and link quality without interference.
+    
+    Parameters varied: distance (d), spreading factor (SF), transmit power (TP)
+    """
+    
+    REQUIRED_COLUMNS = ['distance', 'sf', 'tp', 'sent', 'received']
+    OPTIONAL_COLUMNS = ['plr', 'der', 'z_ed']
+    
+    def __init__(self, input_path: Path):
+        self.input_path = Path(input_path)
+        self.rssi_snr_data: Dict[tuple, Dict] = {}
+        self._df: Optional[pd.DataFrame] = None
+        self._models: List[str] = []
+    
+    def load(self) -> pd.DataFrame:
+        """
+        Load all base scenario data from input path.
+        
+        Returns:
+            DataFrame with columns: distance, sf, tp, sent, received, plr, der,
+                                   model, rssi_dbm (if available), snr_db (if available)
+        """
+        # Discover files
+        all_files = discover_files(self.input_path, "*.csv")
+        summary_files = filter_summary_files(all_files)
+        rssi_snr_files = filter_rssi_snr_files(all_files)
+        
+        print(f"Found {len(summary_files)} summary files")
+        print(f"Found {len(rssi_snr_files)} RSSI/SNR files")
+        
+        # Load RSSI/SNR data first
+        if rssi_snr_files:
+            self.rssi_snr_data = load_and_merge_rssi_snr(rssi_snr_files)
+            print(f"Loaded RSSI/SNR data for {len(self.rssi_snr_data)} configurations")
+        
+        # Group by model and load
+        grouped = group_by_model(summary_files)
+        self._models = list(grouped.keys())
+        
+        if not grouped:
+            print("[warn] No summary files found matching expected pattern")
+            return pd.DataFrame()
+        
+        frames = []
+        for model, files in grouped.items():
+            for f in files:
+                try:
+                    df = self._load_single_file(f, model)
+                    if df is not None and not df.empty:
+                        frames.append(df)
+                except Exception as e:
+                    print(f"[skip] {f.name}: {e}")
+        
+        if not frames:
+            return pd.DataFrame()
+        
+        self._df = pd.concat(frames, ignore_index=True)
+        print(f"Loaded {len(self._df)} rows total")
+        
+        return self._df
+    
+    def _load_single_file(self, path: Path, model: str) -> Optional[pd.DataFrame]:
+        """Load a single CSV file."""
+        df = pd.read_csv(path)
+        
+        # Check required columns
+        missing = [c for c in self.REQUIRED_COLUMNS if c not in df.columns]
+        if missing:
+            # Try alternate column names
+            if 'distance_m' in df.columns and 'distance' in missing:
+                df['distance'] = df['distance_m']
+                missing.remove('distance')
+            if missing:
+                raise ValueError(f"Missing columns: {missing}")
+        
+        # Convert types
+        df['distance'] = df['distance'].apply(safe_int)
+        df['sf'] = df['sf'].apply(safe_int)
+        df['tp'] = df['tp'].apply(safe_int)
+        df['sent'] = df['sent'].apply(safe_int)
+        df['received'] = df['received'].apply(safe_int)
+        
+        # Compute derived metrics if missing
+        if 'plr' not in df.columns or df['plr'].isna().all():
+            df['plr'] = ((df['sent'] - df['received']) / df['sent'] * 100).fillna(0)
+        else:
+            df['plr'] = df['plr'].apply(safe_float)
+        
+        if 'der' not in df.columns or df['der'].isna().all():
+            df['der'] = (df['received'] / df['sent']).fillna(0)
+        else:
+            df['der'] = df['der'].apply(safe_float)
+        
+        # Add model
+        df['model'] = model
+        
+        # Add RSSI/SNR if available
+        if self.rssi_snr_data:
+            df = self._attach_rssi_snr(df, model)
+        
+        # Add source file
+        df['__source__'] = path.name
+        
+        return df
+    
+    def _attach_rssi_snr(self, df: pd.DataFrame, model: str) -> pd.DataFrame:
+        """Attach RSSI/SNR data to dataframe."""
+        rssi_values = []
+        snr_values = []
+        
+        for _, row in df.iterrows():
+            key = (model, int(row['sf']), int(row['tp']), int(row['distance']))
+            if key in self.rssi_snr_data:
+                rssi_values.append(self.rssi_snr_data[key].get('avg_rssi', np.nan))
+                snr_values.append(self.rssi_snr_data[key].get('avg_snr', np.nan))
+            else:
+                rssi_values.append(np.nan)
+                snr_values.append(np.nan)
+        
+        df['rssi_dbm'] = rssi_values
+        df['snr_db'] = snr_values
+        
+        return df
+    
+    @property
+    def models(self) -> List[str]:
+        """Get list of propagation models found."""
+        return self._models
+    
+    @property
+    def dataframe(self) -> Optional[pd.DataFrame]:
+        """Get loaded dataframe."""
+        return self._df
+    
+    def get_model_data(self, model: str) -> pd.DataFrame:
+        """Get data for a specific model."""
+        if self._df is None:
+            return pd.DataFrame()
+        return self._df[self._df['model'] == model].copy()
+    
+    def summary(self) -> Dict:
+        """Get summary statistics."""
+        if self._df is None or self._df.empty:
+            return {}
+        
+        return {
+            'total_rows': len(self._df),
+            'models': self._models,
+            'sf_range': (self._df['sf'].min(), self._df['sf'].max()),
+            'tp_range': (self._df['tp'].min(), self._df['tp'].max()),
+            'distance_range': (self._df['distance'].min(), self._df['distance'].max()),
+            'has_rssi': 'rssi_dbm' in self._df.columns and self._df['rssi_dbm'].notna().any(),
+            'has_snr': 'snr_db' in self._df.columns and self._df['snr_db'].notna().any(),
+        }

@@ -1,0 +1,648 @@
+.
+├── README.md
+├── analysis
+│   ├── flora
+│   │   └── lora_analysis
+│   │       ├── README.md
+│   │       ├── __init__.py
+│   │       ├── __main__.py
+│   │       ├── cli.py
+│   │       ├── config.py
+│   │       ├── core.py
+│   │       ├── exporters
+│   │       │   ├── __init__.py
+│   │       │   ├── __pycache__
+│   │       │   │   ├── __init__.cpython-310.pyc
+│   │       │   │   ├── csv_export.cpython-310.pyc
+│   │       │   │   └── markdown_export.cpython-310.pyc
+│   │       │   ├── csv_export.py
+│   │       │   └── markdown_export.py
+│   │       ├── loaders
+│   │       │   ├── __init__.py
+│   │       │   ├── __pycache__
+│   │       │   │   ├── __init__.cpython-310.pyc
+│   │       │   │   ├── base_loader.cpython-310.pyc
+│   │       │   │   ├── capture_loader.cpython-310.pyc
+│   │       │   │   ├── collision_loader.cpython-310.pyc
+│   │       │   │   └── common.cpython-310.pyc
+│   │       │   ├── base_loader.py
+│   │       │   ├── capture_loader.py
+│   │       │   ├── collision_loader.py
+│   │       │   └── common.py
+│   │       ├── metrics
+│   │       │   ├── __init__.py
+│   │       │   ├── __pycache__
+│   │       │   │   ├── __init__.cpython-310.pyc
+│   │       │   │   ├── capture.cpython-310.pyc
+│   │       │   │   ├── collision.cpython-310.pyc
+│   │       │   │   └── common.cpython-310.pyc
+│   │       │   ├── capture.py
+│   │       │   ├── collision.py
+│   │       │   └── common.py
+│   │       ├── plots
+│   │       │   ├── __init__.py
+│   │       │   ├── __pycache__
+│   │       │   │   ├── __init__.cpython-310.pyc
+│   │       │   │   ├── distributions.cpython-310.pyc
+│   │       │   │   ├── heatmaps.cpython-310.pyc
+│   │       │   │   └── lineplots.cpython-310.pyc
+│   │       │   ├── comparison.py
+│   │       │   ├── distributions.py
+│   │       │   ├── heatmaps.py
+│   │       │   └── lineplots.py
+│   │       └── requirements.txt
+│   └── ns3
+│       └── lora_analysis
+│           ├── README.md
+│           ├── __init__.py
+│           ├── __main__.py
+│           ├── cli.py
+│           ├── config.py
+│           ├── core.py
+│           ├── exporters
+│           │   ├── __init__.py
+│           │   ├── __pycache__
+│           │   │   ├── __init__.cpython-310.pyc
+│           │   │   ├── csv_export.cpython-310.pyc
+│           │   │   └── markdown_export.cpython-310.pyc
+│           │   ├── csv_export.py
+│           │   └── markdown_export.py
+│           ├── loaders
+│           │   ├── __init__.py
+│           │   ├── __pycache__
+│           │   │   ├── __init__.cpython-310.pyc
+│           │   │   ├── base_loader.cpython-310.pyc
+│           │   │   ├── capture_loader.cpython-310.pyc
+│           │   │   ├── collision_loader.cpython-310.pyc
+│           │   │   └── common.cpython-310.pyc
+│           │   ├── base_loader.py
+│           │   ├── capture_loader.py
+│           │   ├── collision_loader.py
+│           │   └── common.py
+│           ├── metrics
+│           │   ├── __init__.py
+│           │   ├── __pycache__
+│           │   │   ├── __init__.cpython-310.pyc
+│           │   │   ├── capture.cpython-310.pyc
+│           │   │   ├── collision.cpython-310.pyc
+│           │   │   └── common.cpython-310.pyc
+│           │   ├── capture.py
+│           │   ├── collision.py
+│           │   └── common.py
+│           ├── plots
+│           │   ├── __init__.py
+│           │   ├── __pycache__
+│           │   │   ├── __init__.cpython-310.pyc
+│           │   │   ├── comparison.cpython-310.pyc
+│           │   │   ├── distributions.cpython-310.pyc
+│           │   │   ├── heatmaps.cpython-310.pyc
+│           │   │   └── lineplots.cpython-310.pyc
+│           │   ├── comparison.py
+│           │   ├── distributions.py
+│           │   ├── heatmaps.py
+│           │   └── lineplots.py
+│           └── requirements.txt
+├── docs
+│   └── reproducibility.md
+├── lorawan-adr-benchmark.txt
+├── overlays
+│   └── flora
+│       └── simulations
+│           ├── General-avg.anf
+│           ├── cloudDelays.xml
+│           ├── complete_export_all_scenarios.sh
+│           ├── energyConsumptionParameters.xml
+│           ├── examples
+│           │   ├── n100-gw1.ini
+│           │   ├── n1000-gw1-ADR.ini
+│           │   ├── n1000-gw1-noADR.ini
+│           │   ├── n1000-gw2.ini
+│           │   ├── omnetpp-scenario-base-short.ini
+│           │   ├── omnetpp-scenario-base.ini
+│           │   ├── omnetpp-scenario-capture.ini
+│           │   └── omnetpp-scenario-collision.ini
+│           ├── integrated_run_and_export.sh
+│           ├── omnetpp.ini
+│           ├── package.ned
+│           ├── run_example_networks.sh
+│           ├── run_flora_scenario.sh
+│           └── run_omnet_and_analyze.sh
+├── scripts
+│   └── ns3
+│       ├── analyze-ns3-lorawan.py
+│       ├── analyze_ns3_lorawan_base.py
+│       ├── analyze_ns3_scenario_01.py
+│       ├── analyze_ns3_scenario_02.py
+│       ├── analyze_ns3_scenario_03.py
+│       ├── analyze_ns3_scenario_05.py
+│       ├── analyze_ns3_scenario_06.py
+│       ├── analyze_ns3_scenario_07.py
+│       ├── analyze_ns3_scenario_08.py
+│       └── scratch
+│           └── identical-scenarios
+│               ├── ENERGY_CONFIG_USAGE.md
+│               ├── cloudDelays.xml
+│               ├── energyConsumptionParameters.xml
+│               ├── run.sh
+│               ├── run_parallel.sh
+│               └── simulation-file.cc
+└── simulators
+    ├── flora
+    │   └── src
+    │       ├── LoRa
+    │       │   ├── LoRaGWMac.cc
+    │       │   ├── LoRaGWMac.h
+    │       │   ├── LoRaGWMac.ned
+    │       │   ├── LoRaGWNic.ned
+    │       │   ├── LoRaGWRadio.cc
+    │       │   ├── LoRaGWRadio.h
+    │       │   ├── LoRaGWRadio.ned
+    │       │   ├── LoRaMac.cc
+    │       │   ├── LoRaMac.h
+    │       │   ├── LoRaMac.ned
+    │       │   ├── LoRaMacControlInfo.msg
+    │       │   ├── LoRaMacControlInfo_m.cc
+    │       │   ├── LoRaMacControlInfo_m.h
+    │       │   ├── LoRaMacFrame.msg
+    │       │   ├── LoRaMacFrame_m.cc
+    │       │   ├── LoRaMacFrame_m.h
+    │       │   ├── LoRaNic.ned
+    │       │   ├── LoRaRadio.cc
+    │       │   ├── LoRaRadio.h
+    │       │   ├── LoRaRadio.ned
+    │       │   ├── LoRaTagInfo.msg
+    │       │   ├── LoRaTagInfo_m.cc
+    │       │   ├── LoRaTagInfo_m.h
+    │       │   ├── NetworkServerApp.cc
+    │       │   ├── NetworkServerApp.h
+    │       │   ├── NetworkServerApp.ned
+    │       │   ├── PacketForwarder.cc
+    │       │   ├── PacketForwarder.h
+    │       │   └── PacketForwarder.ned
+    │       ├── LoRaApp
+    │       │   ├── LoRaAppPacket.msg
+    │       │   ├── LoRaAppPacket_m.cc
+    │       │   ├── LoRaAppPacket_m.h
+    │       │   ├── SimpleLoRaApp.cc
+    │       │   ├── SimpleLoRaApp.h
+    │       │   └── SimpleLoRaApp.ned
+    │       ├── LoRaEnergyModules
+    │       │   ├── LoRaEnergyConsumer.cc
+    │       │   ├── LoRaEnergyConsumer.h
+    │       │   └── LoRaEnergyConsumer.ned
+    │       ├── LoRaPhy
+    │       │   ├── LoRaAnalogModel.cc
+    │       │   ├── LoRaAnalogModel.h
+    │       │   ├── LoRaAnalogModel.ned
+    │       │   ├── LoRaBandListening.cc
+    │       │   ├── LoRaBandListening.h
+    │       │   ├── LoRaHataOkumura.cc
+    │       │   ├── LoRaHataOkumura.h
+    │       │   ├── LoRaHataOkumura.ned
+    │       │   ├── LoRaLogNormalShadowing.cc
+    │       │   ├── LoRaLogNormalShadowing.h
+    │       │   ├── LoRaLogNormalShadowing.ned
+    │       │   ├── LoRaMedium.cc
+    │       │   ├── LoRaMedium.h
+    │       │   ├── LoRaMedium.ned
+    │       │   ├── LoRaMediumCache.cc
+    │       │   ├── LoRaMediumCache.h
+    │       │   ├── LoRaMediumCache.ned
+    │       │   ├── LoRaModulation.cc
+    │       │   ├── LoRaModulation.h
+    │       │   ├── LoRaNeighborCache.cc
+    │       │   ├── LoRaNeighborCache.h
+    │       │   ├── LoRaNeighborCache.ned
+    │       │   ├── LoRaPathLossOulu.cc
+    │       │   ├── LoRaPathLossOulu.h
+    │       │   ├── LoRaPathLossOulu.ned
+    │       │   ├── LoRaPhyPreamble.msg
+    │       │   ├── LoRaPhyPreamble_m.cc
+    │       │   ├── LoRaPhyPreamble_m.h
+    │       │   ├── LoRaRadioControlInfo.msg
+    │       │   ├── LoRaRadioControlInfo_m.cc
+    │       │   ├── LoRaRadioControlInfo_m.h
+    │       │   ├── LoRaReceiver.cc
+    │       │   ├── LoRaReceiver.h
+    │       │   ├── LoRaReceiver.ned
+    │       │   ├── LoRaReception.cc
+    │       │   ├── LoRaReception.h
+    │       │   ├── LoRaTransmission.cc
+    │       │   ├── LoRaTransmission.h
+    │       │   ├── LoRaTransmitter.cc
+    │       │   ├── LoRaTransmitter.h
+    │       │   └── LoRaTransmitter.ned
+    │       ├── LoraNode
+    │       │   ├── LoRaGW.ned
+    │       │   └── LoRaNode.ned
+    │       ├── Makefile
+    │       ├── libflora.so
+    │       ├── package.ned
+    │       └── run_flora
+    └── ns3
+        ├── lorawan
+        │   ├── CMakeLists.txt
+        │   ├── LICENSE
+        │   ├── NS3-VERSION
+        │   ├── README.md
+        │   ├── VERSION
+        │   ├── doc
+        │   │   ├── figures
+        │   │   │   ├── lorawan-topology.pdf
+        │   │   │   └── lorawan-topology.png
+        │   │   └── lorawan.rst
+        │   ├── examples
+        │   │   ├── CMakeLists.txt
+        │   │   ├── adr-example.cc
+        │   │   ├── aloha-throughput.cc
+        │   │   ├── complete-network-example.cc
+        │   │   ├── frame-counter-update.cc
+        │   │   ├── lorawan-energy-model-example.cc
+        │   │   ├── network-server-example.cc
+        │   │   ├── parallel-reception-example.cc
+        │   │   └── simple-network-example.cc
+        │   ├── experiments
+        │   │   └── aloha
+        │   │       ├── Aloha.ipynb
+        │   │       ├── poetry.lock
+        │   │       └── pyproject.toml
+        │   ├── helper
+        │   │   ├── forwarder-helper.cc
+        │   │   ├── forwarder-helper.h
+        │   │   ├── lora-helper.cc
+        │   │   ├── lora-helper.h
+        │   │   ├── lora-packet-tracker.cc
+        │   │   ├── lora-packet-tracker.h
+        │   │   ├── lora-phy-helper.cc
+        │   │   ├── lora-phy-helper.h
+        │   │   ├── lora-radio-energy-model-helper.cc
+        │   │   ├── lora-radio-energy-model-helper.h
+        │   │   ├── lorawan-mac-helper.cc
+        │   │   ├── lorawan-mac-helper.h
+        │   │   ├── network-server-helper.cc
+        │   │   ├── network-server-helper.h
+        │   │   ├── one-shot-sender-helper.cc
+        │   │   ├── one-shot-sender-helper.h
+        │   │   ├── periodic-sender-helper.cc
+        │   │   └── periodic-sender-helper.h
+        │   ├── model
+        │   │   ├── adr-component.cc
+        │   │   ├── adr-component.h
+        │   │   ├── building-penetration-loss.cc
+        │   │   ├── building-penetration-loss.h
+        │   │   ├── class-a-end-device-lorawan-mac.cc
+        │   │   ├── class-a-end-device-lorawan-mac.h
+        │   │   ├── correlated-shadowing-propagation-loss-model.cc
+        │   │   ├── correlated-shadowing-propagation-loss-model.h
+        │   │   ├── end-device-lora-phy.cc
+        │   │   ├── end-device-lora-phy.h
+        │   │   ├── end-device-lorawan-mac.cc
+        │   │   ├── end-device-lorawan-mac.h
+        │   │   ├── end-device-status.cc
+        │   │   ├── end-device-status.h
+        │   │   ├── forwarder.cc
+        │   │   ├── forwarder.h
+        │   │   ├── gateway-lora-phy.cc
+        │   │   ├── gateway-lora-phy.h
+        │   │   ├── gateway-lorawan-mac.cc
+        │   │   ├── gateway-lorawan-mac.h
+        │   │   ├── gateway-status.cc
+        │   │   ├── gateway-status.h
+        │   │   ├── hex-grid-position-allocator.cc
+        │   │   ├── hex-grid-position-allocator.h
+        │   │   ├── logical-lora-channel-helper.cc
+        │   │   ├── logical-lora-channel-helper.h
+        │   │   ├── logical-lora-channel.cc
+        │   │   ├── logical-lora-channel.h
+        │   │   ├── lora-channel.cc
+        │   │   ├── lora-channel.h
+        │   │   ├── lora-device-address-generator.cc
+        │   │   ├── lora-device-address-generator.h
+        │   │   ├── lora-device-address.cc
+        │   │   ├── lora-device-address.h
+        │   │   ├── lora-frame-header.cc
+        │   │   ├── lora-frame-header.h
+        │   │   ├── lora-interference-helper.cc
+        │   │   ├── lora-interference-helper.h
+        │   │   ├── lora-net-device.cc
+        │   │   ├── lora-net-device.h
+        │   │   ├── lora-phy.cc
+        │   │   ├── lora-phy.h
+        │   │   ├── lora-radio-energy-model.cc
+        │   │   ├── lora-radio-energy-model.h
+        │   │   ├── lora-tag.cc
+        │   │   ├── lora-tag.h
+        │   │   ├── lora-tx-current-model.cc
+        │   │   ├── lora-tx-current-model.h
+        │   │   ├── lora-utils.cc
+        │   │   ├── lora-utils.h
+        │   │   ├── lorawan-mac-header.cc
+        │   │   ├── lorawan-mac-header.h
+        │   │   ├── lorawan-mac.cc
+        │   │   ├── lorawan-mac.h
+        │   │   ├── mac-command.cc
+        │   │   ├── mac-command.h
+        │   │   ├── network-controller-components.cc
+        │   │   ├── network-controller-components.h
+        │   │   ├── network-controller.cc
+        │   │   ├── network-controller.h
+        │   │   ├── network-scheduler.cc
+        │   │   ├── network-scheduler.h
+        │   │   ├── network-server.cc
+        │   │   ├── network-server.h
+        │   │   ├── network-status.cc
+        │   │   ├── network-status.h
+        │   │   ├── one-shot-sender.cc
+        │   │   ├── one-shot-sender.h
+        │   │   ├── periodic-sender.cc
+        │   │   ├── periodic-sender.h
+        │   │   ├── simple-end-device-lora-phy.cc
+        │   │   ├── simple-end-device-lora-phy.h
+        │   │   ├── simple-gateway-lora-phy.cc
+        │   │   ├── simple-gateway-lora-phy.h
+        │   │   ├── sub-band.cc
+        │   │   └── sub-band.h
+        │   └── test
+        │       ├── examples-to-run.py
+        │       ├── lorawan-test-suite.cc
+        │       ├── network-scheduler-test-suite.cc
+        │       ├── network-server-test-suite.cc
+        │       ├── network-status-test-suite.cc
+        │       ├── utilities.cc
+        │       └── utilities.h
+        ├── scenarios
+        │   ├── scenario-00-simple
+        │   │   ├── analyze_ns3_lora.py
+        │   │   ├── app_simple_sender.cc
+        │   │   ├── detailed_propagation_model.cc
+        │   │   ├── energy_setup.cc
+        │   │   ├── logging.cc
+        │   │   ├── lora_setup.cc
+        │   │   ├── metrics_calculator.cc
+        │   │   ├── ns3-debug.log
+        │   │   ├── ns3_pdr_packets_vs_distance.png
+        │   │   ├── output
+        │   │   │   ├── 10000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 1000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 100m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 2000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 250m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 3000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 4000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 5000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 500m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   ├── run.log
+        │   │   │   │   └── snr_log.csv
+        │   │   │   ├── 6000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 6200m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 6400m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 6600m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 6800m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 7000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 8000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── 9000m
+        │   │   │   │   ├── device-status.txt
+        │   │   │   │   ├── ed-energy-total.csv
+        │   │   │   │   ├── ed-remaining-energy.csv
+        │   │   │   │   ├── global-performance.txt
+        │   │   │   │   ├── init_config.log
+        │   │   │   │   ├── phy-performance.txt
+        │   │   │   │   └── run.log
+        │   │   │   ├── baseline_seed0_duty_cycle.csv
+        │   │   │   ├── baseline_seed0_packets.csv
+        │   │   │   ├── dist10000_seed0_duty_cycle.csv
+        │   │   │   ├── dist10000_seed0_packets.csv
+        │   │   │   ├── dist1000_seed0_duty_cycle.csv
+        │   │   │   ├── dist1000_seed0_packets.csv
+        │   │   │   ├── dist100_seed0_duty_cycle.csv
+        │   │   │   ├── dist100_seed0_packets.csv
+        │   │   │   ├── dist2000_seed0_duty_cycle.csv
+        │   │   │   ├── dist2000_seed0_packets.csv
+        │   │   │   ├── dist250_seed0_duty_cycle.csv
+        │   │   │   ├── dist250_seed0_packets.csv
+        │   │   │   ├── dist3000_seed0_duty_cycle.csv
+        │   │   │   ├── dist3000_seed0_packets.csv
+        │   │   │   ├── dist4000_seed0_duty_cycle.csv
+        │   │   │   ├── dist4000_seed0_packets.csv
+        │   │   │   ├── dist5000_seed0_duty_cycle.csv
+        │   │   │   ├── dist5000_seed0_packets.csv
+        │   │   │   ├── dist6000_seed0_duty_cycle.csv
+        │   │   │   ├── dist6000_seed0_packets.csv
+        │   │   │   ├── dist6200_seed0_duty_cycle.csv
+        │   │   │   ├── dist6200_seed0_packets.csv
+        │   │   │   ├── dist6400_seed0_duty_cycle.csv
+        │   │   │   ├── dist6400_seed0_packets.csv
+        │   │   │   ├── dist6600_seed0_duty_cycle.csv
+        │   │   │   ├── dist6600_seed0_packets.csv
+        │   │   │   ├── dist6800_seed0_duty_cycle.csv
+        │   │   │   ├── dist6800_seed0_packets.csv
+        │   │   │   ├── dist7000_seed0_duty_cycle.csv
+        │   │   │   ├── dist7000_seed0_packets.csv
+        │   │   │   ├── dist8000_seed0_duty_cycle.csv
+        │   │   │   ├── dist8000_seed0_packets.csv
+        │   │   │   ├── dist9000_seed0_duty_cycle.csv
+        │   │   │   ├── dist9000_seed0_packets.csv
+        │   │   │   └── plots
+        │   │   │       ├── latency_vs_distance.png
+        │   │   │       ├── packet_evolution.png
+        │   │   │       ├── pdr_packets_vs_distance.png
+        │   │   │       ├── rssi_snr_vs_distance.png
+        │   │   │       └── summary_statistics.csv
+        │   │   ├── paths.cc
+        │   │   ├── run-00.sh
+        │   │   ├── scenario-00-simple.cc
+        │   │   ├── scenario_config.cc
+        │   │   └── traces.cc
+        │   ├── scenario-01-baseline
+        │   │   ├── run-01.sh
+        │   │   └── scenario-01-baseline.cc
+        │   ├── scenario-02-adr-comparison
+        │   │   ├── run-02.sh
+        │   │   └── scenario-02-adr-comparison.cc
+        │   ├── scenario-03-sf-impact
+        │   │   ├── run-03.sh
+        │   │   └── scenario-03-sf-impact.cc
+        │   ├── scenario-04-confirmed-messages
+        │   │   ├── run-04.sh
+        │   │   └── scenario-04-confirmed-messages.cc
+        │   ├── scenario-05-traffic-patterns
+        │   │   ├── run-05.sh
+        │   │   └── scenario-05-traffic-patterns.cc
+        │   ├── scenario-06-collision-capture
+        │   │   ├── run-06.sh
+        │   │   └── scenario-06-collision-capture.cc
+        │   ├── scenario-07-propagation-models
+        │   │   ├── run-07.sh
+        │   │   └── scenario-07-propagation-models.cc
+        │   └── scenario-08-multi-gateway
+        │       ├── run-08.sh
+        │       └── scenario-08-multi-gateway.cc
+        └── scratch
+            ├── CMakeLists.txt
+            ├── adr-example
+            │   └── adr-example.cc
+            ├── capture_1gw_2eds
+            │   ├── capture_1gw_2eds.cc
+            │   ├── cloudDelays.xml
+            │   ├── energyConsumptionParameters.xml
+            │   ├── run_poc.sh
+            │   └── run_poc_parallel.sh
+            ├── collisions_1gw_2eds
+            │   ├── cloudDelays.xml
+            │   ├── collisions_1gw_2eds.cc
+            │   ├── energyConsumptionParameters.xml
+            │   ├── run_poc.sh
+            │   └── run_poc_parallel.sh
+            ├── common
+            │   ├── app_simple_sender.h
+            │   ├── detailed_propagation_model.h
+            │   ├── energy_setup.h
+            │   ├── logging.h
+            │   ├── lora_setup.h
+            │   ├── lora_utils.h
+            │   ├── metrics_calculator.h
+            │   ├── paths.h
+            │   ├── periodic_logger.h
+            │   ├── position_loader.h
+            │   ├── scenario_config.h
+            │   ├── scenario_utils.h
+            │   └── traces.h
+            ├── identical-scenarios
+            │   ├── ENERGY_CONFIG_USAGE.md
+            │   ├── cloudDelays.xml
+            │   ├── energyConsumptionParameters.xml
+            │   ├── run.sh
+            │   ├── run_parallel.sh
+            │   └── simulation-file.cc
+            ├── nested-subdir
+            │   ├── CMakeLists.txt
+            │   ├── lib
+            │   │   ├── scratch-nested-subdir-library-header.h
+            │   │   └── scratch-nested-subdir-library-source.cc
+            │   └── scratch-nested-subdir-executable.cc
+            ├── run-all.sh
+            ├── scratch-simulator.cc
+            └── subdir
+                ├── scratch-subdir-additional-header.cc
+                ├── scratch-subdir-additional-header.h
+                └── scratch-subdir.cc
+
+86 directories, 559 files
