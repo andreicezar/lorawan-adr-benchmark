@@ -10,8 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 import math
+
+from .ini_reader import read_pathloss_params
 
 
 # =============================================================================
@@ -77,8 +79,12 @@ TX_POWER_MAX: int = 14
 PATH_LOSS_EXPONENT: float = 2.08  # Free space ≈ 2.0, urban ≈ 2.7-3.5
 
 # Reference distance and path loss for log-distance model
-REFERENCE_DISTANCE_M: float = 1.0
-REFERENCE_PATH_LOSS_DB: float = 127.41  # At 868 MHz
+# NOTE: In FLoRa's LoRaLogNormalShadowing model, PL(d0) can be configured (PL_d0_db).
+# These constants are SAFE defaults used only when no ini/parameters are available.
+DEFAULT_REFERENCE_DISTANCE_M: float = 100.0
+DEFAULT_REFERENCE_PATH_LOSS_DB: float = 103.139  # PL(d0) at d0=100m (calibrated)
+REFERENCE_DISTANCE_M: float = DEFAULT_REFERENCE_DISTANCE_M
+REFERENCE_PATH_LOSS_DB: float = DEFAULT_REFERENCE_PATH_LOSS_DB
 
 # Spreading factor range
 SF_MIN: int = 7
@@ -112,6 +118,41 @@ COLORS_TP: List[str] = [
 
 # Colors for end devices (collision/capture scenarios)
 COLORS_ED: List[str] = ['#1f77b4', '#ff7f0e', '#2ca02c']
+
+# Composite color dictionaries (ns-3 analysis compatibility)
+# NOTE: defined without forward references to keep module import-safe.
+COLORS = {
+    'sf': {7: COLORS_SF[0], 8: COLORS_SF[1], 9: COLORS_SF[2], 10: COLORS_SF[3], 11: COLORS_SF[4], 12: COLORS_SF[5]},
+    'tp': {2: COLORS_TP[0], 4: COLORS_TP[2], 6: COLORS_TP[4], 8: COLORS_TP[6], 10: COLORS_TP[1], 12: COLORS_TP[3], 14: COLORS_TP[5]},
+    'ed': {0: COLORS_ED[0], 1: COLORS_ED[1], 2: COLORS_ED[2], 3: COLORS_ED[0]},
+    'scenario': {'base': '#1f77b4', 'collision': '#d62728', 'capture': '#2ca02c'},
+}
+
+MARKERS = {
+    'sf': {7: 'o', 8: 's', 9: '^', 10: 'D', 11: 'v', 12: 'p'},
+    'tp': {2: 'o', 4: 's', 6: '^', 8: 'D', 10: 'v', 12: 'p', 14: '*'},
+    'ed': {0: 'o', 1: 's', 2: '^', 3: 'D'},
+    'outcome': {
+        'BOTH_LOST': 'x',
+        'ED1_CAPTURE': 'o',
+        'ED2_CAPTURE': 's',
+        'ED1_WIN': 'o',
+        'ED2_WIN': 's',
+        'BOTH_OK': '^',
+        'PARTIAL': 'D',
+        'AMBIGUOUS': 'D',
+        'UNKNOWN': 'D',
+    },
+}
+
+CMAP = {'der': 'RdYlGn',
+        'rssi': 'viridis',
+        'snr': 'coolwarm',
+        'collision': 'Reds',
+        'capture': 'RdYlBu_r',
+        'default': 'RdYlGn'}
+
+
 
 # Markers for SF7-SF12
 MARKERS_SF: List[str] = ['o', 's', '^', 'D', 'v', 'p']
@@ -147,6 +188,7 @@ class Config:
     """
     input_path: Path
     output_path: Path
+    ini_path: Optional[Path] = None  # Optional OMNeT++ ini for propagation params
     scenario: Scenario = Scenario.BASE
     profile: Profile = Profile.STANDARD
     
@@ -167,23 +209,123 @@ class Config:
     sent_packets: int = DEFAULT_SENT_PACKETS
     payload_bytes: int = DEFAULT_PAYLOAD_BYTES
     
+    # Output toggles (used by batch runner)
+    generate_plots: bool = True
+    generate_csv: bool = True
+    generate_markdown: bool = True
+
+    # Logging control
+    verbose: int = 0
+    quiet: bool = False
+
     # Derived ED2 config (built in __post_init__)
     ed2_config: Optional[Dict] = field(default=None, init=False)
+    pathloss_params: Optional[Dict] = field(default=None, init=False)
     
     def __post_init__(self):
-        """Convert paths and build ED2 config."""
+        """Convert paths, load propagation params (if available), and build ED2 config."""
         self.input_path = Path(self.input_path).expanduser().resolve()
         self.output_path = Path(self.output_path).expanduser().resolve()
-        
+
+        # Discover/read ini for propagation parameters (d0, gamma, sigma, PL_d0_db)
+        ini_path: Optional[Path] = None
+        if self.ini_path:
+            ini_path = Path(self.ini_path).expanduser().resolve()
+        else:
+            ini_path = _detect_ini_file(self.input_path, self.scenario)
+
+        if ini_path and ini_path.exists():
+            self.ini_path = ini_path
+            pl = read_pathloss_params(ini_path)
+        else:
+            pl = None
+
+        # Store the propagation parameters actually used by the simulator (or safe defaults).
+        self.pathloss_params = {
+            'path_loss_type': (pl.path_loss_type if pl else None),
+            'gamma': (pl.gamma if (pl and pl.gamma is not None) else PATH_LOSS_EXPONENT),
+            'd0_m': (pl.d0_m if (pl and pl.d0_m is not None) else REFERENCE_DISTANCE_M),
+            'sigma_db': (pl.sigma_db if (pl and pl.sigma_db is not None) else 0.0),
+            # If ini doesn't provide PL(d0), default to calibrated value (103.139 dB at d0=100m).
+            'pl_d0_db': (pl.pl_d0_db if (pl and pl.pl_d0_db is not None) else REFERENCE_PATH_LOSS_DB),
+        }
+
         # Build ED2 config dict for capture scenario
         self.ed2_config = {
             'distance': self.ed2_distance,
             'sf': self.ed2_sf,
             'tp': self.ed2_tp,
         }
-        
+
         # Ensure output directory exists
         self.output_path.mkdir(parents=True, exist_ok=True)
+
+
+    def get_pathloss_kwargs(self) -> Dict[str, float]:
+        """Return kwargs for compute_path_loss()/compute_rssi() consistent with the simulator."""
+        if not self.pathloss_params:
+            return {
+                'exponent': PATH_LOSS_EXPONENT,
+                'ref_loss_db': REFERENCE_PATH_LOSS_DB,
+                'ref_distance_m': REFERENCE_DISTANCE_M,
+            }
+        return {
+            'exponent': float(self.pathloss_params.get('gamma', PATH_LOSS_EXPONENT)),
+            'ref_loss_db': float(self.pathloss_params.get('pl_d0_db', REFERENCE_PATH_LOSS_DB)),
+            'ref_distance_m': float(self.pathloss_params.get('d0_m', REFERENCE_DISTANCE_M)),
+        }
+
+def _detect_ini_file(search_root: Path, scenario: Scenario) -> Optional[Path]:
+    """
+    Best-effort discovery of an OMNeT++ ini file near the result exports.
+
+    Priority order:
+      1) omnetpp.ini
+      2) filenames containing the scenario name (collision/capture/base)
+      3) filenames containing 'scenario'
+      4) any .ini (if exactly one candidate)
+
+    Returns:
+        Path to ini file or None.
+    """
+    scenario_key = scenario.name.lower()
+
+    candidates: List[Path] = []
+    # Search in the input directory and its parent (common layouts: results/<run>/json + ini nearby)
+    for root in [search_root, search_root.parent]:
+        if root.exists():
+            candidates.extend(sorted(root.glob("*.ini")))
+
+    # Also search one level deep (avoid huge recursive scans by default)
+    for root in [search_root]:
+        if root.exists():
+            candidates.extend(sorted(root.glob("*/*.ini")))
+
+    # Deduplicate
+    seen = set()
+    unique: List[Path] = []
+    for p in candidates:
+        rp = str(p.resolve())
+        if rp not in seen:
+            seen.add(rp)
+            unique.append(p)
+
+    if not unique:
+        return None
+
+    def score(p: Path) -> int:
+        name = p.name.lower()
+        if name == "omnetpp.ini":
+            return 100
+        if scenario_key in name:
+            return 90
+        if "scenario" in name:
+            return 80
+        return 10
+
+    unique.sort(key=lambda p: (-score(p), len(str(p))))
+    # If multiple low-confidence ini files exist, we still pick best-scored one.
+    return unique[0]
 
 
 # =============================================================================
@@ -217,10 +359,17 @@ def get_color_for_tp(tp: int, tp_range: Optional[List[int]] = None) -> str:
         return '#333333'
 
 
-def compute_path_loss(distance_m: float, 
-                      exponent: float = PATH_LOSS_EXPONENT,
-                      ref_loss_db: float = REFERENCE_PATH_LOSS_DB,
-                      ref_distance_m: float = REFERENCE_DISTANCE_M) -> float:
+def compute_path_loss(
+    distance_m: float,
+    exponent: float = PATH_LOSS_EXPONENT,
+    ref_loss_db: float = REFERENCE_PATH_LOSS_DB,
+    ref_distance_m: float = REFERENCE_DISTANCE_M,
+    # Compatibility shim: some call sites pass these (from INI), but the
+    # analysis path-loss is intentionally deterministic (shadowing ignored).
+    path_loss_type: Optional[str] = None,
+    sigma: Optional[float] = None,
+    **_ignored: Any,
+) -> float:
     """
     Compute path loss using log-distance model.
     

@@ -1,502 +1,407 @@
 """
-FLoRa Analysis - Core Module
-============================
-Main orchestration functions for running FLoRa simulation analysis.
+Core analysis orchestration for FLoRa JSON exports.
+
+This module intentionally mirrors the ns-3 LoRa analysis framework API so that
+the same plot set (and naming) can be produced for fair, side-by-side comparison.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
-
+from typing import Dict, List
 import pandas as pd
 
 from .config import Config, Scenario, Profile
 from .loaders import BaseLoader, CollisionLoader, CaptureLoader
+from .loaders.common import detect_scenario
 from .metrics.common import add_common_metrics, create_summary_table
-from .metrics.collision import compute_collision_metrics
-from .metrics.capture import compute_capture_metrics
-from .exporters.csv_export import (
-    export_summary_csv,
-    export_detailed_csv,
-    export_sf_distance_table,
-    export_max_range_table,
-    export_collision_summary,
-    export_capture_summary,
-)
+from .metrics.collision import compute_collision_metrics, compute_capture_efficiency
+from .metrics.capture import compute_capture_metrics, compute_dominance
+from .plots import heatmaps, lineplots, distributions
+from .exporters.csv_export import export_summary_csv, export_detailed_csv
 from .exporters.markdown_export import export_markdown_report
-from .plots.heatmaps import (
-    plot_der_heatmap,
-    plot_rssi_heatmap,
-    plot_snr_heatmap,
-    plot_collision_heatmap,
-    plot_dominance_heatmap,
-)
-from .plots.lineplots import (
-    plot_der_vs_distance,
-    plot_rssi_vs_distance,
-    plot_snr_vs_distance,
-    plot_collision_vs_distance,
-    plot_capture_vs_delta_rssi,
-)
-from .plots.distributions import (
-    plot_rssi_distribution,
-    plot_snr_distribution,
-    plot_der_distribution,
-    plot_outcome_distribution,
-    plot_delta_rssi_histogram,
-)
 
 
 def analyze(
-    input_path: Union[str, Path],
-    scenario: str = "base",
-    output: Union[str, Path] = "plots",
+    input_path: str,
+    scenario: str = "auto",
+    output: str = "plots",
     profile: str = "standard",
+    ini_path: str | None = None,
     **kwargs,
-) -> Dict[str, Any]:
+) -> Dict:
     """
-    Main entry point for FLoRa analysis.
-    
+    Main analysis entry point.
+
     Parameters
     ----------
-    input_path : str or Path
-        Directory containing FLoRa JSON exports
+    input_path : str
+        Path to FLoRa JSON export directory.
     scenario : str
-        Analysis scenario: 'base', 'collision', 'capture'
-    output : str or Path
-        Output directory for plots and reports
+        'base', 'collision', 'capture', or 'auto' (auto-detect).
+    output : str
+        Output directory for plots and CSVs.
     profile : str
-        Analysis profile: 'minimal', 'standard', 'full'
-    **kwargs
-        Additional configuration:
-        - ed2_distance: float - ED2 distance for collision/capture (default: 3000.0)
-        - ed2_sf: int - ED2 spreading factor (default: 12)
-        - ed2_tp: int - ED2 transmit power (default: 14)
-        - model_filter: str - Filter to specific model
-        - sf_filter: int - Filter to specific SF
-        - tp_filter: int - Filter to specific TP
-    
+        'minimal', 'standard', or 'full'.
+    ini_path : str, optional
+        Optional OMNeT++ .ini path to extract propagation parameters (gamma, d0, PL(d0), etc.)
+    kwargs : dict
+        Additional Config options.
+
     Returns
     -------
     dict
-        Results dictionary containing:
-        - 'scenario': scenario name
-        - 'rows': number of data rows
-        - 'files': list of generated file paths
-        - 'summary': summary statistics
-        - additional scenario-specific keys
+        Analysis results, including generated file paths.
     """
-    # Parse scenario enum
-    scenario_map = {
-        'base': Scenario.BASE,
-        'collision': Scenario.COLLISION,
-        'capture': Scenario.CAPTURE,
-    }
-    scenario_enum = scenario_map.get(scenario.lower(), Scenario.BASE)
-    
-    # Parse profile enum
-    profile_map = {
-        'minimal': Profile.MINIMAL,
-        'standard': Profile.STANDARD,
-        'full': Profile.FULL,
-    }
-    profile_enum = profile_map.get(profile.lower(), Profile.STANDARD)
-    
-    # Build config
+    input_p = Path(input_path)
+
+    # Auto-detect scenario if requested
+    if scenario == "auto":
+        detected = detect_scenario(input_p)
+        if detected:
+            print(f"[AUTO] Detected scenario type: {detected}")
+            scenario = detected
+        else:
+            print("[AUTO] Could not detect scenario type, defaulting to 'base'")
+            scenario = "base"
+
     config = Config(
-        input_path=Path(input_path),
+        input_path=input_p,
         output_path=Path(output),
-        scenario=scenario_enum,
-        profile=profile_enum,
-        ed2_distance=kwargs.get('ed2_distance', 3000.0),
-        ed2_sf=kwargs.get('ed2_sf', 12),
-        ed2_tp=kwargs.get('ed2_tp', 14),
-        model_filter=kwargs.get('model_filter'),
-        sf_filter=kwargs.get('sf_filter'),
-        tp_filter=kwargs.get('tp_filter'),
+        ini_path=Path(ini_path).expanduser().resolve() if ini_path else None,
+        scenario=Scenario[scenario.upper()],
+        profile=Profile[profile.upper()],
+        **kwargs,
     )
-    
+
     return run_analysis(config)
 
 
-def run_analysis(config: Config) -> Dict[str, Any]:
-    """
-    Run analysis based on configuration.
-    
-    Dispatches to scenario-specific analyzer.
-    
-    Parameters
-    ----------
-    config : Config
-        Analysis configuration
-    
-    Returns
-    -------
-    dict
-        Results dictionary
-    """
-    config.output_path.mkdir(parents=True, exist_ok=True)
-    
+def run_analysis(config: Config) -> Dict:
+    """Run analysis with the given configuration."""
+    print(f"\n{'='*60}")
+    print("FLoRa Analysis Framework")
+    print(f"{'='*60}")
+    print(f"Scenario: {config.scenario.name}")
+    print(f"Input: {config.input_path}")
+    print(f"Output: {config.output_path}")
+    print(f"Profile: {config.profile.name}")
+    if config.ini_path:
+        print(f"INI: {config.ini_path}")
+    print(f"{'='*60}\n")
+
     if config.scenario == Scenario.BASE:
         return _analyze_base(config)
-    elif config.scenario == Scenario.COLLISION:
+    if config.scenario == Scenario.COLLISION:
         return _analyze_collision(config)
-    elif config.scenario == Scenario.CAPTURE:
+    if config.scenario == Scenario.CAPTURE:
         return _analyze_capture(config)
-    else:
-        raise ValueError(f"Unknown scenario: {config.scenario}")
+
+    raise ValueError(f"Unknown scenario: {config.scenario}")
 
 
-def _analyze_base(config: Config) -> Dict[str, Any]:
-    """
-    Analyze BASE scenario: 1 ED → 1 GW coverage analysis.
-    
-    Parameters
-    ----------
-    config : Config
-        Analysis configuration
-    
-    Returns
-    -------
-    dict
-        Results with 'scenario', 'rows', 'files', 'summary', 'models'
-    """
-    print(f"[FLoRa Analysis] BASE scenario")
-    print(f"  Input: {config.input_path}")
-    print(f"  Output: {config.output_path}")
-    
-    # Load data
-    loader = BaseLoader(config.input_path)
-    df = loader.load()
-    
+def _analyze_base(config: Config) -> Dict:
+    print("Loading BASE scenario data...")
+
+    loader = BaseLoader(config.input_path, recursive=config.recursive, sent_packets=config.sent_packets)
+    df = loader.load(model_filter=config.model_filter, sf_filter=config.sf_filter, tp_filter=config.tp_filter)
+
     if df.empty:
-        print("  WARNING: No data loaded!")
-        return {'scenario': 'base', 'rows': 0, 'files': [], 'summary': {}}
-    
-    print(f"  Loaded {len(df)} rows")
-    
-    # Apply filters
-    df = _apply_filters(df, config)
-    
-    # Add derived metrics
-    df = add_common_metrics(df)
-    
-    # Track generated files
-    generated_files: List[Path] = []
-    
-    # Get models for processing
-    models = df['model'].unique().tolist() if 'model' in df.columns else ['default']
-    
-    for model in models:
-        model_df = df[df['model'] == model] if 'model' in df.columns and len(models) > 1 else df
-        
-        if model_df.empty:
-            continue
-        
-        model_dir = config.output_path / _sanitize_name(model)
+        print("[ERROR] No data loaded")
+        return {'error': 'No data loaded'}
+
+    print(f"Loaded {len(df)} rows")
+    print(f"Models: {loader.models}")
+
+    df = add_common_metrics(df, payload_bytes=config.payload_bytes)
+
+    config.output_path.mkdir(parents=True, exist_ok=True)
+
+    results = {
+        'scenario': 'base',
+        'rows': len(df),
+        'models': loader.models,
+        'summary': loader.summary(),
+        'files': [],
+    }
+
+    for model in loader.models:
+        model_df = df[df['model'] == model]
+        model_dir = config.output_path / model
         model_dir.mkdir(parents=True, exist_ok=True)
-        
-        print(f"  Processing model: {model}")
-        
-        # Generate plots based on profile
-        if config.profile in [Profile.MINIMAL, Profile.STANDARD, Profile.FULL]:
-            # Always generate these
-            plot_der_vs_distance(model_df, model_dir / 'der_vs_distance.png')
-            generated_files.append(model_dir / 'der_vs_distance.png')
-            
-            plot_der_heatmap(model_df, model_dir / 'der_heatmap.png')
-            generated_files.append(model_dir / 'der_heatmap.png')
-        
-        if config.profile in [Profile.STANDARD, Profile.FULL]:
-            # Standard profile adds RSSI/SNR plots
-            if 'rssi_dbm' in model_df.columns:
-                plot_rssi_vs_distance(model_df, model_dir / 'rssi_vs_distance.png')
-                generated_files.append(model_dir / 'rssi_vs_distance.png')
-                
-                plot_rssi_heatmap(model_df, model_dir / 'rssi_heatmap.png')
-                generated_files.append(model_dir / 'rssi_heatmap.png')
-                
-                plot_rssi_distribution(model_df, model_dir / 'rssi_distribution.png')
-                generated_files.append(model_dir / 'rssi_distribution.png')
-            
-            if 'snr_db' in model_df.columns:
-                plot_snr_vs_distance(model_df, model_dir / 'snr_vs_distance.png')
-                generated_files.append(model_dir / 'snr_vs_distance.png')
-                
-                plot_snr_heatmap(model_df, model_dir / 'snr_heatmap.png')
-                generated_files.append(model_dir / 'snr_heatmap.png')
-                
-                plot_snr_distribution(model_df, model_dir / 'snr_distribution.png')
-                generated_files.append(model_dir / 'snr_distribution.png')
-        
-        if config.profile == Profile.FULL:
-            # Full profile adds per-TP breakdowns
-            if 'tp' in model_df.columns:
-                for tp in sorted(model_df['tp'].dropna().unique()):
-                    tp_int = int(tp)
-                    tp_df = model_df[model_df['tp'] == tp]
-                    tp_dir = model_dir / f'tp{tp_int}'
-                    tp_dir.mkdir(parents=True, exist_ok=True)
-                    
-                    plot_der_heatmap(tp_df, tp_dir / f'der_heatmap_tp{tp_int}.png', tp_filter=tp_int)
-                    generated_files.append(tp_dir / f'der_heatmap_tp{tp_int}.png')
-            
-            plot_der_distribution(model_df, model_dir / 'der_distribution.png')
-            generated_files.append(model_dir / 'der_distribution.png')
-        
-        # Export CSVs
-        export_detailed_csv(model_df, model_dir / 'detailed_results.csv')
-        generated_files.append(model_dir / 'detailed_results.csv')
-        
+
+        print(f"\nProcessing model: {model}")
+
+        files = _generate_base_plots(model_df, model_dir, model, config.profile)
+        results['files'].extend(files)
+
+        # Exports
         export_summary_csv(model_df, model_dir / 'summary_by_sf.csv', group_by='sf')
-        generated_files.append(model_dir / 'summary_by_sf.csv')
-        
-        export_sf_distance_table(model_df, model_dir / 'sf_distance_table.csv')
-        generated_files.append(model_dir / 'sf_distance_table.csv')
-        
-        if 'der' in model_df.columns:
-            export_max_range_table(model_df, model_dir / 'max_range_table.csv')
-            generated_files.append(model_dir / 'max_range_table.csv')
-        
-        # Export Markdown report
+        export_summary_csv(model_df, model_dir / 'summary_by_tp.csv', group_by='tp')
+        export_detailed_csv(model_df, model_dir / 'detailed.csv')
+
         export_markdown_report(
             model_df,
             model_dir / 'report.md',
             scenario='base',
-            metadata={'model': model, 'profile': config.profile.name},
+            metadata={'model': model, 'ini_path': str(config.ini_path) if config.ini_path else None},
+            include_plots=True,
             plots_dir=model_dir,
         )
-        generated_files.append(model_dir / 'report.md')
-    
-    # Summary
-    summary = loader.summary()
-    
-    print(f"  Generated {len(generated_files)} files")
-    
-    return {
-        'scenario': 'base',
-        'rows': len(df),
-        'files': [str(f) for f in generated_files],
-        'summary': summary,
-        'models': models,
-    }
+
+    print(f"\n{'='*60}")
+    print(f"Analysis complete! Generated {len(results['files'])} files")
+    print(f"{'='*60}\n")
+    return results
 
 
-def _analyze_collision(config: Config) -> Dict[str, Any]:
-    """
-    Analyze COLLISION scenario: 2 EDs with same SF/TP.
-    
-    Parameters
-    ----------
-    config : Config
-        Analysis configuration
-    
-    Returns
-    -------
-    dict
-        Results with collision-specific data
-    """
-    print(f"[FLoRa Analysis] COLLISION scenario")
-    print(f"  Input: {config.input_path}")
-    print(f"  Output: {config.output_path}")
-    print(f"  ED2 distance: {config.ed2_distance}m")
-    
-    # Load data
-    loader = CollisionLoader(config.input_path)
-    df = loader.load(ed2_distance=config.ed2_distance)
-    
+def _analyze_collision(config: Config) -> Dict:
+    print("Loading COLLISION scenario data...")
+
+    loader = CollisionLoader(config.input_path, recursive=config.recursive, sent_packets=config.sent_packets)
+    df = loader.load(ed2_config=config.ed2_config, model_filter=config.model_filter, sf_filter=config.sf_filter, tp_filter=config.tp_filter, pathloss_kwargs=config.pathloss_params)
+
     if df.empty:
-        print("  WARNING: No data loaded!")
-        return {'scenario': 'collision', 'rows': 0, 'files': [], 'summary': {}}
-    
-    print(f"  Loaded {len(df)} rows")
-    
-    # Apply filters
-    df = _apply_filters(df, config)
-    
-    # Compute collision metrics
+        print("[ERROR] No data loaded")
+        return {'error': 'No data loaded'}
+
+    print(f"Loaded {len(df)} rows")
+    print(f"Models: {loader.models}")
+
+    df = add_common_metrics(df, payload_bytes=config.payload_bytes)
     df = compute_collision_metrics(df)
-    
-    # Track generated files
-    generated_files: List[Path] = []
-    
-    collision_dir = config.output_path / 'collision'
-    collision_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Generate plots
-    if config.profile in [Profile.MINIMAL, Profile.STANDARD, Profile.FULL]:
-        if 'd1' in df.columns:
-            plot_collision_vs_distance(df, collision_dir / 'collision_vs_d1.png', ed2_distance=config.ed2_distance)
-            generated_files.append(collision_dir / 'collision_vs_d1.png')
-        
-        plot_collision_heatmap(df, collision_dir / 'collision_heatmap.png')
-        generated_files.append(collision_dir / 'collision_heatmap.png')
-    
-    if config.profile in [Profile.STANDARD, Profile.FULL]:
-        if 'outcome' in df.columns:
-            plot_dominance_heatmap(df, collision_dir / 'dominance_heatmap.png')
-            generated_files.append(collision_dir / 'dominance_heatmap.png')
-            
-            plot_outcome_distribution(df, collision_dir / 'outcome_distribution.png')
-            generated_files.append(collision_dir / 'outcome_distribution.png')
-        
-        if 'delta_rssi_predicted' in df.columns:
-            plot_delta_rssi_histogram(df, collision_dir / 'delta_rssi_histogram.png', 
-                                      column='delta_rssi_predicted')
-            generated_files.append(collision_dir / 'delta_rssi_histogram.png')
-    
-    # Export CSVs
-    export_detailed_csv(df, collision_dir / 'collision_detailed.csv')
-    generated_files.append(collision_dir / 'collision_detailed.csv')
-    
-    export_collision_summary(df, collision_dir / 'collision_summary.csv', ed2_distance=config.ed2_distance)
-    generated_files.append(collision_dir / 'collision_summary.csv')
-    
-    # Export Markdown report
-    export_markdown_report(
-        df,
-        collision_dir / 'report.md',
-        scenario='collision',
-        metadata={
-            'ed2_distance': config.ed2_distance,
-            'profile': config.profile.name,
-        },
-        plots_dir=collision_dir,
-    )
-    generated_files.append(collision_dir / 'report.md')
-    
-    # Get collision zone info
-    collision_zone = loader.get_collision_zone()
-    
-    print(f"  Generated {len(generated_files)} files")
-    
-    return {
+
+    config.output_path.mkdir(parents=True, exist_ok=True)
+
+    results = {
         'scenario': 'collision',
         'rows': len(df),
-        'files': [str(f) for f in generated_files],
-        'summary': loader.summary() if hasattr(loader, 'summary') else {},
-        'collision_zone': collision_zone,
-        'ed2_distance': config.ed2_distance,
+        'models': loader.models,
+        'summary': loader.summary(),
+        'capture_efficiency': compute_capture_efficiency(df),
+        'files': [],
     }
 
+    for model in loader.models:
+        model_df = df[df['model'] == model]
+        model_dir = config.output_path / model
+        model_dir.mkdir(parents=True, exist_ok=True)
 
-def _analyze_capture(config: Config) -> Dict[str, Any]:
-    """
-    Analyze CAPTURE scenario: 2 EDs with different SF/TP.
-    
-    Parameters
-    ----------
-    config : Config
-        Analysis configuration
-    
-    Returns
-    -------
-    dict
-        Results with capture-specific data
-    """
-    print(f"[FLoRa Analysis] CAPTURE scenario")
-    print(f"  Input: {config.input_path}")
-    print(f"  Output: {config.output_path}")
-    print(f"  ED2 config: d={config.ed2_distance}m, SF{config.ed2_sf}, TP{config.ed2_tp}")
-    
-    # Load data
-    loader = CaptureLoader(config.input_path)
-    df = loader.load(ed2_config=config.ed2_config)
-    
+        print(f"\nProcessing model: {model}")
+
+        files = _generate_collision_plots(model_df, model_dir, model, config.profile)
+        results['files'].extend(files)
+
+        export_summary_csv(model_df, model_dir / 'summary_by_sf.csv', group_by='sf',
+                          metrics=['der', 'plr', 'collision_rate', 'total_collisions'])
+        export_detailed_csv(model_df, model_dir / 'detailed.csv')
+
+        export_markdown_report(
+            model_df,
+            model_dir / 'report.md',
+            scenario='collision',
+            metadata={
+                'model': model,
+                'ed2_distance': config.ed2_distance,
+                'ini_path': str(config.ini_path) if config.ini_path else None,
+                'layering': 'phy_/mac_/ns_/app_',
+            },
+            include_plots=True,
+            plots_dir=model_dir,
+        )
+
+    print(f"\n{'='*60}")
+    print(f"Analysis complete! Generated {len(results['files'])} files")
+    print(f"{'='*60}\n")
+    return results
+
+
+def _analyze_capture(config: Config) -> Dict:
+    print("Loading CAPTURE scenario data...")
+
+    loader = CaptureLoader(config.input_path, recursive=config.recursive, sent_packets=config.sent_packets)
+    df = loader.load(ed2_config=config.ed2_config, model_filter=config.model_filter, sf_filter=config.sf_filter, tp_filter=config.tp_filter, pathloss_kwargs=config.pathloss_params)
+
     if df.empty:
-        print("  WARNING: No data loaded!")
-        return {'scenario': 'capture', 'rows': 0, 'files': [], 'summary': {}}
-    
-    print(f"  Loaded {len(df)} rows")
-    
-    # Apply filters
-    df = _apply_filters(df, config)
-    
-    # Compute capture metrics
+        print("[ERROR] No data loaded")
+        return {'error': 'No data loaded'}
+
+    print(f"Loaded {len(df)} rows")
+    print(f"Models: {loader.models}")
+
+    df = add_common_metrics(df, payload_bytes=config.payload_bytes)
     df = compute_capture_metrics(df)
-    
-    # Track generated files
-    generated_files: List[Path] = []
-    
-    capture_dir = config.output_path / 'capture'
-    capture_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Generate plots
-    if config.profile in [Profile.MINIMAL, Profile.STANDARD, Profile.FULL]:
-        if 'delta_rssi' in df.columns:
-            plot_capture_vs_delta_rssi(df, capture_dir / 'capture_vs_delta_rssi.png')
-            generated_files.append(capture_dir / 'capture_vs_delta_rssi.png')
-            
-            plot_delta_rssi_histogram(df, capture_dir / 'delta_rssi_histogram.png')
-            generated_files.append(capture_dir / 'delta_rssi_histogram.png')
-    
-    if config.profile in [Profile.STANDARD, Profile.FULL]:
-        if 'dominant' in df.columns:
-            plot_outcome_distribution(df, capture_dir / 'dominance_distribution.png', 
-                                      outcome_column='dominant')
-            generated_files.append(capture_dir / 'dominance_distribution.png')
-        
-        plot_dominance_heatmap(df, capture_dir / 'dominance_heatmap.png')
-        generated_files.append(capture_dir / 'dominance_heatmap.png')
-    
-    # Export CSVs
-    export_detailed_csv(df, capture_dir / 'capture_detailed.csv')
-    generated_files.append(capture_dir / 'capture_detailed.csv')
-    
-    export_capture_summary(df, capture_dir / 'capture_summary.csv')
-    generated_files.append(capture_dir / 'capture_summary.csv')
-    
-    # Export Markdown report
-    export_markdown_report(
-        df,
-        capture_dir / 'report.md',
-        scenario='capture',
-        metadata={
-            'ed2_distance': config.ed2_distance,
-            'ed2_sf': config.ed2_sf,
-            'ed2_tp': config.ed2_tp,
-            'profile': config.profile.name,
-        },
-        plots_dir=capture_dir,
-    )
-    generated_files.append(capture_dir / 'report.md')
-    
-    # Get capture threshold info
-    capture_threshold = loader.get_capture_threshold()
-    dominance_zones = loader.get_dominance_zones()
-    
-    print(f"  Generated {len(generated_files)} files")
-    
-    return {
+    dominance_stats = compute_dominance(df)
+
+    config.output_path.mkdir(parents=True, exist_ok=True)
+
+    results = {
         'scenario': 'capture',
         'rows': len(df),
-        'files': [str(f) for f in generated_files],
-        'summary': loader.summary() if hasattr(loader, 'summary') else {},
-        'capture_threshold': capture_threshold,
-        'dominance_zones': dominance_zones,
-        'ed2_config': config.ed2_config,
+        'models': loader.models,
+        'summary': loader.summary(),
+        'dominance': dominance_stats,
+        'files': [],
     }
 
+    for model in loader.models:
+        model_df = df[df['model'] == model]
+        model_dir = config.output_path / model
+        model_dir.mkdir(parents=True, exist_ok=True)
 
-def _apply_filters(df: pd.DataFrame, config: Config) -> pd.DataFrame:
-    """Apply configured filters to DataFrame."""
-    if df.empty:
-        return df
-    
-    if config.model_filter and 'model' in df.columns:
-        df = df[df['model'] == config.model_filter]
-    
-    if config.sf_filter is not None and 'sf' in df.columns:
-        df = df[df['sf'] == config.sf_filter]
-    
-    if config.tp_filter is not None and 'tp' in df.columns:
-        df = df[df['tp'] == config.tp_filter]
-    
-    return df
+        print(f"\nProcessing model: {model}")
+
+        files = _generate_capture_plots(model_df, model_dir, model, config.profile)
+        results['files'].extend(files)
+
+        export_summary_csv(model_df, model_dir / 'summary_by_sf.csv', group_by='sf')
+        export_detailed_csv(model_df, model_dir / 'detailed.csv')
+
+        export_markdown_report(
+            model_df,
+            model_dir / 'report.md',
+            scenario='capture',
+            metadata={
+                'model': model,
+                'ed2_distance': config.ed2_distance,
+                'ed2_sf': config.ed2_sf,
+                'ed2_tp': config.ed2_tp,
+                'ini_path': str(config.ini_path) if config.ini_path else None,
+                'layering': 'phy_/mac_/ns_/app_',
+            },
+            include_plots=True,
+            plots_dir=model_dir,
+        )
+
+    print(f"\n{'='*60}")
+    print(f"Analysis complete! Generated {len(results['files'])} files")
+    print(f"{'='*60}\n")
+    return results
 
 
-def _sanitize_name(name: str) -> str:
-    """Sanitize name for use as directory/filename."""
-    import re
-    return re.sub(r'[^\w\-_]', '_', str(name))
+def _generate_base_plots(df: pd.DataFrame, output_dir: Path,
+                         model: str, profile: Profile) -> List[str]:
+    files: List[str] = []
+
+    f = heatmaps.plot_der_heatmap(df, output_dir / "der_heatmap.png",
+                                  title=f"DER Heatmap - {model}")
+    if f: files.append(str(f))
+
+    f = lineplots.plot_der_vs_distance(df, output_dir / "der_vs_distance.png",
+                                       title=f"DER vs Distance - {model}")
+    if f: files.append(str(f))
+
+    if profile in [Profile.STANDARD, Profile.FULL]:
+        f = heatmaps.plot_rssi_heatmap(df, output_dir / "rssi_heatmap.png",
+                                       title=f"RSSI Heatmap - {model}")
+        if f: files.append(str(f))
+
+        f = heatmaps.plot_snr_heatmap(df, output_dir / "snr_heatmap.png",
+                                      title=f"SNR Heatmap - {model}")
+        if f: files.append(str(f))
+
+        f = lineplots.plot_rssi_vs_distance(df, output_dir / "rssi_vs_distance.png",
+                                            title=f"RSSI vs Distance - {model}")
+        if f: files.append(str(f))
+
+        f = lineplots.plot_snr_vs_distance(df, output_dir / "snr_vs_distance.png",
+                                           title=f"SNR vs Distance - {model}")
+        if f: files.append(str(f))
+
+    if profile == Profile.FULL:
+        f = distributions.plot_rssi_distribution(df, output_dir / "rssi_distribution.png",
+                                                 title=f"RSSI Distribution - {model}")
+        if f: files.append(str(f))
+
+        f = distributions.plot_snr_distribution(df, output_dir / "snr_distribution.png",
+                                                title=f"SNR Distribution - {model}")
+        if f: files.append(str(f))
+
+        f = distributions.plot_der_distribution(df, output_dir / "der_distribution.png",
+                                                title=f"DER Distribution - {model}")
+        if f: files.append(str(f))
+
+        for tp in sorted(df['tp'].dropna().unique()):
+            tp_dir = output_dir / f"tp{int(tp)}"
+            tp_dir.mkdir(exist_ok=True)
+
+            f = heatmaps.plot_der_heatmap(df, tp_dir / "der_heatmap.png",
+                                          title=f"DER - {model} TP={int(tp)}dBm", tp_filter=int(tp))
+            if f: files.append(str(f))
+
+    return files
+
+
+def _generate_collision_plots(df: pd.DataFrame, output_dir: Path,
+                              model: str, profile: Profile) -> List[str]:
+    files: List[str] = []
+
+    f = lineplots.plot_collision_vs_distance(df, output_dir / "collision_vs_distance.png",
+                                             title=f"Collision Analysis - {model}", ed2_distance=float(df['d2'].iloc[0]) if 'd2' in df.columns and len(df) else 3000.0)
+    if f: files.append(str(f))
+
+    f = distributions.plot_outcome_distribution(df, output_dir / "outcome_distribution.png",
+                                                title=f"Collision Outcomes - {model}")
+    if f: files.append(str(f))
+
+    f = lineplots.plot_theoretical_vs_actual(df, output_dir / "theoretical_vs_actual.png",
+                                             title=f"Theoretical vs Actual - {model}", ed2_distance=float(df['d2'].iloc[0]) if 'd2' in df.columns and len(df) else 3000.0)
+    if f: files.append(str(f))
+
+    if profile in [Profile.STANDARD, Profile.FULL]:
+        f = heatmaps.plot_collision_heatmap(df, output_dir / "collision_heatmap.png",
+                                            title=f"Collision Rate - {model}")
+        if f: files.append(str(f))
+
+        f = distributions.plot_delta_rssi_histogram(df, output_dir / "delta_rssi_histogram.png",
+                                                    title=f"ΔRSSI Distribution - {model}")
+        if f: files.append(str(f))
+
+        f = heatmaps.plot_outcome_heatmap(df, output_dir / "outcome_heatmap.png",
+                                          title=f"Outcome Heatmap - {model}")
+        if f: files.append(str(f))
+
+    if profile == Profile.FULL:
+        # ns-3 parity: capture vs ΔRSSI is parameterized only by the ΔRSSI axis
+        # (actual or predicted). It does not require ED2 distance.
+        f = lineplots.plot_capture_vs_delta_rssi(
+            df,
+            output_dir / "capture_vs_delta_rssi.png",
+            title=f"Capture vs ΔRSSI - {model}",
+        )
+        if f: files.append(str(f))
+
+    return files
+
+
+def _generate_capture_plots(df: pd.DataFrame, output_dir: Path,
+                            model: str, profile: Profile) -> List[str]:
+    files: List[str] = []
+
+    # ns-3 parity: capture vs ΔRSSI does not require ED2 distance.
+    f = lineplots.plot_capture_vs_delta_rssi(
+        df,
+        output_dir / "capture_vs_delta_rssi.png",
+        title=f"Capture vs ΔRSSI - {model}",
+    )
+    if f: files.append(str(f))
+
+    f = distributions.plot_outcome_distribution(df, output_dir / "outcome_distribution.png",
+                                                title=f"Capture Outcomes - {model}")
+    if f: files.append(str(f))
+
+    if profile in [Profile.STANDARD, Profile.FULL]:
+        f = heatmaps.plot_dominance_heatmap(df, output_dir / "dominance_heatmap.png",
+                                            title=f"Dominance Regions - {model}")
+        if f: files.append(str(f))
+
+        f = distributions.plot_delta_rssi_histogram(df, output_dir / "delta_rssi_histogram.png",
+                                                    title=f"ΔRSSI Distribution - {model}")
+        if f: files.append(str(f))
+
+    if profile == Profile.FULL:
+        f = lineplots.plot_der_vs_distance(df, output_dir / "der_vs_distance.png",
+                                           title=f"DER vs Distance - {model}")
+        if f: files.append(str(f))
+
+    return files

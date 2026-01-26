@@ -1,392 +1,356 @@
 """
-flora_analysis/plots/heatmaps.py
-
-Heatmap visualizations for FLoRa analysis.
+Heatmap plotting functions.
 """
 
-from __future__ import annotations
-
-from pathlib import Path
-from typing import Dict, List, Optional
-
 import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
 import seaborn as sns
+import pandas as pd
+import numpy as np
+from pathlib import Path
+from typing import Optional
 
-from ..config import (
-    CMAP_HEATMAP, CMAP_DIVERGING,
-    SF_RANGE, SENSITIVITY, SNR_THRESHOLD,
-)
+from ..config import CMAP, SENSITIVITY, SNR_THRESHOLD
 
 
-def plot_der_heatmap(df: pd.DataFrame, output_path: Path,
-                     tp_filter: Optional[int] = None,
+def _setup_plot(figsize=(12, 8)):
+    """Common plot setup."""
+    plt.figure(figsize=figsize)
+    plt.style.use('seaborn-v0_8-whitegrid')
+
+
+def _save_plot(path: Path, dpi: int = 300):
+    """Save and close plot."""
+    plt.tight_layout()
+    plt.savefig(path, dpi=dpi, bbox_inches='tight')
+    plt.close()
+
+
+def plot_der_heatmap(df: pd.DataFrame, output_path: Path, 
                      title: Optional[str] = None,
-                     model_filter: Optional[str] = None) -> Optional[Path]:
+                     tp_filter: Optional[int] = None) -> Path:
     """
-    Create DER heatmap: Distance vs SF.
+    Plot DER heatmap: Distance vs SF.
     
     Args:
         df: DataFrame with distance, sf, der columns
-        output_path: Output file path
-        tp_filter: Optional TP value filter
+        output_path: Where to save the plot
         title: Optional custom title
-        model_filter: Optional model name filter
+        tp_filter: Optional filter for specific TP
     
     Returns:
-        Path to created file or None on failure
+        Path to saved plot
     """
-    if df.empty or 'distance' not in df.columns or 'sf' not in df.columns:
-        return None
-    
     data = df.copy()
-    
     if tp_filter is not None:
         data = data[data['tp'] == tp_filter]
-    
-    if model_filter is not None:
-        data = data[data['model'].str.lower() == model_filter.lower()]
     
     if data.empty:
         return None
     
-    # Create pivot table
-    value_col = 'der' if 'der' in data.columns else 'received'
-    pivot = pd.pivot_table(
-        data,
-        values=value_col,
+    # Pivot for heatmap
+    pivot = data.pivot_table(
+        values='der',
         index='distance',
         columns='sf',
-        aggfunc='mean',
-        fill_value=0
+        aggfunc='mean'
     )
     
-    # Create figure
-    fig, ax = plt.subplots(figsize=(12, 8))
+    # Ensure all SFs present
+    for sf in range(7, 13):
+        if sf not in pivot.columns:
+            pivot[sf] = np.nan
+    pivot = pivot[[sf for sf in range(7, 13)]].sort_index()
     
-    # Plot heatmap
+    _setup_plot(figsize=(12, 10))
+    
+    # Plot
     sns.heatmap(
         pivot,
         annot=True,
-        fmt='.2f' if value_col == 'der' else '.0f',
-        cmap=CMAP_HEATMAP,
-        cbar_kws={'label': 'DER' if value_col == 'der' else 'Packets Received'},
+        fmt='.2f',
+        cmap=CMAP['default'],
+        cbar_kws={'label': 'Delivery Rate (DER)'},
         linewidths=0.5,
         linecolor='gray',
-        ax=ax
+        vmin=0,
+        vmax=1
     )
     
     # Labels
-    ax.set_xlabel('Spreading Factor (SF)', fontsize=12, fontweight='bold')
-    ax.set_ylabel('Distance (m)', fontsize=12, fontweight='bold')
-    
     if title:
-        ax.set_title(title, fontsize=14, fontweight='bold', pad=20)
+        plt.title(title, fontsize=14, fontweight='bold')
     else:
-        title_str = 'DER Heatmap: Distance vs Spreading Factor'
-        if tp_filter is not None:
-            title_str += f' (TP={tp_filter} dBm)'
-        ax.set_title(title_str, fontsize=14, fontweight='bold', pad=20)
+        tp_str = f" (TP={tp_filter}dBm)" if tp_filter else ""
+        plt.title(f'Delivery Rate by Distance and SF{tp_str}', fontsize=14, fontweight='bold')
     
-    plt.tight_layout()
+    plt.xlabel('Spreading Factor', fontsize=12, fontweight='bold')
+    plt.ylabel('Distance (m)', fontsize=12, fontweight='bold')
     
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
+    # Rename columns for display
+    plt.gca().set_xticklabels([f'SF{sf}' for sf in range(7, 13)])
     
+    _save_plot(output_path)
     return output_path
 
 
 def plot_rssi_heatmap(df: pd.DataFrame, output_path: Path,
-                      tp_filter: Optional[int] = None,
-                      show_sensitivity: bool = True) -> Optional[Path]:
+                      title: Optional[str] = None,
+                      tp_filter: Optional[int] = None) -> Path:
     """
-    Create RSSI heatmap: Distance vs SF with sensitivity lines.
-    
-    Args:
-        df: DataFrame with distance, sf, rssi_dbm columns
-        output_path: Output file path
-        tp_filter: Optional TP value filter
-        show_sensitivity: Whether to annotate sensitivity values
-    
-    Returns:
-        Path to created file or None on failure
+    Plot RSSI heatmap: Distance vs SF.
     """
-    if df.empty or 'rssi_dbm' not in df.columns:
-        return None
-    
     data = df.copy()
     if tp_filter is not None:
         data = data[data['tp'] == tp_filter]
     
-    if data.empty or data['rssi_dbm'].isna().all():
+    if 'rssi_dbm' not in data.columns or data['rssi_dbm'].isna().all():
         return None
     
-    # Create pivot
-    pivot = pd.pivot_table(
-        data,
+    pivot = data.pivot_table(
         values='rssi_dbm',
         index='distance',
         columns='sf',
         aggfunc='mean'
     )
     
-    fig, ax = plt.subplots(figsize=(12, 8))
+    for sf in range(7, 13):
+        if sf not in pivot.columns:
+            pivot[sf] = np.nan
+    pivot = pivot[[sf for sf in range(7, 13)]].sort_index()
     
-    # Custom colormap for RSSI (higher is better)
+    _setup_plot(figsize=(12, 10))
+    
+    # Get sensitivity range for color normalization
+    sens_min = min(SENSITIVITY.values())
+    sens_max = max(SENSITIVITY.values())
+    
     sns.heatmap(
         pivot,
         annot=True,
         fmt='.1f',
-        cmap='RdYlGn',
+        cmap=CMAP['rssi'],
         cbar_kws={'label': 'RSSI (dBm)'},
         linewidths=0.5,
-        linecolor='gray',
-        ax=ax
+        linecolor='gray'
     )
     
-    ax.set_xlabel('Spreading Factor (SF)', fontsize=12, fontweight='bold')
-    ax.set_ylabel('Distance (m)', fontsize=12, fontweight='bold')
+    if title:
+        plt.title(title, fontsize=14, fontweight='bold')
+    else:
+        tp_str = f" (TP={tp_filter}dBm)" if tp_filter else ""
+        plt.title(f'RSSI by Distance and SF{tp_str}', fontsize=14, fontweight='bold')
     
-    title_str = 'RSSI Heatmap: Distance vs Spreading Factor'
-    if tp_filter is not None:
-        title_str += f' (TP={tp_filter} dBm)'
-    ax.set_title(title_str, fontsize=14, fontweight='bold', pad=20)
+    plt.xlabel('Spreading Factor', fontsize=12, fontweight='bold')
+    plt.ylabel('Distance (m)', fontsize=12, fontweight='bold')
+    plt.gca().set_xticklabels([f'SF{sf}' for sf in range(7, 13)])
     
-    # Add sensitivity annotation
-    if show_sensitivity:
-        sens_text = ' | '.join([f'SF{sf}: {SENSITIVITY[sf]}dBm' for sf in SF_RANGE])
-        ax.text(0.5, -0.1, f'Sensitivity: {sens_text}',
-                transform=ax.transAxes, ha='center', fontsize=9, style='italic')
-    
-    plt.tight_layout()
-    
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
+    _save_plot(output_path)
     return output_path
 
 
 def plot_snr_heatmap(df: pd.DataFrame, output_path: Path,
-                     tp_filter: Optional[int] = None,
-                     show_threshold: bool = True) -> Optional[Path]:
+                     title: Optional[str] = None,
+                     tp_filter: Optional[int] = None) -> Path:
     """
-    Create SNR heatmap: Distance vs SF with demodulation thresholds.
-    
-    Args:
-        df: DataFrame with distance, sf, snr_db columns
-        output_path: Output file path
-        tp_filter: Optional TP value filter
-        show_threshold: Whether to annotate SNR thresholds
-    
-    Returns:
-        Path to created file or None on failure
+    Plot SNR heatmap: Distance vs SF.
     """
-    if df.empty or 'snr_db' not in df.columns:
-        return None
-    
     data = df.copy()
     if tp_filter is not None:
         data = data[data['tp'] == tp_filter]
     
-    if data.empty or data['snr_db'].isna().all():
+    if 'snr_db' not in data.columns or data['snr_db'].isna().all():
         return None
     
-    # Create pivot
-    pivot = pd.pivot_table(
-        data,
+    pivot = data.pivot_table(
         values='snr_db',
         index='distance',
         columns='sf',
         aggfunc='mean'
     )
     
-    fig, ax = plt.subplots(figsize=(12, 8))
+    for sf in range(7, 13):
+        if sf not in pivot.columns:
+            pivot[sf] = np.nan
+    pivot = pivot[[sf for sf in range(7, 13)]].sort_index()
+    
+    _setup_plot(figsize=(12, 10))
     
     sns.heatmap(
         pivot,
         annot=True,
         fmt='.1f',
-        cmap='RdYlGn',
+        cmap=CMAP['snr'],
         cbar_kws={'label': 'SNR (dB)'},
         linewidths=0.5,
         linecolor='gray',
-        ax=ax
+        center=0
     )
     
-    ax.set_xlabel('Spreading Factor (SF)', fontsize=12, fontweight='bold')
-    ax.set_ylabel('Distance (m)', fontsize=12, fontweight='bold')
+    if title:
+        plt.title(title, fontsize=14, fontweight='bold')
+    else:
+        tp_str = f" (TP={tp_filter}dBm)" if tp_filter else ""
+        plt.title(f'SNR by Distance and SF{tp_str}', fontsize=14, fontweight='bold')
     
-    title_str = 'SNR Heatmap: Distance vs Spreading Factor'
-    if tp_filter is not None:
-        title_str += f' (TP={tp_filter} dBm)'
-    ax.set_title(title_str, fontsize=14, fontweight='bold', pad=20)
+    plt.xlabel('Spreading Factor', fontsize=12, fontweight='bold')
+    plt.ylabel('Distance (m)', fontsize=12, fontweight='bold')
+    plt.gca().set_xticklabels([f'SF{sf}' for sf in range(7, 13)])
     
-    # Add threshold annotation
-    if show_threshold:
-        thresh_text = ' | '.join([f'SF{sf}: {SNR_THRESHOLD[sf]}dB' for sf in SF_RANGE])
-        ax.text(0.5, -0.1, f'Demod threshold: {thresh_text}',
-                transform=ax.transAxes, ha='center', fontsize=9, style='italic')
-    
-    plt.tight_layout()
-    
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
+    _save_plot(output_path)
     return output_path
 
 
 def plot_collision_heatmap(df: pd.DataFrame, output_path: Path,
-                           value_col: str = 'collision_rate') -> Optional[Path]:
+                           title: Optional[str] = None) -> Path:
     """
-    Create collision heatmap: ED1 distance vs ED2 distance.
+    Plot collision rate heatmap: d1 vs d2.
     
-    Args:
-        df: DataFrame with d1, d2, and value columns
-        output_path: Output file path
-        value_col: Column to plot
-    
-    Returns:
-        Path to created file or None on failure
+    For collision scenario with 2 EDs.
     """
-    if df.empty or 'd1' not in df.columns:
+    if 'd1' not in df.columns or 'd2' not in df.columns:
         return None
     
-    if value_col not in df.columns:
-        value_col = 'der'  # fallback
-    
-    if value_col not in df.columns:
+    if 'collision_rate' not in df.columns:
         return None
     
-    # If d2 is constant, use SF or TP as second dimension
-    d2_unique = df['d2'].nunique() if 'd2' in df.columns else 1
-    
-    if d2_unique == 1:
-        # Use SF as second dimension
-        if 'sf' in df.columns:
-            pivot = pd.pivot_table(
-                df,
-                values=value_col,
-                index='d1',
-                columns='sf',
-                aggfunc='mean'
-            )
-            xlabel = 'Spreading Factor (SF)'
-        else:
-            return None
-    else:
-        pivot = pd.pivot_table(
-            df,
-            values=value_col,
-            index='d1',
-            columns='d2',
-            aggfunc='mean'
-        )
-        xlabel = 'ED2 Distance (m)'
-    
-    fig, ax = plt.subplots(figsize=(12, 8))
-    
-    cmap = CMAP_DIVERGING if value_col == 'collision_rate' else CMAP_HEATMAP
-    
-    sns.heatmap(
-        pivot,
-        annot=True,
-        fmt='.2f',
-        cmap=cmap,
-        cbar_kws={'label': value_col.replace('_', ' ').title()},
-        linewidths=0.5,
-        linecolor='gray',
-        ax=ax
+    pivot = df.pivot_table(
+        values='collision_rate',
+        index='d1',
+        columns='d2',
+        aggfunc='mean'
     )
     
-    ax.set_xlabel(xlabel, fontsize=12, fontweight='bold')
-    ax.set_ylabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
-    ax.set_title(f'Collision Analysis: {value_col.replace("_", " ").title()}',
-                 fontsize=14, fontweight='bold', pad=20)
+    _setup_plot(figsize=(12, 10))
     
-    plt.tight_layout()
-    
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
-    return output_path
-
-
-def plot_dominance_heatmap(df: pd.DataFrame, output_path: Path) -> Optional[Path]:
-    """
-    Create dominance heatmap showing which ED wins at each configuration.
-    
-    Args:
-        df: DataFrame with d1, delta_rssi, and outcome columns
-        output_path: Output file path
-    
-    Returns:
-        Path to created file or None on failure
-    """
-    if df.empty or 'outcome' not in df.columns:
-        return None
-    
-    # Map outcomes to numeric values
-    outcome_map = {
-        'ED1_WIN': 2,
-        'ED1_CAPTURE': 2,
-        'AMBIGUOUS': 0,
-        'COLLISION_ZONE': 0,
-        'TIE': 0,
-        'ED2_WIN': -2,
-        'ED2_CAPTURE': -2,
-        'BOTH_OK': 1,
-        'BOTH_LOST': -1,
-    }
-    
-    data = df.copy()
-    data['outcome_num'] = data['outcome'].map(outcome_map).fillna(0)
-    
-    # Create pivot
-    if 'sf' in data.columns:
-        pivot = pd.pivot_table(
-            data,
-            values='outcome_num',
-            index='d1' if 'd1' in data.columns else 'distance',
-            columns='sf',
-            aggfunc='mean'
-        )
-        xlabel = 'Spreading Factor (SF)'
-    else:
-        return None
-    
-    fig, ax = plt.subplots(figsize=(12, 8))
-    
+    # Fix the color scale to 0..100 so colors are comparable across runs.
     sns.heatmap(
         pivot,
         annot=True,
         fmt='.1f',
-        cmap=CMAP_DIVERGING,
-        center=0,
-        cbar_kws={'label': 'Outcome (ED1 > 0, ED2 < 0)'},
+        cmap=CMAP['collision'],
+        cbar_kws={'label': 'Collision Rate (%)'},
         linewidths=0.5,
         linecolor='gray',
-        ax=ax
+        vmin=0,
+        vmax=100,
     )
     
-    ax.set_xlabel(xlabel, fontsize=12, fontweight='bold')
-    ax.set_ylabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
-    ax.set_title('Dominance Heatmap: Who Wins at Each Configuration',
-                 fontsize=14, fontweight='bold', pad=20)
+    if title:
+        plt.title(title, fontsize=14, fontweight='bold')
+    else:
+        plt.title('Collision Rate by ED Distances', fontsize=14, fontweight='bold')
     
-    plt.tight_layout()
+    plt.xlabel('ED2 Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
     
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
+    _save_plot(output_path)
+    return output_path
+
+
+def plot_dominance_heatmap(df: pd.DataFrame, output_path: Path,
+                           title: Optional[str] = None,
+                           threshold_db: float = 6.0) -> Path:
+    """
+    Plot dominance zone heatmap for capture effect scenario.
     
+    Shows which ED dominates at each (d1, d2) combination.
+    """
+    if 'delta_rssi' not in df.columns:
+        return None
+    
+    # Create dominance classification
+    data = df.copy()
+    data['zone'] = np.where(
+        data['delta_rssi'] >= threshold_db, 2,  # ED1 dominant
+        np.where(data['delta_rssi'] <= -threshold_db, 0, 1)  # ED2 dominant, collision zone
+    )
+    
+    pivot = data.pivot_table(
+        values='zone',
+        index='d1',
+        columns='d2',
+        aggfunc='mean'
+    )
+    
+    _setup_plot(figsize=(12, 10))
+    
+    # Custom colormap: ED2 (blue) - Collision (yellow) - ED1 (red)
+    sns.heatmap(
+        pivot,
+        cmap=CMAP['capture'],
+        cbar_kws={'label': 'Dominant (0=ED2, 1=Collision, 2=ED1)'},
+        linewidths=0.5,
+        linecolor='gray',
+        vmin=0,
+        vmax=2
+    )
+    
+    if title:
+        plt.title(title, fontsize=14, fontweight='bold')
+    else:
+        plt.title(f'Dominance Zones (threshold={threshold_db}dB)', fontsize=14, fontweight='bold')
+    
+    plt.xlabel('ED2 Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
+    
+    _save_plot(output_path)
+    return output_path
+
+
+def plot_outcome_heatmap(df: pd.DataFrame, output_path: Path,
+                         title: Optional[str] = None) -> Path:
+    """
+    Plot actual outcome heatmap (who actually won, not predicted).
+    """
+    if 'outcome' not in df.columns:
+        return None
+    
+    # Encode outcomes numerically
+    outcome_map = {'BOTH_LOST': 0, 'ED2_WIN': 1, 'ED1_WIN': 2, 'BOTH_OK': 3}
+    data = df.copy()
+    data['outcome_num'] = data['outcome'].map(outcome_map).fillna(0)
+    
+    if 'd1' not in data.columns:
+        return None
+    
+    # The dataset may contain multiple configs (SF/TP) per distance-pair.
+    # Use the *most frequent* (mode) outcome per cell. This avoids "fractional"
+    # outcomes (e.g., 1.5) which are just means of mixed outcomes.
+    def _mode(series):
+        vc = series.value_counts()
+        return float(vc.idxmax()) if not vc.empty else float('nan')
+
+    pivot = data.pivot_table(
+        values='outcome_num',
+        index='d1',
+        columns='d2' if 'd2' in data.columns else 'sf',
+        aggfunc=_mode
+    )
+    
+    _setup_plot(figsize=(12, 10))
+    
+    ax = sns.heatmap(
+        pivot,
+        cmap='RdYlGn',
+        cbar_kws={'label': 'Outcome'},
+        linewidths=0.5,
+        linecolor='gray',
+        vmin=0,
+        vmax=3
+    )
+
+    # Make the colorbar readable as categorical outcomes.
+    cbar = ax.collections[0].colorbar
+    cbar.set_ticks([0, 1, 2, 3])
+    cbar.set_ticklabels(['BOTH_LOST', 'ED2_WIN', 'ED1_WIN', 'BOTH_OK'])
+    
+    if title:
+        plt.title(title, fontsize=14, fontweight='bold')
+    else:
+        plt.title('Collision Outcomes', fontsize=14, fontweight='bold')
+    
+    plt.xlabel('ED2 Distance (m)' if 'd2' in data.columns else 'SF', fontsize=12, fontweight='bold')
+    plt.ylabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
+    
+    _save_plot(output_path)
     return output_path

@@ -17,10 +17,14 @@ import pandas as pd
 from ..config import (
     CAPTURE_THRESHOLD_DB, PATH_LOSS_EXPONENT,
     DEFAULT_SENT_PACKETS, compute_rssi, compute_delta_rssi,
+    SCALAR_RECEIVED_NAMES, SCALAR_SENT_NAMES,
+    PACKETFORWARDER_MODULE_PATTERN, GW_MODULE_PATTERN, NS_MODULE_PATTERN,
+    ED_MODULE_PATTERN, APP_MODULE_PATTERN,
 )
 from .common import (
     discover_files, group_by_run, load_and_normalize,
     find_scalar_value,
+    pick_scalar_layered_sum, sum_scalar_values,
 )
 
 
@@ -50,13 +54,18 @@ class CaptureLoader:
         self.input_path = Path(input_path)
         self.recursive = recursive
         self.sent_packets = sent_packets
-        
+
+        # Keep parity with other loaders (e.g., CollisionLoader) so the core
+        # pipeline can rely on a consistent interface.
+        self._models: List[str] = []
+        self._summary: Dict[str, Any] = {}
         self._df: Optional[pd.DataFrame] = None
     
     def load(self, ed2_config: Optional[Dict] = None,
              model_filter: Optional[str] = None,
              sf_filter: Optional[List[int]] = None,
-             tp_filter: Optional[List[int]] = None) -> pd.DataFrame:
+             tp_filter: Optional[List[int]] = None,
+             pathloss_kwargs: Optional[Dict[str, float]] = None) -> pd.DataFrame:
         """
         Load capture scenario data.
         
@@ -123,14 +132,35 @@ class CaptureLoader:
             
             # Load scalars
             scalars = load_and_normalize(run_files.scalars) if run_files.scalars else []
-            
-            # Get received packets
-            received = self._find_packet_count(scalars)
-            if received is None:
+
+            # -----------------------------------------------------------------
+            # Packet counters (layered, deterministic)
+            # -----------------------------------------------------------------
+            expected_senders = 2
+
+            # SENT (total across all ED apps)
+            app_mp = ED_MODULE_PATTERN + r'.*' + APP_MODULE_PATTERN
+            sent_pick = sum_scalar_values(scalars, SCALAR_SENT_NAMES, app_mp)
+            if sent_pick.value is None:
+                sent_pick = sum_scalar_values(scalars, SCALAR_SENT_NAMES, ED_MODULE_PATTERN)
+            if sent_pick.value is None:
+                sent_total = expected_senders * int(self.sent_packets)
+                sent_source = f"fallback:{expected_senders}*{int(self.sent_packets)}"
+            else:
+                sent_total = int(round(sent_pick.value))
+                sent_source = sent_pick.source
+
+            # RECEIVED (prefer gateway acceptance, then network server)
+            recv_pick = pick_scalar_layered_sum(
+                scalars,
+                SCALAR_RECEIVED_NAMES,
+                [PACKETFORWARDER_MODULE_PATTERN, GW_MODULE_PATTERN, NS_MODULE_PATTERN, None],
+            )
+            if recv_pick.value is None:
                 continue
-            
-            received = int(received)
-            sent = self.sent_packets
+
+            received_total = int(round(recv_pick.value))
+            received_source = recv_pick.source
             
             # ED1 parameters from filename
             d1 = meta.distance_m
@@ -142,9 +172,12 @@ class CaptureLoader:
             sf2 = ed2_sf
             tp2 = ed2_tp
             
+            if pathloss_kwargs is None:
+                pathloss_kwargs = {}
+            
             # Compute RSSI values
-            rssi1 = compute_rssi(tp1, d1)
-            rssi2 = compute_rssi(tp2, d2)
+            rssi1 = compute_rssi(tp1, d1, **pathloss_kwargs)
+            rssi2 = compute_rssi(tp2, d2, **pathloss_kwargs)
             delta_rssi = rssi1 - rssi2
             
             # SF relationship
@@ -154,7 +187,7 @@ class CaptureLoader:
             dominant = self._determine_dominant(delta_rssi, CAPTURE_THRESHOLD_DB)
             
             # Capture rate (estimated from DER)
-            der = received / sent if sent > 0 else 0.0
+            der = received_total / sent_total if sent_total > 0 else 0.0
             capture_rate = der  # Simplified: assume capture success ≈ DER
             
             # Outcome classification
@@ -168,8 +201,12 @@ class CaptureLoader:
                 'sf2': sf2,
                 'tp1': tp1,
                 'tp2': tp2,
-                'sent': sent,
-                'received': received,
+                # Backwards-compatible column names (now TOTALS for 2-ED scenarios)
+                'sent': sent_total,
+                'received': received_total,
+                'sent_source': sent_source,
+                'received_source': received_source,
+                'expected_senders': expected_senders,
                 'rssi1': rssi1,
                 'rssi2': rssi2,
                 'delta_rssi': delta_rssi,
@@ -180,17 +217,57 @@ class CaptureLoader:
                 'capture_margin': abs(delta_rssi) - CAPTURE_THRESHOLD_DB,
                 'outcome': outcome,
                 'der': der,
-                'plr': 100.0 * (sent - received) / sent if sent > 0 else 0.0,
+                'plr': 100.0 * (sent_total - received_total) / sent_total if sent_total > 0 else 0.0,
             })
         
         if not rows:
             print("Warning: No valid capture scenario runs found")
-            return pd.DataFrame()
+            self._df = pd.DataFrame()
+            self._models = []
+            self._summary = {'total_rows': 0, 'models': []}
+            return self._df
         
         self._df = pd.DataFrame(rows)
-        self._df = self._df.sort_values(['model', 'sf1', 'tp1', 'd1'])
-        self._df = self._df.reset_index(drop=True)
-        
+
+        # -----------------------------------------------------------------
+        # Schema normalization (ns-3 parity + shared plotting utilities)
+        # -----------------------------------------------------------------
+        # Most plotting/export utilities expect the primary swept ED
+        # (ED1) to use generic column names: distance/sf/tp/rssi_dbm.
+        # The capture loader historically used d1/sf1/tp1/rssi1.
+        # Provide both, to avoid KeyError('sf') / KeyError('distance')
+        # when running the CAPTURE scenario with the shared plot functions.
+        self._df['distance'] = self._df['d1']
+        self._df['sf'] = self._df['sf1']
+        self._df['tp'] = self._df['tp1']
+        self._df['rssi_dbm'] = self._df['rssi1']
+
+        # Convenience aliases (explicit ED mapping)
+        self._df['ed1_distance'] = self._df['d1']
+        self._df['ed2_distance'] = self._df['d2']
+        self._df['ed1_sf'] = self._df['sf1']
+        self._df['ed2_sf'] = self._df['sf2']
+        self._df['ed1_tp'] = self._df['tp1']
+        self._df['ed2_tp'] = self._df['tp2']
+
+        self._df = self._df.sort_values(['model', 'sf', 'tp', 'distance']).reset_index(drop=True)
+
+        self._models = sorted(self._df['model'].unique().tolist()) if not self._df.empty else []
+        self._summary = {
+            'total_rows': len(self._df),
+            'models': self._models,
+            'd1_range': (float(self._df['d1'].min()), float(self._df['d1'].max())),
+            'd2_fixed': float(self._df['d2'].iloc[0]) if len(self._df) > 0 else None,
+            'sf1_values': sorted(self._df['sf1'].unique().tolist()),
+            'sf2_values': sorted(self._df['sf2'].unique().tolist()),
+            'tp1_values': sorted(self._df['tp1'].unique().tolist()),
+            'tp2_values': sorted(self._df['tp2'].unique().tolist()),
+            'same_sf_count': int(self._df['same_sf'].sum()),
+            'diff_sf_count': int((~self._df['same_sf']).sum()),
+            'avg_der': float(self._df['der'].mean()) if len(self._df) > 0 else None,
+            'dominant_distribution': self._df['dominant'].value_counts().to_dict(),
+        }
+
         return self._df
     
     def _find_packet_count(self, scalars: List[Dict]) -> Optional[float]:
@@ -358,23 +435,12 @@ class CaptureLoader:
     def df(self) -> Optional[pd.DataFrame]:
         """Access loaded DataFrame."""
         return self._df
+
+    @property
+    def models(self) -> List[str]:
+        """List of detected path-loss models in the loaded dataset."""
+        return self._models
     
     def summary(self) -> Dict[str, Any]:
         """Get summary of loaded capture data."""
-        if self._df is None or self._df.empty:
-            return {'total_rows': 0}
-        
-        df = self._df
-        
-        return {
-            'total_rows': len(df),
-            'models': sorted(df['model'].unique().tolist()),
-            'd1_range': (float(df['d1'].min()), float(df['d1'].max())),
-            'd2_fixed': float(df['d2'].iloc[0]) if len(df) > 0 else None,
-            'sf1_values': sorted(df['sf1'].unique().tolist()),
-            'sf2_fixed': int(df['sf2'].iloc[0]) if len(df) > 0 else None,
-            'same_sf_count': int(df['same_sf'].sum()),
-            'diff_sf_count': int((~df['same_sf']).sum()),
-            'avg_capture_rate': float(df['capture_rate'].mean()),
-            'dominant_distribution': df['dominant'].value_counts().to_dict(),
-        }
+        return self._summary if self._summary else {'total_rows': 0, 'models': []}

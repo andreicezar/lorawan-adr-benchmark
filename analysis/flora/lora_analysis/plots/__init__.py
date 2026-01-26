@@ -1,7 +1,5 @@
 """
-FLoRa Analysis - Plotting Module
-================================
-Visualization functions for FLoRa simulation results.
+Plotting functions for all scenarios.
 """
 
 from .heatmaps import (
@@ -16,39 +14,39 @@ from .lineplots import (
     plot_der_vs_distance,
     plot_rssi_vs_distance,
     plot_snr_vs_distance,
-    plot_collision_vs_distance,
-    plot_capture_vs_delta_rssi,
-    plot_throughput_vs_distance,
+    plot_metrics_vs_distance,
+)
+
+from .comparison import (
+    plot_scenario_comparison,
+    plot_sf_comparison,
+    plot_model_comparison,
 )
 
 from .distributions import (
     plot_rssi_distribution,
     plot_snr_distribution,
     plot_der_distribution,
-    plot_outcome_distribution,
-    plot_delta_rssi_histogram,
-    plot_packets_histogram,
 )
 
 __all__ = [
     # Heatmaps
-    'plot_der_heatmap',
-    'plot_rssi_heatmap',
-    'plot_snr_heatmap',
-    'plot_collision_heatmap',
-    'plot_dominance_heatmap',
+    "plot_der_heatmap",
+    "plot_rssi_heatmap",
+    "plot_snr_heatmap",
+    "plot_collision_heatmap",
+    "plot_dominance_heatmap",
     # Line plots
-    'plot_der_vs_distance',
-    'plot_rssi_vs_distance',
-    'plot_snr_vs_distance',
-    'plot_collision_vs_distance',
-    'plot_capture_vs_delta_rssi',
-    'plot_throughput_vs_distance',
+    "plot_der_vs_distance",
+    "plot_rssi_vs_distance",
+    "plot_snr_vs_distance",
+    "plot_metrics_vs_distance",
+    # Comparison
+    "plot_scenario_comparison",
+    "plot_sf_comparison",
+    "plot_model_comparison",
     # Distributions
-    'plot_rssi_distribution',
-    'plot_snr_distribution',
-    'plot_der_distribution',
-    'plot_outcome_distribution',
-    'plot_delta_rssi_histogram',
-    'plot_packets_histogram',
+    "plot_rssi_distribution",
+    "plot_snr_distribution",
+    "plot_der_distribution",
 ]

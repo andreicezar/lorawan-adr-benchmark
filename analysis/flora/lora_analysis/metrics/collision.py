@@ -39,13 +39,19 @@ def compute_collision_metrics(df: pd.DataFrame) -> pd.DataFrame:
     elif 'collisions_detected' in df.columns:
         df['total_collisions'] = df['collisions_detected']
     
-    # Collision rate
+    # Collision rate (percent, ns-3 plot compatibility)
     if 'total_collisions' in df.columns and 'sent' in df.columns:
-        df['collision_rate'] = df.apply(
-            lambda r: r['total_collisions'] / r['sent'] if r['sent'] > 0 else 0.0,
-            axis=1
-        )
-        df['survival_rate'] = 1.0 - df['collision_rate']
+        # Preserve existing percent-based columns if already computed by loader
+        if 'collision_rate' not in df.columns or float(df['collision_rate'].max() or 0.0) <= 1.0:
+            df['collision_rate'] = df.apply(
+                lambda r: (100.0 * r['total_collisions'] / r['sent']) if r['sent'] > 0 else 0.0,
+                axis=1
+            )
+        if 'survival_rate' not in df.columns or float(df['survival_rate'].max() or 0.0) <= 1.0:
+            df['survival_rate'] = df.apply(
+                lambda r: (100.0 * (1.0 - (r['total_collisions'] / r['sent']))) if r['sent'] > 0 else 0.0,
+                axis=1
+            )
     
     # Distance ratio (d2/d1)
     if 'd1' in df.columns and 'd2' in df.columns:

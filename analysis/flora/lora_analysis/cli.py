@@ -64,6 +64,14 @@ Examples:
         help="Output directory for plots and reports (default: plots)",
     )
     parser.add_argument(
+        "--ini",
+        type=str,
+        default=None,
+        help="Optional OMNeT++ ini file to read propagation params (d0, gamma, sigma, PL_d0_db). "
+             "If omitted, the analyzer will try to auto-detect an ini near the input folder.",
+    )
+
+    parser.add_argument(
         "-p", "--profile",
         type=str,
         choices=["minimal", "standard", "full"],
@@ -220,6 +228,10 @@ def main(args: Optional[List[str]] = None) -> int:
     
     # Build kwargs
     kwargs = {}
+
+    # Propagation ini (optional)
+    if getattr(parsed, 'ini', None):
+        kwargs['ini_path'] = parsed.ini
     
     # ED2 configuration
     if parsed.ed2_distance != 3000.0:

@@ -1,49 +1,55 @@
 """
-flora_analysis/plots/lineplots.py
-
-Line plot visualizations for FLoRa analysis.
+Line plot functions.
 """
 
-from __future__ import annotations
-
-from pathlib import Path
-from typing import Dict, List, Optional
-
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
+import numpy as np
+from pathlib import Path
+from typing import Optional, List
 
 from ..config import (
-    COLORS_SF, MARKERS_SF, SF_RANGE,
-    SENSITIVITY, SNR_THRESHOLD, CAPTURE_THRESHOLD_DB,
-    get_color_for_sf, get_marker_for_sf,
+    COLORS,
+    MARKERS,
+    get_color_for_sf,
+    get_marker_for_sf,
+    SENSITIVITY,
+    SNR_THRESHOLD,
+    CAPTURE_THRESHOLD_DB,
+    PATH_LOSS_EXPONENT,
 )
 
 
+def _setup_plot(figsize=(12, 7)):
+    """Common plot setup."""
+    plt.figure(figsize=figsize)
+    plt.style.use('seaborn-v0_8-whitegrid')
+
+
+def _save_plot(path: Path, dpi: int = 300):
+    """Save and close plot."""
+    plt.tight_layout()
+    plt.savefig(path, dpi=dpi, bbox_inches='tight')
+    plt.close()
+
+
 def plot_der_vs_distance(df: pd.DataFrame, output_path: Path,
+                         title: Optional[str] = None,
                          tp_filter: Optional[int] = None,
-                         group_by: str = 'sf',
-                         title: Optional[str] = None) -> Optional[Path]:
+                         group_by: str = 'sf') -> Path:
     """
-    Plot DER vs Distance with lines for each SF (or other grouping).
+    Plot DER vs distance, grouped by SF or TP.
     
     Args:
-        df: DataFrame with distance, der, and grouping columns
-        output_path: Output file path
-        tp_filter: Optional TP value filter
-        group_by: Column to group lines by (default: 'sf')
-        title: Optional custom title
+        df: DataFrame with distance, sf, tp, der columns
+        output_path: Where to save
+        title: Optional title
+        tp_filter: Filter for specific TP
+        group_by: 'sf' or 'tp'
     
     Returns:
-        Path to created file or None on failure
+        Path to saved plot
     """
-    if df.empty or 'distance' not in df.columns:
-        return None
-    
-    value_col = 'der' if 'der' in df.columns else 'received'
-    if value_col not in df.columns:
-        return None
-    
     data = df.copy()
     if tp_filter is not None:
         data = data[data['tp'] == tp_filter]
@@ -51,462 +57,488 @@ def plot_der_vs_distance(df: pd.DataFrame, output_path: Path,
     if data.empty:
         return None
     
-    fig, ax = plt.subplots(figsize=(12, 7))
+    _setup_plot()
     
-    if group_by in data.columns:
-        for group_val in sorted(data[group_by].unique()):
-            subset = data[data[group_by] == group_val]
-            
-            # Aggregate by distance to avoid sawtooth from multiple TP values
-            # Use mean DER at each distance for this SF
-            agg = subset.groupby('distance')[value_col].mean().reset_index()
-            agg = agg.sort_values('distance')
-            
-            if group_by == 'sf':
-                color = get_color_for_sf(int(group_val))
-                marker = get_marker_for_sf(int(group_val))
-                label = f'SF{int(group_val)}'
-            else:
-                idx = list(sorted(data[group_by].unique())).index(group_val)
-                color = COLORS_SF[idx % len(COLORS_SF)]
-                marker = MARKERS_SF[idx % len(MARKERS_SF)]
-                label = f'{group_by}={group_val}'
-            
-            ax.plot(
-                agg['distance'],
-                agg[value_col],
-                marker=marker,
-                linewidth=2,
-                markersize=8,
-                label=label,
-                color=color
-            )
+    if group_by == 'sf':
+        for sf in sorted(data['sf'].unique()):
+            sf_data = data[data['sf'] == sf].sort_values('distance')
+            if not sf_data.empty:
+                color = get_color_for_sf(sf)
+                marker = get_marker_for_sf(sf)
+                plt.plot(
+                    sf_data['distance'],
+                    sf_data['der'] * 100,  # Convert to percentage
+                    marker=marker,
+                    color=color,
+                    linewidth=2,
+                    markersize=6,
+                    label=f'SF{sf}'
+                )
     else:
-        data_sorted = data.sort_values('distance')
-        ax.plot(
-            data_sorted['distance'],
-            data_sorted[value_col],
-            marker='o',
-            linewidth=2,
-            markersize=8
-        )
+        for tp in sorted(data['tp'].unique()):
+            tp_data = data[data['tp'] == tp].sort_values('distance')
+            if not tp_data.empty:
+                idx = tp - 2
+                color = COLORS['tp'][idx % len(COLORS['tp'])]
+                plt.plot(
+                    tp_data['distance'],
+                    tp_data['der'] * 100,
+                    marker='o',
+                    color=color,
+                    linewidth=2,
+                    markersize=6,
+                    label=f'TP={tp}dBm'
+                )
     
-    ax.set_xlabel('Distance (m)', fontsize=12, fontweight='bold')
-    ax.set_ylabel('DER' if value_col == 'der' else 'Packets Received',
-                  fontsize=12, fontweight='bold')
+    plt.xlabel('Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('Delivery Rate (%)', fontsize=12, fontweight='bold')
     
     if title:
-        ax.set_title(title, fontsize=14, fontweight='bold', pad=20)
+        plt.title(title, fontsize=13, fontweight='bold')
     else:
-        title_str = 'DER vs Distance by Spreading Factor'
-        if tp_filter is not None:
-            title_str += f' (TP={tp_filter} dBm)'
-        ax.set_title(title_str, fontsize=14, fontweight='bold', pad=20)
+        tp_str = f" (TP={tp_filter}dBm)" if tp_filter else ""
+        plt.title(f'Delivery Rate vs Distance{tp_str}', fontsize=13, fontweight='bold')
     
-    ax.legend(loc='best', fontsize=10)
-    ax.grid(True, alpha=0.3, linestyle='--')
-    ax.set_ylim(bottom=0)
+    plt.legend(loc='best', fontsize=10)
+    plt.grid(True, alpha=0.3)
+    plt.ylim(0, 105)
     
-    plt.tight_layout()
+    # Add 90% reference line
+    plt.axhline(y=90, linestyle='--', color='gray', alpha=0.5, label='90% threshold')
     
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
+    _save_plot(output_path)
     return output_path
 
 
 def plot_rssi_vs_distance(df: pd.DataFrame, output_path: Path,
-                          show_sensitivity: bool = True,
-                          tp_filter: Optional[int] = None) -> Optional[Path]:
+                          title: Optional[str] = None,
+                          show_sensitivity: bool = True) -> Path:
     """
-    Plot RSSI vs Distance with sensitivity thresholds.
-    
-    Args:
-        df: DataFrame with distance, rssi_dbm columns
-        output_path: Output file path
-        show_sensitivity: Whether to show sensitivity lines
-        tp_filter: Optional TP value filter
-    
-    Returns:
-        Path to created file or None on failure
+    Plot RSSI vs distance for all SFs.
     """
-    if df.empty or 'rssi_dbm' not in df.columns:
+    if 'rssi_dbm' not in df.columns or df['rssi_dbm'].isna().all():
         return None
     
-    data = df.copy()
-    if tp_filter is not None:
-        data = data[data['tp'] == tp_filter]
+    _setup_plot()
     
-    if data.empty or data['rssi_dbm'].isna().all():
-        return None
-    
-    fig, ax = plt.subplots(figsize=(12, 7))
-    
-    if 'sf' in data.columns:
-        for sf in sorted(data['sf'].unique()):
-            subset = data[data['sf'] == sf]
-            if subset['rssi_dbm'].isna().all():
-                continue
-            
-            # Aggregate by distance to get mean RSSI at each distance for this SF
-            agg = subset.groupby('distance')['rssi_dbm'].mean().reset_index()
-            agg = agg.sort_values('distance')
-            
-            color = get_color_for_sf(int(sf))
-            marker = get_marker_for_sf(int(sf))
-            
-            ax.plot(
-                agg['distance'],
-                agg['rssi_dbm'],
+    for sf in sorted(df['sf'].unique()):
+        sf_data = df[df['sf'] == sf].sort_values('distance')
+        if not sf_data.empty and not sf_data['rssi_dbm'].isna().all():
+            color = get_color_for_sf(sf)
+            marker = get_marker_for_sf(sf)
+            plt.plot(
+                sf_data['distance'],
+                sf_data['rssi_dbm'],
                 marker=marker,
+                color=color,
                 linewidth=2,
-                markersize=8,
-                label=f'SF{int(sf)}',
-                color=color
+                markersize=6,
+                label=f'SF{sf}'
             )
+            
+            # Show sensitivity threshold
+            if show_sensitivity:
+                sens = SENSITIVITY.get(sf, -130)
+                plt.axhline(y=sens, linestyle=':', color=color, alpha=0.3)
+    
+    plt.xlabel('Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('RSSI (dBm)', fontsize=12, fontweight='bold')
+    
+    if title:
+        plt.title(title, fontsize=13, fontweight='bold')
     else:
-        data_sorted = data.sort_values('distance')
-        ax.plot(
-            data_sorted['distance'],
-            data_sorted['rssi_dbm'],
-            marker='o',
-            linewidth=2,
-            markersize=8
-        )
+        plt.title('RSSI vs Distance by SF', fontsize=13, fontweight='bold')
     
-    # Add sensitivity lines
-    if show_sensitivity:
-        x_range = [data['distance'].min(), data['distance'].max()]
-        for sf in SF_RANGE:
-            sens = SENSITIVITY[sf]
-            ax.axhline(y=sens, linestyle='--', alpha=0.5,
-                       color=get_color_for_sf(sf),
-                       label=f'Sens SF{sf}: {sens}dBm' if sf in [7, 12] else None)
+    plt.legend(loc='best', fontsize=10)
+    plt.grid(True, alpha=0.3)
     
-    ax.set_xlabel('Distance (m)', fontsize=12, fontweight='bold')
-    ax.set_ylabel('RSSI (dBm)', fontsize=12, fontweight='bold')
-    
-    title_str = 'RSSI vs Distance'
-    if tp_filter is not None:
-        title_str += f' (TP={tp_filter} dBm)'
-    ax.set_title(title_str, fontsize=14, fontweight='bold', pad=20)
-    
-    ax.legend(loc='best', fontsize=9)
-    ax.grid(True, alpha=0.3, linestyle='--')
-    
-    plt.tight_layout()
-    
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
+    _save_plot(output_path)
     return output_path
 
 
 def plot_snr_vs_distance(df: pd.DataFrame, output_path: Path,
-                         show_threshold: bool = True,
-                         tp_filter: Optional[int] = None) -> Optional[Path]:
+                         title: Optional[str] = None,
+                         show_threshold: bool = True) -> Path:
     """
-    Plot SNR vs Distance with demodulation thresholds.
-    
-    Args:
-        df: DataFrame with distance, snr_db columns
-        output_path: Output file path
-        show_threshold: Whether to show demodulation thresholds
-        tp_filter: Optional TP value filter
-    
-    Returns:
-        Path to created file or None on failure
+    Plot SNR vs distance for all SFs.
     """
-    if df.empty or 'snr_db' not in df.columns:
+    if 'snr_db' not in df.columns or df['snr_db'].isna().all():
         return None
     
-    data = df.copy()
-    if tp_filter is not None:
-        data = data[data['tp'] == tp_filter]
+    _setup_plot()
     
-    if data.empty or data['snr_db'].isna().all():
-        return None
-    
-    fig, ax = plt.subplots(figsize=(12, 7))
-    
-    if 'sf' in data.columns:
-        for sf in sorted(data['sf'].unique()):
-            subset = data[data['sf'] == sf]
-            if subset['snr_db'].isna().all():
-                continue
-            
-            # Aggregate by distance to get mean SNR at each distance for this SF
-            agg = subset.groupby('distance')['snr_db'].mean().reset_index()
-            agg = agg.sort_values('distance')
-            
-            color = get_color_for_sf(int(sf))
-            marker = get_marker_for_sf(int(sf))
-            
-            ax.plot(
-                agg['distance'],
-                agg['snr_db'],
+    for sf in sorted(df['sf'].unique()):
+        sf_data = df[df['sf'] == sf].sort_values('distance')
+        if not sf_data.empty and not sf_data['snr_db'].isna().all():
+            color = get_color_for_sf(sf)
+            marker = get_marker_for_sf(sf)
+            plt.plot(
+                sf_data['distance'],
+                sf_data['snr_db'],
                 marker=marker,
+                color=color,
                 linewidth=2,
-                markersize=8,
-                label=f'SF{int(sf)}',
-                color=color
+                markersize=6,
+                label=f'SF{sf}'
             )
             
-            # Add threshold for this SF
+            # Show SNR threshold
             if show_threshold:
-                thresh = SNR_THRESHOLD[int(sf)]
-                ax.axhline(y=thresh, linestyle=':', alpha=0.4, color=color)
+                thresh = SNR_THRESHOLD.get(sf, -15)
+                plt.axhline(y=thresh, linestyle=':', color=color, alpha=0.3)
+    
+    plt.xlabel('Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('SNR (dB)', fontsize=12, fontweight='bold')
+    
+    if title:
+        plt.title(title, fontsize=13, fontweight='bold')
     else:
-        data_sorted = data.sort_values('distance')
-        ax.plot(
-            data_sorted['distance'],
-            data_sorted['snr_db'],
+        plt.title('SNR vs Distance by SF (dashed = thresholds)', fontsize=13, fontweight='bold')
+    
+    plt.legend(loc='best', fontsize=10)
+    plt.grid(True, alpha=0.3)
+    plt.axhline(y=0, linestyle='-', color='black', alpha=0.2)
+    
+    _save_plot(output_path)
+    return output_path
+
+
+def plot_metrics_vs_distance(df: pd.DataFrame, output_path: Path,
+                             metrics: List[str] = ['der', 'plr'],
+                             title: Optional[str] = None) -> Path:
+    """
+    Plot multiple metrics vs distance on same plot.
+    """
+    _setup_plot()
+    
+    colors = ['#2ca02c', '#d62728', '#1f77b4', '#ff7f0e']
+    
+    for i, metric in enumerate(metrics):
+        if metric not in df.columns:
+            continue
+        
+        # Aggregate by distance
+        agg = df.groupby('distance')[metric].mean().reset_index()
+        
+        color = colors[i % len(colors)]
+        plt.plot(
+            agg['distance'],
+            agg[metric] * (100 if metric in ['der', 'plr'] else 1),
             marker='o',
+            color=color,
             linewidth=2,
-            markersize=8
+            markersize=6,
+            label=metric.upper()
         )
     
-    ax.set_xlabel('Distance (m)', fontsize=12, fontweight='bold')
-    ax.set_ylabel('SNR (dB)', fontsize=12, fontweight='bold')
+    plt.xlabel('Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('Value (%)', fontsize=12, fontweight='bold')
     
-    title_str = 'SNR vs Distance'
-    if tp_filter is not None:
-        title_str += f' (TP={tp_filter} dBm)'
-    ax.set_title(title_str, fontsize=14, fontweight='bold', pad=20)
+    if title:
+        plt.title(title, fontsize=13, fontweight='bold')
+    else:
+        plt.title('Metrics vs Distance', fontsize=13, fontweight='bold')
     
-    ax.legend(loc='best', fontsize=10)
-    ax.grid(True, alpha=0.3, linestyle='--')
+    plt.legend(loc='best', fontsize=10)
+    plt.grid(True, alpha=0.3)
     
-    plt.tight_layout()
-    
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
+    _save_plot(output_path)
     return output_path
 
 
 def plot_collision_vs_distance(df: pd.DataFrame, output_path: Path,
-                               ed2_distance: float = 3000.0,
-                               value_col: str = 'collision_rate') -> Optional[Path]:
+                               ed2_distance: float = 3000,
+                               capture_threshold: float = 6.0,
+                               title: Optional[str] = None) -> Path:
     """
-    Plot collision metric vs ED1 distance.
+    Plot collision metrics vs ED1 distance (ED2 fixed).
     
-    Args:
-        df: DataFrame with d1 and collision metric columns
-        output_path: Output file path
-        ed2_distance: ED2 fixed distance (for annotation)
-        value_col: Column to plot
-    
-    Returns:
-        Path to created file or None on failure
+    Shows collision rate, capture rate, survival rate, and theoretical capture zones.
     """
-    if df.empty or 'd1' not in df.columns:
+    if 'd1' not in df.columns:
         return None
     
-    if value_col not in df.columns:
-        value_col = 'der'  # fallback
+    _setup_plot(figsize=(14, 8))
     
-    if value_col not in df.columns:
-        return None
+    data = df.sort_values('d1')
     
-    data = df.copy()
+    # Get ed2_distance from data if available
+    if 'd2' in data.columns and not data['d2'].isna().all():
+        ed2_distance = data['d2'].iloc[0]
     
-    fig, ax = plt.subplots(figsize=(12, 7))
-    
-    if 'sf' in data.columns:
-        for sf in sorted(data['sf'].unique()):
-            subset = data[data['sf'] == sf].sort_values('d1')
-            
-            color = get_color_for_sf(int(sf))
-            marker = get_marker_for_sf(int(sf))
-            
-            ax.plot(
-                subset['d1'],
-                subset[value_col],
-                marker=marker,
-                linewidth=2,
-                markersize=8,
-                label=f'SF{int(sf)}',
-                color=color
-            )
+    # Aggregate over multiple configs (SF/TP) at the same distance.
+    # This avoids confusing vertical "spikes" produced by connecting many
+    # points sharing the same x-coordinate.
+    agg_spec = {}
+    if 'collision_rate' in data.columns:
+        agg_spec['collision_rate'] = 'mean'
+    if 'survival_rate' in data.columns:
+        agg_spec['survival_rate'] = 'mean'
+    elif 'der' in data.columns:
+        # der is in [0,1]
+        data = data.copy()
+        data['survival_rate'] = data['der'] * 100
+        agg_spec['survival_rate'] = 'mean'
+
+    if agg_spec:
+        agg = data.groupby('d1', as_index=False).agg(agg_spec).sort_values('d1')
     else:
-        data_sorted = data.sort_values('d1')
-        ax.plot(
-            data_sorted['d1'],
-            data_sorted[value_col],
+        agg = data.groupby('d1', as_index=False).size().sort_values('d1')
+
+    # Optional: show raw points faintly to indicate dispersion across configs.
+    if 'collision_rate' in data.columns:
+        plt.scatter(data['d1'], data['collision_rate'], alpha=0.20, s=20, color='#d62728')
+
+    if 'survival_rate' in data.columns:
+        plt.scatter(data['d1'], data['survival_rate'], alpha=0.20, s=20, color='#2ca02c')
+
+    # Collision rate (mean)
+    if 'collision_rate' in agg.columns:
+        plt.plot(
+            agg['d1'],
+            agg['collision_rate'],
             marker='o',
+            color='#d62728',
             linewidth=2,
-            markersize=8
+            markersize=8,
+            label='Collision Rate (%)'
+        )
+
+    # Survival rate (mean)
+    if 'survival_rate' in agg.columns:
+        plt.plot(
+            agg['d1'],
+            agg['survival_rate'],
+            marker='s',
+            color='#2ca02c',
+            linewidth=2,
+            markersize=8,
+            label='Survival Rate (%)'
         )
     
     # Mark ED2 distance
-    ax.axvline(x=ed2_distance, linestyle='--', color='red', alpha=0.7,
-               label=f'ED2 @ {ed2_distance}m')
+    plt.axvline(x=ed2_distance, linestyle='--', color='#1f77b4', alpha=0.7, linewidth=2,
+                label=f'ED2 @ {ed2_distance:.0f}m')
     
-    ax.set_xlabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
-    ax.set_ylabel(value_col.replace('_', ' ').title(), fontsize=12, fontweight='bold')
-    ax.set_title(f'{value_col.replace("_", " ").title()} vs ED1 Distance',
-                 fontsize=14, fontweight='bold', pad=20)
+    # Calculate and show theoretical capture zones
+    # ΔRSSI = 20.8 * log10(d2/d1) for same TP
+    # ED1 wins when ΔRSSI >= threshold: d2/d1 >= 10^(threshold/20.8) -> d1 <= d2/ratio
+    # ED2 wins when ΔRSSI <= -threshold: d2/d1 <= 10^(-threshold/20.8) -> d1 >= d2*ratio
+    # ΔRSSI = 10*gamma*log10(d2/d1), where gamma is the path-loss exponent.
+    gamma = PATH_LOSS_EXPONENT
+    if 'gamma' in data.columns:
+        try:
+            gamma = float(data['gamma'].dropna().iloc[0])
+        except Exception:
+            gamma = PATH_LOSS_EXPONENT
+    ratio = 10 ** (capture_threshold / (10.0 * gamma))
+    d1_ed1_wins_max = ed2_distance / ratio
+    d1_ed2_wins_min = ed2_distance * ratio
     
-    ax.legend(loc='best', fontsize=10)
-    ax.grid(True, alpha=0.3, linestyle='--')
+    # Shade capture zones
+    x_min, x_max = data['d1'].min(), data['d1'].max()
     
-    plt.tight_layout()
+    # ED1 capture zone (d1 < d1_ed1_wins_max)
+    if d1_ed1_wins_max > x_min:
+        plt.axvspan(x_min, min(d1_ed1_wins_max, x_max), alpha=0.1, color='green',
+                    label=f'ED1 Capture Zone (d1 < {d1_ed1_wins_max:.0f}m)')
     
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
+    # Collision zone (d1_ed1_wins_max < d1 < d1_ed2_wins_min)
+    zone_left = max(d1_ed1_wins_max, x_min)
+    zone_right = min(d1_ed2_wins_min, x_max)
+    if zone_left < zone_right:
+        plt.axvspan(zone_left, zone_right, alpha=0.1, color='red',
+                    label=f'Collision Zone ({d1_ed1_wins_max:.0f}m - {d1_ed2_wins_min:.0f}m)')
     
+    # ED2 capture zone (d1 > d1_ed2_wins_min)
+    if d1_ed2_wins_min < x_max:
+        plt.axvspan(max(d1_ed2_wins_min, x_min), x_max, alpha=0.1, color='blue',
+                    label=f'ED2 Capture Zone (d1 > {d1_ed2_wins_min:.0f}m)')
+    
+    plt.xlabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('Rate (%)', fontsize=12, fontweight='bold')
+    
+    if title:
+        plt.title(title, fontsize=13, fontweight='bold')
+    else:
+        plt.title(f'Collision Analysis (ED2 fixed at {ed2_distance:.0f}m, threshold={capture_threshold}dB)', 
+                  fontsize=13, fontweight='bold')
+    
+    plt.legend(loc='center left', bbox_to_anchor=(1.02, 0.5), fontsize=9)
+    plt.grid(True, alpha=0.3)
+    plt.ylim(-5, 105)
+    
+    # Add annotations for key transitions
+    if 'outcome' in data.columns:
+        # Find transition points
+        for i in range(1, len(data)):
+            if data.iloc[i]['outcome'] != data.iloc[i-1]['outcome']:
+                d1_val = data.iloc[i]['d1']
+                plt.axvline(x=d1_val, linestyle=':', color='gray', alpha=0.5)
+    
+    _save_plot(output_path)
     return output_path
 
 
 def plot_capture_vs_delta_rssi(df: pd.DataFrame, output_path: Path,
-                               threshold_db: float = CAPTURE_THRESHOLD_DB) -> Optional[Path]:
+                               threshold_db: float = 6.0,
+                               title: Optional[str] = None) -> Path:
     """
     Plot capture success vs ΔRSSI.
     
-    Args:
-        df: DataFrame with delta_rssi and der columns
-        output_path: Output file path
-        threshold_db: Capture threshold for annotation
-    
-    Returns:
-        Path to created file or None on failure
+    Shows where capture threshold is.
     """
-    rssi_col = 'delta_rssi' if 'delta_rssi' in df.columns else 'delta_rssi_predicted'
+    # Use actual delta_rssi if available, otherwise use predicted
+    rssi_col = None
+    if 'delta_rssi' in df.columns and not df['delta_rssi'].isna().all():
+        rssi_col = 'delta_rssi'
+    elif 'delta_rssi_predicted' in df.columns and not df['delta_rssi_predicted'].isna().all():
+        rssi_col = 'delta_rssi_predicted'
     
-    if df.empty or rssi_col not in df.columns or 'der' not in df.columns:
+    if rssi_col is None:
         return None
     
-    data = df.copy()
+    _setup_plot()
     
-    fig, ax = plt.subplots(figsize=(12, 7))
+    data = df.sort_values(rssi_col)
     
-    # Separate by SF relationship if available
-    if 'same_sf' in data.columns:
-        same_sf = data[data['same_sf'] == True]
-        diff_sf = data[data['same_sf'] == False]
-        
-        if not same_sf.empty:
-            ax.scatter(same_sf[rssi_col], same_sf['der'],
-                       marker='o', s=80, alpha=0.7, label='Same SF',
-                       color='#d62728')
-        
-        if not diff_sf.empty:
-            ax.scatter(diff_sf[rssi_col], diff_sf['der'],
-                       marker='^', s=80, alpha=0.7, label='Different SF',
-                       color='#2ca02c')
+    # DER vs ΔRSSI
+    plt.scatter(
+        data[rssi_col],
+        data['der'] * 100,
+        c=data['der'],
+        cmap='RdYlGn',
+        s=50,
+        alpha=0.7
+    )
+    
+    # Threshold lines
+    plt.axvline(x=threshold_db, linestyle='--', color='green', alpha=0.7,
+                label=f'+{threshold_db}dB (ED1 capture)')
+    plt.axvline(x=-threshold_db, linestyle='--', color='blue', alpha=0.7,
+                label=f'-{threshold_db}dB (ED2 capture)')
+    plt.axvline(x=0, linestyle='-', color='gray', alpha=0.3)
+    
+    # Collision zone shading
+    plt.axvspan(-threshold_db, threshold_db, alpha=0.1, color='red', 
+                label='Collision Zone')
+    
+    plt.xlabel('ΔRSSI (dB)', fontsize=12, fontweight='bold')
+    plt.ylabel('Delivery Rate (%)', fontsize=12, fontweight='bold')
+    
+    if title:
+        plt.title(title, fontsize=13, fontweight='bold')
     else:
-        ax.scatter(data[rssi_col], data['der'],
-                   marker='o', s=80, alpha=0.7)
+        col_label = 'Predicted' if rssi_col == 'delta_rssi_predicted' else 'Actual'
+        plt.title(f'Capture Effect vs {col_label} RSSI Difference', fontsize=13, fontweight='bold')
     
-    # Add threshold lines
-    ax.axvline(x=threshold_db, linestyle='--', color='gray', alpha=0.7,
-               label=f'+{threshold_db}dB threshold')
-    ax.axvline(x=-threshold_db, linestyle='--', color='gray', alpha=0.7,
-               label=f'-{threshold_db}dB threshold')
+    plt.legend(loc='best', fontsize=10)
+    plt.grid(True, alpha=0.3)
+    plt.ylim(0, 105)
     
-    # Shade capture zones
-    xlim = ax.get_xlim()
-    ax.axvspan(threshold_db, xlim[1], alpha=0.1, color='blue', label='ED1 capture zone')
-    ax.axvspan(xlim[0], -threshold_db, alpha=0.1, color='orange', label='ED2 capture zone')
-    ax.axvspan(-threshold_db, threshold_db, alpha=0.1, color='red', label='Collision zone')
-    ax.set_xlim(xlim)
+    plt.colorbar(label='DER')
     
-    ax.set_xlabel('ΔRSSI (dB) [RSSI_ED1 - RSSI_ED2]', fontsize=12, fontweight='bold')
-    ax.set_ylabel('DER', fontsize=12, fontweight='bold')
-    ax.set_title('Capture Effect: DER vs RSSI Difference',
-                 fontsize=14, fontweight='bold', pad=20)
-    
-    ax.legend(loc='best', fontsize=9)
-    ax.grid(True, alpha=0.3, linestyle='--')
-    ax.set_ylim(0, 1.05)
-    
-    plt.tight_layout()
-    
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
+    _save_plot(output_path)
     return output_path
 
 
-def plot_throughput_vs_distance(df: pd.DataFrame, output_path: Path,
-                                tp_filter: Optional[int] = None) -> Optional[Path]:
+def plot_theoretical_vs_actual(df: pd.DataFrame, output_path: Path,
+                               ed2_distance: float = 3000,
+                               capture_threshold: float = 6.0,
+                               title: Optional[str] = None) -> Path:
     """
-    Plot throughput vs distance.
+    Plot theoretical predictions vs actual simulation results.
     
-    Args:
-        df: DataFrame with distance and throughput_bps columns
-        output_path: Output file path
-        tp_filter: Optional TP value filter
-    
-    Returns:
-        Path to created file or None on failure
+    Shows predicted capture zones overlaid with actual outcomes.
     """
-    if df.empty or 'throughput_bps' not in df.columns:
+    if 'd1' not in df.columns:
         return None
     
-    data = df.copy()
-    if tp_filter is not None:
-        data = data[data['tp'] == tp_filter]
+    _setup_plot(figsize=(14, 8))
     
-    if data.empty:
-        return None
+    data = df.sort_values('d1').copy()
     
-    fig, ax = plt.subplots(figsize=(12, 7))
+    # Get ed2_distance from data if available
+    if 'd2' in data.columns and not data['d2'].isna().all():
+        ed2_distance = float(data['d2'].iloc[0])
     
-    if 'sf' in data.columns:
-        for sf in sorted(data['sf'].unique()):
-            subset = data[data['sf'] == sf].sort_values('distance')
-            
-            color = get_color_for_sf(int(sf))
-            marker = get_marker_for_sf(int(sf))
-            
-            ax.plot(
-                subset['distance'],
-                subset['throughput_bps'],
-                marker=marker,
-                linewidth=2,
-                markersize=8,
-                label=f'SF{int(sf)}',
-                color=color
-            )
-    else:
-        data_sorted = data.sort_values('distance')
-        ax.plot(
-            data_sorted['distance'],
-            data_sorted['throughput_bps'],
-            marker='o',
+    # Calculate theoretical predictions (same-TP, same-SF, perfectly overlapping packets).
+    # ΔRSSI ≈ 10*gamma*log10(d2/d1). Capture occurs when |ΔRSSI| >= threshold.
+    gamma = PATH_LOSS_EXPONENT
+    if 'gamma' in data.columns:
+        try:
+            gamma = float(data['gamma'].dropna().iloc[0])
+        except Exception:
+            gamma = PATH_LOSS_EXPONENT
+
+    ratio = 10 ** (capture_threshold / (10.0 * gamma))
+    d1_ed1_capture = ed2_distance / ratio
+    d1_ed2_capture = ed2_distance * ratio
+    
+    # Plot theoretical predicted outcome
+    x_range = np.linspace(data['d1'].min(), data['d1'].max(), 200)
+    
+    def predict_der(d1: float) -> float:
+        """Predict DER based on capture threshold."""
+        if d1 <= 0:
+            return 0
+        delta_rssi = 10.0 * gamma * np.log10(ed2_distance / d1)
+        if delta_rssi >= capture_threshold:  # ED1 should capture
+            return 0.5  # ED1 packets survive (50% of total since ED2 loses)
+        elif delta_rssi <= -capture_threshold:  # ED2 should capture
+            return 0.5  # ED2 packets survive
+        else:  # Collision zone
+            return 0.0  # Both lose
+    
+    predicted_der = [predict_der(d) * 100 for d in x_range]
+    
+    plt.plot(x_range, predicted_der, 'k--', linewidth=2, alpha=0.7, label='Theoretical DER')
+    
+    # Plot actual measured DER
+    # The raw data often contains multiple configs (SF/TP) per distance.
+    # Plot the mean with min/max "error bars" to make the figure readable.
+    if 'der' in data.columns:
+        plt.scatter(data['d1'], data['der'] * 100, alpha=0.15, s=20, color='#2ca02c')
+        agg = (
+            data.groupby('d1', as_index=False)
+            .agg(der_mean=('der', 'mean'), der_min=('der', 'min'), der_max=('der', 'max'))
+            .sort_values('d1')
+        )
+        y = agg['der_mean'] * 100
+        yerr_low = (agg['der_mean'] - agg['der_min']) * 100
+        yerr_high = (agg['der_max'] - agg['der_mean']) * 100
+        plt.errorbar(
+            agg['d1'],
+            y,
+            yerr=[yerr_low, yerr_high],
+            fmt='o-',
+            color='#2ca02c',
             linewidth=2,
-            markersize=8
+            markersize=8,
+            capsize=3,
+            label='Actual DER (mean ± min/max)'
         )
     
-    ax.set_xlabel('Distance (m)', fontsize=12, fontweight='bold')
-    ax.set_ylabel('Throughput (bps)', fontsize=12, fontweight='bold')
+    # Mark zone boundaries
+    plt.axvline(x=d1_ed1_capture, linestyle=':', color='green', linewidth=2, alpha=0.7,
+                label=f'ED1 Capture Boundary ({d1_ed1_capture:.0f}m)')
+    plt.axvline(x=d1_ed2_capture, linestyle=':', color='blue', linewidth=2, alpha=0.7,
+                label=f'ED2 Capture Boundary ({d1_ed2_capture:.0f}m)')
+    plt.axvline(x=ed2_distance, linestyle='--', color='gray', linewidth=2, alpha=0.5,
+                label=f'ED2 Position ({ed2_distance:.0f}m)')
     
-    title_str = 'Effective Throughput vs Distance'
-    if tp_filter is not None:
-        title_str += f' (TP={tp_filter} dBm)'
-    ax.set_title(title_str, fontsize=14, fontweight='bold', pad=20)
+    plt.xlabel('ED1 Distance (m)', fontsize=12, fontweight='bold')
+    plt.ylabel('Delivery Rate (%)', fontsize=12, fontweight='bold')
     
-    ax.legend(loc='best', fontsize=10)
-    ax.grid(True, alpha=0.3, linestyle='--')
-    ax.set_ylim(bottom=0)
+    if title:
+        plt.title(title, fontsize=13, fontweight='bold')
+    else:
+        plt.title(f'Theoretical vs Actual Results (ED2={ed2_distance:.0f}m, threshold={capture_threshold}dB)',
+                  fontsize=13, fontweight='bold')
     
-    plt.tight_layout()
+    plt.legend(loc='center left', bbox_to_anchor=(1.02, 0.5), fontsize=9)
+    plt.grid(True, alpha=0.3)
+    plt.ylim(-5, 105)
     
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    
+    _save_plot(output_path)
     return output_path

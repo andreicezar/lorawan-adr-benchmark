@@ -1,6 +1,8 @@
 """
 Loader for Collision Scenario (2 EDs -> 1 GW, same SF/TP).
 
+ED2 configuration is automatically extracted from simulation source files.
+
 Expected CSV columns (layered naming):
   distance_m, sf, tp, mac_sent_total, mac_gw_ul_rx_ok_total,
   phy_gw_loss_interfered_total, phy_gw_loss_no_more_receivers_total,
@@ -20,6 +22,7 @@ from .common import (
     group_by_model, load_and_merge_rssi_snr, parse_filename,
     safe_int, safe_float
 )
+from ..config_extractor import get_or_create_config, SimulationConfig
 
 
 def _dedupe_paths(paths: List[Path]) -> List[Path]:
@@ -43,6 +46,12 @@ class CollisionLoader:
     Key question: "When both transmit at the same time, who survives?"
     
     Parameters varied: d1, d2 (distances), with SF and TP fixed and identical
+    
+    ED2 configuration is automatically extracted from:
+    - simulation_config.json (if exists)
+    - FLoRa/OMNeT++ INI files
+    - NS-3 log files
+    - CSV metadata
     """
     
     # Support both layered (mac_*, phy_*, drv_*) and simple naming
@@ -54,14 +63,22 @@ class CollisionLoader:
         self.rssi_snr_data: Dict[tuple, Dict] = {}
         self._df: Optional[pd.DataFrame] = None
         self._models: List[str] = []
+        self._sim_config: Optional[SimulationConfig] = None
         self._ed2_position: Optional[tuple] = None  # (x, y, z) of fixed ED2
     
-    def load(self, ed2_distance: float = 3000.0, verbose: bool = True) -> pd.DataFrame:
+    @property
+    def sim_config(self) -> SimulationConfig:
+        """Get or create simulation configuration."""
+        if self._sim_config is None:
+            self._sim_config = get_or_create_config(self.input_path)
+        return self._sim_config
+    
+    def load(self, ed2_distance: Optional[float] = None, verbose: bool = True) -> pd.DataFrame:
         """
         Load all collision scenario data.
         
         Args:
-            ed2_distance: Fixed distance of ED2 from gateway (default 3000m)
+            ed2_distance: Override ED2 distance. If None, read from simulation config.
             verbose: Print detailed loading information
         
         Returns:
@@ -69,6 +86,15 @@ class CollisionLoader:
                                    collisions_interfered, collisions_no_rx,
                                    plr, der, collision_rate, capture_rate, model
         """
+        # Get ED2 distance from config or parameter
+        if ed2_distance is None:
+            ed2_distance = self.sim_config.ed2.distance
+            if ed2_distance is None:
+                print("[WARNING] ED2 distance not found in simulation config, using default 3000m")
+                ed2_distance = 3000.0
+            elif verbose:
+                print(f"[config] ED2 distance from simulation config: {ed2_distance}m")
+        
         self._ed2_position = (0, ed2_distance, 0)
         
         # Discover files
@@ -191,54 +217,54 @@ class CollisionLoader:
         df['d2'] = ed2_distance
         
         # Rename distance to d1 (ED1 distance, which varies)
-        if 'distance' in df.columns:
+        if 'distance' in df.columns and 'd1' not in df.columns:
             df['d1'] = df['distance']
+            df = df.drop('distance', axis=1)
         
         # Add model
         df['model'] = model
         
-        # Add source
+        # Add source file
         df['__source__'] = path.name
         
         return df
     
     def _normalize_layered(self, df: pd.DataFrame) -> Optional[pd.DataFrame]:
-        """Normalize layered column names to standard names."""
+        """Normalize layered ns-3 column names to standard names."""
+        cols = set(df.columns)
         result = pd.DataFrame()
         
         # Distance
-        if 'distance_m' in df.columns:
+        if 'distance_m' in cols:
             result['distance'] = df['distance_m'].apply(safe_int)
-        elif 'distance' in df.columns:
+        elif 'distance' in cols:
             result['distance'] = df['distance'].apply(safe_int)
         else:
             return None
         
+        # SF and TP
+        if 'sf' not in cols or 'tp' not in cols:
+            return None
         result['sf'] = df['sf'].apply(safe_int)
         result['tp'] = df['tp'].apply(safe_int)
         
-        # Packets
-        if 'mac_ed_ul_tx_req_total' in df.columns:
+        # Sent packets
+        if 'mac_ed_ul_tx_req_total' in cols:
             result['sent'] = df['mac_ed_ul_tx_req_total'].apply(safe_int)
-        elif 'mac_sent_total' in df.columns:
+        elif 'mac_sent_total' in cols:
             result['sent'] = df['mac_sent_total'].apply(safe_int)
         else:
-            result['sent'] = 0
-
-        # "Reached NS" is represented by ns_ul_rx_ok_total when present; otherwise fall back.
-        if 'ns_ul_rx_ok_total' in df.columns:
-            result['received'] = df['ns_ul_rx_ok_total'].apply(safe_int)
-        elif 'mac_gw_ul_rx_ok_total' in df.columns:
-            result['received'] = df['mac_gw_ul_rx_ok_total'].apply(safe_int)
-        elif 'mac_received_total' in df.columns:
-            result['received'] = df['mac_received_total'].apply(safe_int)
-        else:
-            result['received'] = 0
+            return None
         
-        # Collision counters
-        # phy_gw_loss_interfered_total is the total interference (collision + capture)
-        # drv_collision_loss_total = both packets lost (true collision)
-        # drv_capture_loss_total = one packet survived (capture effect)
+        # Received packets
+        if 'ns_ul_rx_ok_total' in cols:
+            result['received'] = df['ns_ul_rx_ok_total'].apply(safe_int)
+        elif 'mac_gw_ul_rx_ok_total' in cols:
+            result['received'] = df['mac_gw_ul_rx_ok_total'].apply(safe_int)
+        else:
+            return None
+        
+        # Collision counts
         if 'phy_gw_loss_interfered_total' in df.columns:
             result['collisions_interfered'] = df['phy_gw_loss_interfered_total'].apply(safe_int)
         elif 'drv_collision_loss_total' in df.columns:
@@ -312,6 +338,9 @@ class CollisionLoader:
         
         df = self._df
         
+        # Get capture threshold from config
+        capture_threshold = self.sim_config.capture_threshold_db
+        
         # Ensure capture_losses and true_collision_losses columns exist
         if 'capture_losses' not in df.columns:
             df['capture_losses'] = 0
@@ -339,8 +368,14 @@ class CollisionLoader:
         df['distance_ratio'] = df['d2'] / df['d1']
         
         # Delta RSSI prediction (theoretical)
-        # ΔRSSI = 20.8 * log10(d2/d1) for same TP
-        df['delta_rssi_predicted'] = 20.8 * np.log10(df['distance_ratio'])
+        # Use path loss parameters from config
+        params = self.sim_config.path_loss
+        exponent = params.exponent
+        # ΔRSSI = 10*n * log10(d2/d1) for same TP
+        df['delta_rssi_predicted'] = 10 * exponent * np.log10(df['distance_ratio'])
+        
+        # Also store as delta_rssi for backward compatibility
+        df['delta_rssi'] = df['delta_rssi_predicted']
         
         # Outcome classification based on actual loss categories
         def classify_outcome(row):
@@ -374,9 +409,20 @@ class CollisionLoader:
     def ed2_position(self) -> Optional[tuple]:
         return self._ed2_position
     
-    def get_collision_zone(self, threshold_db: float = 6.0) -> Dict:
+    def get_ed2_config(self) -> Dict:
+        """Get ED2 configuration from simulation config."""
+        return {
+            'distance': self.sim_config.ed2.distance,
+            'sf': self.sim_config.ed2.sf,
+            'tp': self.sim_config.ed2.tp,
+        }
+    
+    def get_collision_zone(self, threshold_db: Optional[float] = None) -> Dict:
         """
         Get the collision zone boundaries.
+        
+        Args:
+            threshold_db: Override capture threshold. If None, read from config.
         
         Returns dict with:
             - d1_min: minimum d1 where ED1 wins (capture)
@@ -388,20 +434,29 @@ class CollisionLoader:
         
         d2 = self._df['d2'].iloc[0]  # Fixed ED2 distance
         
-        # For capture to occur: |ΔRSSI| >= threshold
-        # ΔRSSI = 20.8 * log10(d2/d1)
-        # ED1 wins when ΔRSSI >= threshold: d2/d1 >= 10^(threshold/20.8)
-        # ED2 wins when ΔRSSI <= -threshold: d2/d1 <= 10^(-threshold/20.8)
+        # Get threshold from config if not provided
+        if threshold_db is None:
+            threshold_db = self.sim_config.capture_threshold_db
         
-        ratio_ed1_wins = 10 ** (threshold_db / 20.8)
-        ratio_ed2_wins = 10 ** (-threshold_db / 20.8)
+        # Get path loss exponent from config
+        exponent = self.sim_config.path_loss.exponent
+        
+        # For capture to occur: |ΔRSSI| >= threshold
+        # ΔRSSI = 10*n * log10(d2/d1)
+        # ED1 wins when ΔRSSI >= threshold: d2/d1 >= 10^(threshold/(10*n))
+        # ED2 wins when ΔRSSI <= -threshold: d2/d1 <= 10^(-threshold/(10*n))
+        
+        ratio_ed1_wins = 10 ** (threshold_db / (10 * exponent))
+        ratio_ed2_wins = 10 ** (-threshold_db / (10 * exponent))
         
         d1_ed1_wins_max = d2 / ratio_ed1_wins  # ED1 must be closer than this
         d1_ed2_wins_min = d2 / ratio_ed2_wins  # ED1 must be farther than this
         
         return {
+            'model': self.sim_config.path_loss.model,
             'ed2_distance': d2,
             'threshold_db': threshold_db,
+            'path_loss_exponent': exponent,
             'ed1_wins_when_d1_less_than': d1_ed1_wins_max,
             'ed2_wins_when_d1_greater_than': d1_ed2_wins_min,
             'collision_zone': (d1_ed1_wins_max, d1_ed2_wins_min),
@@ -416,7 +471,7 @@ class CollisionLoader:
         
         df = self._df
         
-        return {
+        summary = {
             'total_rows': len(df),
             'models': self._models,
             'ed2_distance': df['d2'].iloc[0] if 'd2' in df.columns else None,
@@ -432,3 +487,10 @@ class CollisionLoader:
             'avg_capture_rate': df['capture_rate'].mean() if 'capture_rate' in df.columns else 0,
             'outcomes': df['outcome'].value_counts().to_dict() if 'outcome' in df.columns else {},
         }
+        
+        # Add ED2 config from simulation config
+        summary['ed2_config'] = self.get_ed2_config()
+        summary['capture_threshold_db'] = self.sim_config.capture_threshold_db
+        summary['path_loss_model'] = self.sim_config.path_loss.model
+        
+        return summary

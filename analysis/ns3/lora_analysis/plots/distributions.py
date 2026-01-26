@@ -212,12 +212,19 @@ def plot_delta_rssi_histogram(df: pd.DataFrame, output_path: Path,
     """
     Plot histogram of ΔRSSI values.
     """
-    if 'delta_rssi' not in df.columns:
+    # Try both column names (predicted from distance ratio, or actual from measurements)
+    col = None
+    if 'delta_rssi_predicted' in df.columns:
+        col = 'delta_rssi_predicted'
+    elif 'delta_rssi' in df.columns:
+        col = 'delta_rssi'
+    
+    if col is None:
         return None
     
     _setup_plot()
     
-    data = df['delta_rssi'].dropna()
+    data = df[col].dropna()
     
     plt.hist(data, bins=30, color='#1f77b4', alpha=0.7, edgecolor='black')
     

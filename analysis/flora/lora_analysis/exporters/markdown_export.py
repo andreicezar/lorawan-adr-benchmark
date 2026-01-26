@@ -188,6 +188,23 @@ def _generate_collision_section(df: pd.DataFrame) -> List[str]:
     lines.append("")
     lines.append("Two end devices with identical SF/TP competing for gateway reception.")
     lines.append("")
+    lines.append("Note: `sent` and `received` are interpreted as TOTAL packet counts across both end devices.")
+
+    # Provenance / layer selection diagnostics (helps validate correct counters)
+    if 'sent_source' in df.columns or 'received_source' in df.columns:
+        lines.append("")
+        lines.append("### Counter Sources (Diagnostics)")
+        lines.append("")
+        lines.append("| Counter | Top sources (value count) |")
+        lines.append("|---------|---------------------------|")
+        if 'sent_source' in df.columns:
+            top = df['sent_source'].value_counts().head(5)
+            lines.append(f"| sent | {', '.join([f'{k}={int(v)}' for k, v in top.items()])} |")
+        if 'received_source' in df.columns:
+            top = df['received_source'].value_counts().head(5)
+            lines.append(f"| received | {', '.join([f'{k}={int(v)}' for k, v in top.items()])} |")
+        lines.append("")
+    lines.append("")
     
     # Collision statistics
     if 'collision_rate' in df.columns:
@@ -224,6 +241,23 @@ def _generate_capture_section(df: pd.DataFrame) -> List[str]:
     lines.append("## Capture Effect Analysis")
     lines.append("")
     lines.append("Two end devices with different SF/TP configurations, studying capture behavior.")
+    lines.append("")
+    lines.append("Note: `sent` and `received` are interpreted as TOTAL packet counts across both end devices.")
+
+    # Provenance / layer selection diagnostics (helps validate correct counters)
+    if 'sent_source' in df.columns or 'received_source' in df.columns:
+        lines.append("")
+        lines.append("### Counter Sources (Diagnostics)")
+        lines.append("")
+        lines.append("| Counter | Top sources (value count) |")
+        lines.append("|---------|---------------------------|")
+        if 'sent_source' in df.columns:
+            top = df['sent_source'].value_counts().head(5)
+            lines.append(f"| sent | {', '.join([f'{k}={int(v)}' for k, v in top.items()])} |")
+        if 'received_source' in df.columns:
+            top = df['received_source'].value_counts().head(5)
+            lines.append(f"| received | {', '.join([f'{k}={int(v)}' for k, v in top.items()])} |")
+        lines.append("")
     lines.append("")
     
     # Capture statistics

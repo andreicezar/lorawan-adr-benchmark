@@ -392,26 +392,169 @@ def find_entry_by_name(entries: List[Dict], names: List[str],
     return None
 
 
-def find_scalar_value(entries: List[Dict], names: List[str],
-                      module_pattern: Optional[str] = None) -> Optional[float]:
-    """
-    Find scalar value by name.
-    
+def find_scalar_value(
+    entries: List[Dict],
+    names: Optional[List[str]] = None,
+    module_pattern: Optional[str] = None,
+    *,
+    # Backwards/forwards-compatible aliases used across loader versions
+    scalar_name: Optional[str] = None,
+    module_regex: Optional[str] = None,
+) -> Optional[float]:
+    """Find a scalar value by name.
+
+    This project has historically used two calling conventions:
+      1) find_scalar_value(entries, names=[...], module_pattern=...)
+      2) find_scalar_value(entries, scalar_name="...", module_regex=...)
+
+    The collision loader (ns-3 parity patch) uses (2). To avoid fragile coupling,
+    this helper accepts both conventions.
+
     Args:
-        entries: List of scalar entries
-        names: List of acceptable scalar names
-        module_pattern: Optional regex pattern for module filtering
-    
+        entries: List of scalar entries (dicts).
+        names: Acceptable scalar names.
+        module_pattern: Optional regex pattern for module filtering.
+        scalar_name: Single scalar name alias (alternative to names).
+        module_regex: Alias for module_pattern.
+
     Returns:
-        Scalar value or None
+        Scalar value or None.
     """
+
+    # Normalize aliases
+    if module_pattern is None and module_regex is not None:
+        module_pattern = module_regex
+
+    if names is None:
+        names = []
+    if scalar_name:
+        # Merge (avoid duplicates)
+        if scalar_name not in names:
+            names = list(names) + [scalar_name]
+
+    if not names:
+        return None
+
     entry = find_entry_by_name(entries, names, module_pattern)
     if entry and 'value' in entry:
         try:
             return float(entry['value'])
         except (TypeError, ValueError):
-            pass
+            return None
     return None
+
+
+# =============================================================================
+# SCALAR SELECTION (LAYERED / MULTI-MATCH)
+# =============================================================================
+
+
+@dataclass(frozen=True)
+class ScalarPick:
+    """Represents a scalar selection result with provenance."""
+
+    value: Optional[float]
+    name: Optional[str] = None
+    module: Optional[str] = None
+    module_pattern: Optional[str] = None
+    n_matches: int = 0
+    policy: str = "first"  # first|sum
+
+    @property
+    def source(self) -> str:
+        """Compact human-readable source string for debugging / reporting."""
+        if self.value is None:
+            return "none"
+        mp = self.module_pattern or "<any>"
+        nm = self.name or "<unknown>"
+        return f"{self.policy}:{nm} @ {mp} (matches={self.n_matches})"
+
+
+def _iter_scalar_matches(entries: List[Dict], names: List[str],
+                         module_pattern: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Return all scalar entries matching names (+ optional module regex)."""
+    name_set = set(names)
+    module_re = re.compile(module_pattern) if module_pattern else None
+    out: List[Dict[str, Any]] = []
+
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get('name') not in name_set:
+            continue
+        if module_re:
+            module = entry.get('module', '')
+            if not module_re.search(module):
+                continue
+        if 'value' not in entry:
+            continue
+        out.append(entry)
+    return out
+
+
+def sum_scalar_values(entries: List[Dict], names: List[str],
+                      module_pattern: Optional[str] = None) -> ScalarPick:
+    """Sum all scalar values matching the given names (+ optional module regex)."""
+    matches = _iter_scalar_matches(entries, names, module_pattern)
+    if not matches:
+        return ScalarPick(value=None, module_pattern=module_pattern, n_matches=0, policy="sum")
+
+    total = 0.0
+    n_ok = 0
+    for m in matches:
+        try:
+            total += float(m.get('value'))
+            n_ok += 1
+        except (TypeError, ValueError):
+            continue
+
+    if n_ok == 0:
+        return ScalarPick(value=None, module_pattern=module_pattern, n_matches=0, policy="sum")
+
+    # Name/module of the first match for provenance (sum policy implies many)
+    return ScalarPick(
+        value=float(total),
+        name=str(matches[0].get('name')),
+        module=str(matches[0].get('module', '')),
+        module_pattern=module_pattern,
+        n_matches=n_ok,
+        policy="sum",
+    )
+
+
+def pick_scalar_first(entries: List[Dict], names: List[str],
+                      module_pattern: Optional[str] = None) -> ScalarPick:
+    """Pick the first scalar value matching the given names (+ optional module regex)."""
+    entry = find_entry_by_name(entries, names, module_pattern)
+    if not entry or 'value' not in entry:
+        return ScalarPick(value=None, module_pattern=module_pattern, n_matches=0, policy="first")
+    try:
+        v = float(entry['value'])
+    except (TypeError, ValueError):
+        return ScalarPick(value=None, module_pattern=module_pattern, n_matches=0, policy="first")
+    return ScalarPick(
+        value=v,
+        name=str(entry.get('name')),
+        module=str(entry.get('module', '')),
+        module_pattern=module_pattern,
+        n_matches=1,
+        policy="first",
+    )
+
+
+def pick_scalar_layered_sum(entries: List[Dict], names: List[str],
+                            module_patterns: List[Optional[str]]) -> ScalarPick:
+    """
+    Layered selection with SUM policy.
+
+    Tries each module pattern in order and returns the first non-empty sum.
+    """
+    for mp in module_patterns:
+        pick = sum_scalar_values(entries, names, mp)
+        if pick.value is not None:
+            return pick
+    return ScalarPick(value=None, module_pattern=None, n_matches=0, policy="sum")
+
 
 
 def extract_vector_samples(entries: List[Dict], names: List[str],
@@ -803,3 +946,39 @@ def extract_per_node_radio_samples(entries: List[Dict], strict: bool = False) ->
             nodes[nid].raw['rssi_entry_fallback'] = rssi_e
 
     return nodes
+
+
+def detect_scenario(input_path: Path) -> Optional[str]:
+    """
+    Best-effort scenario detection for a FLoRa JSON export folder.
+
+    Priority:
+      1) folder name (often includes 'scenario-collision' etc.)
+      2) file names
+    """
+    try:
+        name = input_path.name.lower()
+        if 'collision' in name:
+            return 'collision'
+        if 'capture' in name:
+            return 'capture'
+        if 'base' in name:
+            return 'base'
+    except Exception:
+        pass
+
+    try:
+        files = discover_files(input_path, recursive=True)
+    except Exception:
+        return None
+
+    for p in files:
+        n = p.name.lower()
+        if 'collision' in n:
+            return 'collision'
+        if 'capture' in n:
+            return 'capture'
+        if 'base' in n:
+            return 'base'
+
+    return None
