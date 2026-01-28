@@ -261,15 +261,19 @@ def load_and_merge_rssi_snr(files: List[Path], verbose: bool = True) -> Dict[tup
             print(f"[warn] Failed to load {f.name}: {e}")
     
     # Report empty files (important for debugging simulation issues)
+
     if empty_files and verbose:
-        print(f"[WARN] {len(empty_files)} RSSI/SNR files are EMPTY (header only):")
-        print(f"       This usually indicates PHY trace callbacks aren't firing in the simulation.")
-        print(f"       Check that StartReceive traces are properly connected.")
+        print(f"[WARN] {len(empty_files)} RSSI/SNR files have NO DATA ROWS (header only).")
+        if loaded_files == 0:
+            print(f"       No RSSI/SNR samples were collected for any configuration.")
+            print(f"       This often means PHY trace callbacks aren't connected in the simulation (e.g., StartReceive not hooked).")
+        else:
+            print(f"       RSSI/SNR samples were collected for {loaded_files} files, but not for these configurations.")
+            print(f"       Most commonly this means no packets were successfully demodulated/decoded at the gateway for those configs (e.g., under sensitivity).")
         for name in empty_files[:5]:
             print(f"         - {name}")
         if len(empty_files) > 5:
             print(f"         ... and {len(empty_files) - 5} more")
-    
     # Compute averages
     result = {}
     for key, acc in accumulator.items():

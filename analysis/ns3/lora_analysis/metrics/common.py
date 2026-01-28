@@ -49,7 +49,17 @@ def compute_throughput(der: float, payload_bytes: int, sf: int,
     Returns:
         Throughput in bits per second
     """
-    toa_ms = TOA_MS.get(sf, 1000)
+
+    # TOA_MS must behave like a dict keyed by SF. Older revisions accidentally exposed it as a `property`;
+    # handle both cases to keep analysis resilient.
+    toa_table = TOA_MS
+    if isinstance(TOA_MS, property) and TOA_MS.fget is not None:
+        # our fget ignores the instance, so any dummy object works
+        toa_table = TOA_MS.fget(object())
+    if hasattr(toa_table, "get"):
+        toa_ms = toa_table.get(sf, 1000)
+    else:
+        toa_ms = 1000
     toa_s = toa_ms / 1000
     
     payload_bits = payload_bytes * 8
@@ -211,21 +221,26 @@ def create_summary_table(df: pd.DataFrame) -> pd.DataFrame:
     Returns DataFrame with per-SF statistics.
     """
     summary = []
+
+    # Column normalization (support both legacy and layered schemas)
+    dist_col = 'distance' if 'distance' in df.columns else ('distance_m' if 'distance_m' in df.columns else None)
+    sent_col = 'sent' if 'sent' in df.columns else ('mac_ed_ul_tx_req_total' if 'mac_ed_ul_tx_req_total' in df.columns else None)
+    recv_col = 'received' if 'received' in df.columns else ('mac_gw_ul_rx_ok_total' if 'mac_gw_ul_rx_ok_total' in df.columns else None)
     
     for sf in sorted(df['sf'].unique()):
         sf_data = df[df['sf'] == sf]
         
         # Find max range (largest distance with DER > 0.9)
         good_data = sf_data[sf_data['der'] > 0.9]
-        max_range = good_data['distance'].max() if 'distance' in sf_data.columns and len(good_data) > 0 else 0
+        max_range = good_data[dist_col].max() if dist_col and len(good_data) > 0 else 0
         
         summary.append({
             'sf': sf,
             'max_range_m': max_range,
             'avg_der': sf_data['der'].mean(),
             'avg_plr': sf_data['plr'].mean(),
-            'total_sent': sf_data['sent'].sum(),
-            'total_received': sf_data['received'].sum(),
+            'total_sent': sf_data[sent_col].sum() if sent_col else 0,
+            'total_received': sf_data[recv_col].sum() if recv_col else 0,
             'avg_throughput_bps': sf_data['throughput_bps'].mean() if 'throughput_bps' in sf_data.columns else 0,
             'avg_energy_mj': sf_data['energy_mj'].mean() if 'energy_mj' in sf_data.columns else 0,
         })

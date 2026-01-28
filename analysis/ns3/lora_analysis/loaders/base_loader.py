@@ -26,7 +26,7 @@ class BaseLoader:
     Parameters varied: distance (d), spreading factor (SF), transmit power (TP)
     """
     
-    REQUIRED_COLUMNS = ['distance', 'sf', 'tp', 'sent', 'received']
+    REQUIRED_COLUMNS = ['distance', 'sf', 'tp', 'mac_ed_ul_tx_req_total', 'mac_gw_ul_rx_ok_total']
     OPTIONAL_COLUMNS = ['plr', 'der', 'z_ed']
     
     def __init__(self, input_path: Path):
@@ -100,17 +100,17 @@ class BaseLoader:
         df['distance'] = df['distance'].apply(safe_int)
         df['sf'] = df['sf'].apply(safe_int)
         df['tp'] = df['tp'].apply(safe_int)
-        df['sent'] = df['sent'].apply(safe_int)
-        df['received'] = df['received'].apply(safe_int)
+        df['mac_ed_ul_tx_req_total'] = df['mac_ed_ul_tx_req_total'].apply(safe_int)
+        df['mac_gw_ul_rx_ok_total'] = df['mac_gw_ul_rx_ok_total'].apply(safe_int)
         
         # Compute derived metrics if missing
         if 'plr' not in df.columns or df['plr'].isna().all():
-            df['plr'] = ((df['sent'] - df['received']) / df['sent'] * 100).fillna(0)
+            df['plr'] = ((df['mac_ed_ul_tx_req_total'] - df['mac_gw_ul_rx_ok_total']) / df['mac_ed_ul_tx_req_total'] * 100).fillna(0)
         else:
             df['plr'] = df['plr'].apply(safe_float)
         
         if 'der' not in df.columns or df['der'].isna().all():
-            df['der'] = (df['received'] / df['sent']).fillna(0)
+            df['der'] = (df['mac_gw_ul_rx_ok_total'] / df['mac_ed_ul_tx_req_total']).fillna(0)
         else:
             df['der'] = df['der'].apply(safe_float)
         

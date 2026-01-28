@@ -176,14 +176,49 @@ def get_runtime_config() -> Dict[str, Any]:
 # ACCESSOR FUNCTIONS (use runtime config with fallback to defaults)
 # =============================================================================
 
-# Expose as module-level variables for backward compatibility
-SENSITIVITY = property(lambda self: _runtime_config.get('sensitivity', DEFAULT_SENSITIVITY))
-SNR_THRESHOLD = property(lambda self: _runtime_config.get('snr_threshold', DEFAULT_SNR_THRESHOLD))
-TOA_MS = property(lambda self: _runtime_config.get('toa_ms', DEFAULT_TOA_MS))
-CAPTURE_THRESHOLD_DB = property(lambda self: _runtime_config.get('capture_threshold_db', DEFAULT_CAPTURE_THRESHOLD_DB))
-PATH_LOSS_DEFAULTS = property(lambda self: _runtime_config.get('path_loss', DEFAULT_PATH_LOSS))
+
+# Expose as module-level variables for backward compatibility.
+#
+# NOTE: these need to behave like dicts *and* reflect updates done by load_runtime_config().
+# Using `property(...)` at module scope creates a `property` descriptor (not a dict), which breaks callers.
+from collections.abc import Mapping
+
+class RuntimeMapping(Mapping):
+    """Dict-like view over a key inside the global _runtime_config."""
+    def __init__(self, key: str, default: dict):
+        self._key = key
+        self._default = default
+
+    def _current(self) -> dict:
+        v = _runtime_config.get(self._key, self._default)
+        return v if isinstance(v, dict) else self._default
+
+    def __getitem__(self, k):
+        return self._current()[k]
+
+    def __iter__(self):
+        return iter(self._current())
+
+    def __len__(self):
+        return len(self._current())
+
+    def get(self, k, default=None):
+        return self._current().get(k, default)
+
+    def copy(self):
+        return self._current().copy()
+
+    def __repr__(self):
+        return repr(self._current())
 
 
+SENSITIVITY = RuntimeMapping('sensitivity', DEFAULT_SENSITIVITY)
+SNR_THRESHOLD = RuntimeMapping('snr_threshold', DEFAULT_SNR_THRESHOLD)
+TOA_MS = RuntimeMapping('toa_ms', DEFAULT_TOA_MS)
+
+# These are currently unused by the analysis modules, but keep them as plain values for compatibility.
+CAPTURE_THRESHOLD_DB = _runtime_config.get('capture_threshold_db', DEFAULT_CAPTURE_THRESHOLD_DB)
+PATH_LOSS_DEFAULTS = _runtime_config.get('path_loss', DEFAULT_PATH_LOSS)
 def get_sensitivity(sf: int) -> float:
     """Get receiver sensitivity for given SF."""
     sens = _runtime_config.get('sensitivity', DEFAULT_SENSITIVITY)
