@@ -18,6 +18,7 @@ from .metrics.common import add_common_metrics, create_summary_table
 from .metrics.collision import compute_collision_metrics, compute_capture_efficiency
 from .metrics.capture import compute_capture_metrics, compute_dominance
 from .plots import heatmaps, lineplots, distributions
+from .tools.packet_loss_breakdown import generate_loss_breakdown
 from .exporters.csv_export import export_summary_csv, export_detailed_csv
 from .exporters.markdown_export import export_markdown_report
 
@@ -149,6 +150,19 @@ def _analyze_base(config: Config) -> Dict:
             plots_dir=model_dir,
         )
 
+
+    # Loss breakdown parity (ns-3 style filenames) - one folder per analysis run
+    lb_dir = config.output_path / "loss_breakdown"
+    try:
+        rc = generate_loss_breakdown(config.input_path, lb_dir, debug=False)
+        if rc == 0:
+            for fn in ["loss_breakdown_absolute.png", "loss_breakdown_percent.png", "loss_waterfall.png", "loss_by_layer.png", "loss_breakdown.csv"]:
+                p = lb_dir / fn
+                if p.exists():
+                    results["files"].append(p)
+    except Exception as e:
+        print(f"[warn] Loss breakdown skipped: {e}")
+
     print(f"\n{'='*60}")
     print(f"Analysis complete! Generated {len(results['files'])} files")
     print(f"{'='*60}\n")
@@ -209,6 +223,19 @@ def _analyze_collision(config: Config) -> Dict:
             include_plots=True,
             plots_dir=model_dir,
         )
+
+
+    # Loss breakdown parity (ns-3 style filenames) - one folder per analysis run
+    lb_dir = config.output_path / "loss_breakdown"
+    try:
+        rc = generate_loss_breakdown(config.input_path, lb_dir, debug=False)
+        if rc == 0:
+            for fn in ["loss_breakdown_absolute.png", "loss_breakdown_percent.png", "loss_waterfall.png", "loss_by_layer.png", "loss_breakdown.csv"]:
+                p = lb_dir / fn
+                if p.exists():
+                    results["files"].append(p)
+    except Exception as e:
+        print(f"[warn] Loss breakdown skipped: {e}")
 
     print(f"\n{'='*60}")
     print(f"Analysis complete! Generated {len(results['files'])} files")
@@ -272,6 +299,19 @@ def _analyze_capture(config: Config) -> Dict:
             include_plots=True,
             plots_dir=model_dir,
         )
+
+
+    # Loss breakdown parity (ns-3 style filenames) - one folder per analysis run
+    lb_dir = config.output_path / "loss_breakdown"
+    try:
+        rc = generate_loss_breakdown(config.input_path, lb_dir, debug=False)
+        if rc == 0:
+            for fn in ["loss_breakdown_absolute.png", "loss_breakdown_percent.png", "loss_waterfall.png", "loss_by_layer.png", "loss_breakdown.csv"]:
+                p = lb_dir / fn
+                if p.exists():
+                    results["files"].append(p)
+    except Exception as e:
+        print(f"[warn] Loss breakdown skipped: {e}")
 
     print(f"\n{'='*60}")
     print(f"Analysis complete! Generated {len(results['files'])} files")

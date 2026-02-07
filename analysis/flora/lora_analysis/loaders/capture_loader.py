@@ -1,446 +1,303 @@
 """
 flora_analysis/loaders/capture_loader.py
 
-Loader for CAPTURE scenario: 2 End Devices with different SF/TP.
-Handles loading and normalization for capture effect exploitation analysis.
+Capture scenario loader (2 EDs -> 1 GW).
+
+Design intent (ns-3 parity):
+- ED2 is fixed ("anchor" node): (d2, sf2, tp2)
+- ED1 is swept: (d1, sf1, tp1) encoded in the filename metadata.
+- Metrics MUST be aggregated consistently:
+    sent_total = sent1 + sent2
+    received_total = recv1 + recv2  (NetworkServer per-node counters)
+    der = received_total / sent_total
+- Dominance is defined by the SIGN of ΔRSSI (ED1 vs ED2), not by a threshold.
+  The capture threshold is used only to define "capture zone" vs "tie zone".
+
+This loader is robust to folder naming differences:
+- It accepts runs whose scalar filename or parent directory contains "capture".
 """
 
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
 
-from ..config import (
-    CAPTURE_THRESHOLD_DB, PATH_LOSS_EXPONENT,
-    DEFAULT_SENT_PACKETS, compute_rssi, compute_delta_rssi,
-    SCALAR_RECEIVED_NAMES, SCALAR_SENT_NAMES,
-    PACKETFORWARDER_MODULE_PATTERN, GW_MODULE_PATTERN, NS_MODULE_PATTERN,
-    ED_MODULE_PATTERN, APP_MODULE_PATTERN,
-)
+from ..config import DEFAULT_SENT_PACKETS, PATH_LOSS_EXPONENT, CAPTURE_THRESHOLD_DB
 from .common import (
-    discover_files, group_by_run, load_and_normalize,
+    discover_files,
+    group_by_run,
+    load_and_normalize,
     find_scalar_value,
-    pick_scalar_layered_sum, sum_scalar_values,
+    FileMeta,
+    RunFiles,
+    normalize_model_name,
 )
 
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+_RE_NS_NODE = re.compile(r"numberOfReceivedPacketsFromNode(\d+)$")
+
+
+def _extract_app_sent_per_node(entries: List[Dict[str, Any]], node_idx: int) -> Optional[int]:
+    """Return end-device app sentPackets for a specific node index (best-effort)."""
+    pat = rf"\.loRaNodes\[{int(node_idx)}\]\.app\[\d+\]"
+    v = find_scalar_value(entries, scalar_name="sentPackets", module_regex=pat)
+    if v is None:
+        # fallback: any module with loRaNodes[node]
+        pat2 = rf"\.loRaNodes\[{int(node_idx)}\]\."
+        v = find_scalar_value(entries, scalar_name="sentPackets", module_regex=pat2)
+    return int(v) if v is not None else None
+
+
+def _extract_ns_received_per_node(entries: List[Dict[str, Any]], node_idx: int) -> Optional[int]:
+    """Return NetworkServer numberOfReceivedPacketsFromNodeX for node index (best-effort)."""
+    # Most accurate: NS app[0] in module
+    pat = r"\.networkServer\.app\[0\]"
+    name = f"numberOfReceivedPacketsFromNode{int(node_idx)}"
+    v = find_scalar_value(entries, scalar_name=name, module_regex=pat)
+    if v is None:
+        # fallback: anywhere
+        v = find_scalar_value(entries, scalar_name=name)
+    return int(v) if v is not None else None
+
+
+def _delta_rssi_predicted(d1: float, d2: float, gamma: float, tp1: float = 0.0, tp2: float = 0.0) -> float:
+    """Predicted ΔRSSI = RSSI1 - RSSI2 for log-distance model (in dB)."""
+    if d1 <= 0 or d2 <= 0:
+        return float("nan")
+    return (tp1 - tp2) + 10.0 * gamma * math.log10(d2 / d1)
+
+
+def _classify_outcome(
+    same_sf: bool,
+    delta_rssi: float,
+    sent1: int,
+    sent2: int,
+    recv1: int,
+    recv2: int,
+    threshold_db: float = CAPTURE_THRESHOLD_DB,
+) -> str:
+    """
+    ns-3 compatible outcome labels.
+
+    For same SF:
+      - BOTH_LOST: nothing received at NS
+      - ED1_CAPTURE: ED1 received (dominant or not) and ED2 not
+      - ED2_CAPTURE: ED2 received and ED1 not
+      - COLLISION: tie-zone with no reception (typical)
+      - PARTIAL: mixed/other
+
+    For different SF:
+      - BOTH_OK / PARTIAL / BOTH_LOST
+    """
+    # Normalize "success" as >=90% received per node (robust for long runs)
+    ok1 = (sent1 > 0 and recv1 >= 0.9 * sent1)
+    ok2 = (sent2 > 0 and recv2 >= 0.9 * sent2)
+
+    if same_sf:
+        if recv1 == 0 and recv2 == 0:
+            return "COLLISION" if abs(delta_rssi) < threshold_db else "BOTH_LOST"
+        if ok1 and not ok2:
+            return "ED1_CAPTURE"
+        if ok2 and not ok1:
+            return "ED2_CAPTURE"
+        if ok1 and ok2:
+            return "BOTH_OK"
+        # weaker but not zero reception
+        if (recv1 > 0 and recv2 == 0):
+            return "ED1_CAPTURE" if abs(delta_rssi) >= threshold_db else "PARTIAL"
+        if (recv2 > 0 and recv1 == 0):
+            return "ED2_CAPTURE" if abs(delta_rssi) >= threshold_db else "PARTIAL"
+        return "PARTIAL"
+
+    # Different SF (quasi-orthogonal)
+    if ok1 and ok2:
+        return "BOTH_OK"
+    if ok1 and recv2 == 0:
+        return "ED1_WIN"
+    if ok2 and recv1 == 0:
+        return "ED2_WIN"
+    if recv1 == 0 and recv2 == 0:
+        return "BOTH_LOST"
+    return "PARTIAL"
+
+
+# ---------------------------------------------------------------------------
+# Loader
+# ---------------------------------------------------------------------------
 
 class CaptureLoader:
-    """
-    Loader for CAPTURE scenario (2 EDs, potentially different SF/TP).
-    
-    Analyzes capture effect exploitation with different configurations.
-    
-    Attributes:
-        input_path: Directory containing JSON exports
-        recursive: Search subdirectories
-        sent_packets: Number of packets sent per ED
-    """
-    
-    def __init__(self, input_path: Path,
-                 recursive: bool = True,
-                 sent_packets: int = DEFAULT_SENT_PACKETS):
-        """
-        Initialize CaptureLoader.
-        
-        Args:
-            input_path: Directory containing FLoRa JSON exports
-            recursive: Search subdirectories for JSON files
-            sent_packets: Number of packets sent per ED
-        """
-        self.input_path = Path(input_path)
-        self.recursive = recursive
-        self.sent_packets = sent_packets
+    """Loader for capture scenario data from a FLoRa JSON export folder."""
 
-        # Keep parity with other loaders (e.g., CollisionLoader) so the core
-        # pipeline can rely on a consistent interface.
-        self._models: List[str] = []
-        self._summary: Dict[str, Any] = {}
+    def __init__(self, input_path: Path, recursive: bool = True, sent_packets: int = DEFAULT_SENT_PACKETS):
+        self.input_path = Path(input_path).expanduser().resolve()
+        self.recursive = bool(recursive)
+        self.sent_packets_default = int(sent_packets)
         self._df: Optional[pd.DataFrame] = None
-    
-    def load(self, ed2_config: Optional[Dict] = None,
-             model_filter: Optional[str] = None,
-             sf_filter: Optional[List[int]] = None,
-             tp_filter: Optional[List[int]] = None,
-             pathloss_kwargs: Optional[Dict[str, float]] = None) -> pd.DataFrame:
-        """
-        Load capture scenario data.
-        
-        Args:
-            ed2_config: Dict with ED2 configuration:
-                - distance: ED2 distance [m]
-                - sf: ED2 spreading factor
-                - tp: ED2 transmit power [dBm]
-            model_filter: Optional path loss model filter
-            sf_filter: Optional SF values filter (for ED1)
-            tp_filter: Optional TP values filter (for ED1)
-        
-        Returns:
-            DataFrame with columns:
-            - d1, d2: Distances [m]
-            - sf1, sf2: Spreading factors
-            - tp1, tp2: Transmit powers [dBm]
-            - sent, received: Packet counts
-            - rssi1, rssi2: Predicted RSSI [dBm]
-            - delta_rssi: RSSI difference [dB]
-            - same_sf: Whether SFs match
-            - dominant: Which ED dominates (ED1, ED2, TIE)
-            - capture_rate: Capture success rate
-            - outcome: Classification
-        """
-        # Default ED2 config
-        if ed2_config is None:
-            ed2_config = {
-                'distance': 3000.0,
-                'sf': 12,
-                'tp': 14,
-            }
-        
-        ed2_distance = ed2_config.get('distance', 3000.0)
-        ed2_sf = ed2_config.get('sf', 12)
-        ed2_tp = ed2_config.get('tp', 14)
-        
-        # Discover and group files
-        json_files = discover_files(self.input_path, "*.json", self.recursive)
-        if not json_files:
-            print(f"Warning: No JSON files found in {self.input_path}")
-            return pd.DataFrame()
-        
-        run_groups = group_by_run(json_files)
-        
-        # Process runs
-        rows: List[Dict[str, Any]] = []
-        
-        for prefix, run_files in sorted(run_groups.items()):
-            if not run_files.has_scalars:
-                continue
-            
-            meta = run_files.meta
-            if meta is None:
-                continue
-            
-            # Apply filters (to ED1 parameters)
-            if model_filter and model_filter.lower() not in meta.model.lower():
-                continue
-            if sf_filter and meta.sf not in sf_filter:
-                continue
-            if tp_filter and meta.tp not in tp_filter:
-                continue
-            
-            # Load scalars
-            scalars = load_and_normalize(run_files.scalars) if run_files.scalars else []
+        self._summary: Dict[str, Any] = {}
+        self._models: List[str] = []
 
-            # -----------------------------------------------------------------
-            # Packet counters (layered, deterministic)
-            # -----------------------------------------------------------------
-            expected_senders = 2
+    def load(
+        self,
+        ed2_config: Optional[Dict] = None,
+        model_filter: Optional[str] = None,
+        sf_filter: Optional[List[int]] = None,
+        tp_filter: Optional[List[int]] = None,
+        pathloss_kwargs: Optional[Dict[str, float]] = None,
+    ) -> pd.DataFrame:
+        ed2_config = ed2_config or {"distance": 3000.0, "sf": 12, "tp": 14}
+        d2 = float(ed2_config.get("distance", 3000.0))
+        sf2 = int(ed2_config.get("sf", 12))
+        tp2 = int(ed2_config.get("tp", 14))
+        gamma = float((pathloss_kwargs or {}).get("gamma", PATH_LOSS_EXPONENT))
 
-            # SENT (total across all ED apps)
-            app_mp = ED_MODULE_PATTERN + r'.*' + APP_MODULE_PATTERN
-            sent_pick = sum_scalar_values(scalars, SCALAR_SENT_NAMES, app_mp)
-            if sent_pick.value is None:
-                sent_pick = sum_scalar_values(scalars, SCALAR_SENT_NAMES, ED_MODULE_PATTERN)
-            if sent_pick.value is None:
-                sent_total = expected_senders * int(self.sent_packets)
-                sent_source = f"fallback:{expected_senders}*{int(self.sent_packets)}"
-            else:
-                sent_total = int(round(sent_pick.value))
-                sent_source = sent_pick.source
+        files = discover_files(self.input_path, recursive=self.recursive)
+        runs = group_by_run(files)
 
-            # RECEIVED (prefer gateway acceptance, then network server)
-            recv_pick = pick_scalar_layered_sum(
-                scalars,
-                SCALAR_RECEIVED_NAMES,
-                [PACKETFORWARDER_MODULE_PATTERN, GW_MODULE_PATTERN, NS_MODULE_PATTERN, None],
-            )
-            if recv_pick.value is None:
+        # Filter runs to capture
+        filtered: Dict[str, RunFiles] = {}
+        for k, rf in runs.items():
+            if rf.scalars is None or rf.meta is None:
+                continue
+            name_l = rf.scalars.name.lower()
+            parent_l = rf.scalars.parent.name.lower()
+            if ("capture" not in name_l) and ("capture" not in parent_l):
                 continue
 
-            received_total = int(round(recv_pick.value))
-            received_source = recv_pick.source
-            
-            # ED1 parameters from filename
-            d1 = meta.distance_m
-            sf1 = meta.sf
-            tp1 = meta.tp
-            
-            # ED2 parameters from config
-            d2 = ed2_distance
-            sf2 = ed2_sf
-            tp2 = ed2_tp
-            
-            if pathloss_kwargs is None:
-                pathloss_kwargs = {}
-            
-            # Compute RSSI values
-            rssi1 = compute_rssi(tp1, d1, **pathloss_kwargs)
-            rssi2 = compute_rssi(tp2, d2, **pathloss_kwargs)
-            delta_rssi = rssi1 - rssi2
-            
-            # SF relationship
-            same_sf = (sf1 == sf2)
-            
-            # Determine dominance
-            dominant = self._determine_dominant(delta_rssi, CAPTURE_THRESHOLD_DB)
-            
-            # Capture rate (estimated from DER)
-            der = received_total / sent_total if sent_total > 0 else 0.0
-            capture_rate = der  # Simplified: assume capture success ≈ DER
-            
-            # Outcome classification
-            outcome = self._classify_outcome(delta_rssi, same_sf, der)
-            
-            rows.append({
-                'model': meta.model,
-                'd1': d1,
-                'd2': d2,
-                'sf1': sf1,
-                'sf2': sf2,
-                'tp1': tp1,
-                'tp2': tp2,
-                # Backwards-compatible column names (now TOTALS for 2-ED scenarios)
-                'sent': sent_total,
-                'received': received_total,
-                'sent_source': sent_source,
-                'received_source': received_source,
-                'expected_senders': expected_senders,
-                'rssi1': rssi1,
-                'rssi2': rssi2,
-                'delta_rssi': delta_rssi,
-                'same_sf': same_sf,
-                'orthogonal': not same_sf,
-                'dominant': dominant,
-                'capture_rate': capture_rate,
-                'capture_margin': abs(delta_rssi) - CAPTURE_THRESHOLD_DB,
-                'outcome': outcome,
-                'der': der,
-                'plr': 100.0 * (sent_total - received_total) / sent_total if sent_total > 0 else 0.0,
-            })
-        
-        if not rows:
-            print("Warning: No valid capture scenario runs found")
+            m = rf.meta
+            model_norm = normalize_model_name(m.model)
+            if model_filter and normalize_model_name(model_filter) != model_norm:
+                continue
+            if sf_filter and m.sf not in sf_filter:
+                continue
+            if tp_filter and m.tp not in tp_filter:
+                continue
+            filtered[k] = rf
+
+        if not filtered:
             self._df = pd.DataFrame()
             self._models = []
-            self._summary = {'total_rows': 0, 'models': []}
+            self._summary = {"runs": 0}
             return self._df
-        
-        self._df = pd.DataFrame(rows)
 
-        # -----------------------------------------------------------------
-        # Schema normalization (ns-3 parity + shared plotting utilities)
-        # -----------------------------------------------------------------
-        # Most plotting/export utilities expect the primary swept ED
-        # (ED1) to use generic column names: distance/sf/tp/rssi_dbm.
-        # The capture loader historically used d1/sf1/tp1/rssi1.
-        # Provide both, to avoid KeyError('sf') / KeyError('distance')
-        # when running the CAPTURE scenario with the shared plot functions.
-        self._df['distance'] = self._df['d1']
-        self._df['sf'] = self._df['sf1']
-        self._df['tp'] = self._df['tp1']
-        self._df['rssi_dbm'] = self._df['rssi1']
+        self._models = sorted({normalize_model_name(rf.meta.model) for rf in filtered.values() if rf.meta})
 
-        # Convenience aliases (explicit ED mapping)
-        self._df['ed1_distance'] = self._df['d1']
-        self._df['ed2_distance'] = self._df['d2']
-        self._df['ed1_sf'] = self._df['sf1']
-        self._df['ed2_sf'] = self._df['sf2']
-        self._df['ed1_tp'] = self._df['tp1']
-        self._df['ed2_tp'] = self._df['tp2']
+        # Determine all NS node indices present (stable columns)
+        all_nodes = set([0, 1])
+        for rf in filtered.values():
+            try:
+                scalars = load_and_normalize(rf.scalars)
+            except Exception:
+                continue
+            for e in scalars:
+                mod = str(e.get("module", ""))
+                name = str(e.get("name", "")).strip()
+                if ".networkServer.app[0]" in mod:
+                    mm = _RE_NS_NODE.match(name)
+                    if mm:
+                        all_nodes.add(int(mm.group(1)))
+        all_nodes = sorted(all_nodes)
 
-        self._df = self._df.sort_values(['model', 'sf', 'tp', 'distance']).reset_index(drop=True)
+        rows: List[Dict[str, Any]] = []
 
-        self._models = sorted(self._df['model'].unique().tolist()) if not self._df.empty else []
+        for rf in filtered.values():
+            meta = rf.meta
+            d1 = float(meta.distance_m)
+            sf1 = int(meta.sf)
+            tp1 = int(meta.tp)
+
+            # scalars normalized
+            scalars = load_and_normalize(rf.scalars)
+
+            # per-node sent/received
+            sent_by_node: Dict[int, int] = {}
+            recv_by_node: Dict[int, int] = {}
+            for n in all_nodes:
+                s = _extract_app_sent_per_node(scalars, n)
+                r = _extract_ns_received_per_node(scalars, n)
+                if s is None:
+                    s = self.sent_packets_default
+                if r is None:
+                    r = 0
+                sent_by_node[n] = int(s)
+                recv_by_node[n] = int(r)
+
+            # ED1/ED2 mapping: node0 = ED1, node1 = ED2
+            sent1 = sent_by_node.get(0, self.sent_packets_default)
+            sent2 = sent_by_node.get(1, self.sent_packets_default)
+            recv1 = recv_by_node.get(0, 0)
+            recv2 = recv_by_node.get(1, 0)
+
+            sent_total = int(sent1 + sent2)
+            recv_total = int(recv1 + recv2)
+            der = (recv_total / sent_total) if sent_total > 0 else 0.0
+            plr = 100.0 * (sent_total - recv_total) / sent_total if sent_total > 0 else 0.0
+
+            delta_rssi = _delta_rssi_predicted(d1=d1, d2=d2, gamma=gamma, tp1=float(tp1), tp2=float(tp2))
+            same_sf = (sf1 == sf2)
+
+            row: Dict[str, Any] = {
+                "model": normalize_model_name(meta.model),
+                "d1": d1,
+                "d2": d2,
+                "sf": sf1,   # keep base plotting compatibility (ED1 sweep)
+                "tp": tp1,   # keep base plotting compatibility (ED1 sweep)
+                "sf1": sf1,
+                "sf2": sf2,
+                "tp1": tp1,
+                "tp2": tp2,
+                "sent": sent_total,
+                "received": recv_total,
+                "der": der,
+                "plr": plr,
+                "delta_rssi": delta_rssi,
+                "same_sf": same_sf,
+            }
+
+            # Add per-node columns (useful for audits)
+            for n in all_nodes:
+                row[f"app_sent_node_{n}"] = sent_by_node.get(n, self.sent_packets_default)
+                row[f"ns_num_received_from_node_{n}"] = recv_by_node.get(n, 0)
+
+            row["outcome"] = _classify_outcome(
+                same_sf=same_sf,
+                delta_rssi=delta_rssi,
+                sent1=sent1, sent2=sent2,
+                recv1=recv1, recv2=recv2,
+                threshold_db=CAPTURE_THRESHOLD_DB,
+            )
+
+            rows.append(row)
+
+        df = pd.DataFrame(rows)
+        df = df.sort_values(["model", "sf1", "tp1", "d1"]).reset_index(drop=True)
+
+        self._df = df
         self._summary = {
-            'total_rows': len(self._df),
-            'models': self._models,
-            'd1_range': (float(self._df['d1'].min()), float(self._df['d1'].max())),
-            'd2_fixed': float(self._df['d2'].iloc[0]) if len(self._df) > 0 else None,
-            'sf1_values': sorted(self._df['sf1'].unique().tolist()),
-            'sf2_values': sorted(self._df['sf2'].unique().tolist()),
-            'tp1_values': sorted(self._df['tp1'].unique().tolist()),
-            'tp2_values': sorted(self._df['tp2'].unique().tolist()),
-            'same_sf_count': int(self._df['same_sf'].sum()),
-            'diff_sf_count': int((~self._df['same_sf']).sum()),
-            'avg_der': float(self._df['der'].mean()) if len(self._df) > 0 else None,
-            'dominant_distribution': self._df['dominant'].value_counts().to_dict(),
+            "runs": len(df),
+            "models": self._models,
+            "ed2_distance": d2,
+            "ed2_sf": sf2,
+            "ed2_tp": tp2,
+            "gamma": gamma,
         }
-
-        return self._df
-    
-    def _find_packet_count(self, scalars: List[Dict]) -> Optional[float]:
-        """Find total received packets from scalars."""
-        names = ['totalReceivedPackets', 'receivedPackets', 'totalPacketsReceived']
-        return find_scalar_value(scalars, names)
-    
-    def _determine_dominant(self, delta_rssi: float, threshold: float) -> str:
-        """
-        Determine which ED is dominant based on RSSI difference.
-        
-        Args:
-            delta_rssi: RSSI1 - RSSI2 [dB]
-            threshold: Capture threshold [dB]
-        
-        Returns:
-            'ED1', 'ED2', or 'TIE'
-        """
-        if delta_rssi > threshold:
-            return 'ED1'
-        elif delta_rssi < -threshold:
-            return 'ED2'
-        else:
-            return 'TIE'
-    
-    def _classify_outcome(self, delta_rssi: float, same_sf: bool, der: float) -> str:
-        """
-        Classify capture outcome.
-        
-        Args:
-            delta_rssi: RSSI difference [dB]
-            same_sf: Whether SFs are the same
-            der: Data Extraction Rate
-        
-        Returns:
-            Outcome classification string
-        """
-        if der > 0.9:
-            if same_sf:
-                return 'HIGH_DER_SAME_SF'
-            else:
-                return 'HIGH_DER_DIFF_SF'
-        elif der < 0.1:
-            return 'LOW_DER'
-        else:
-            if abs(delta_rssi) > CAPTURE_THRESHOLD_DB:
-                if delta_rssi > 0:
-                    return 'ED1_CAPTURE'
-                else:
-                    return 'ED2_CAPTURE'
-            else:
-                if same_sf:
-                    return 'COLLISION_ZONE'
-                else:
-                    return 'ORTHOGONAL_PARTIAL'
-    
-    def get_capture_threshold(self) -> Dict[str, Any]:
-        """
-        Estimate empirical capture threshold from loaded data.
-        
-        Returns:
-            Dict with threshold estimate and confidence metrics
-        """
-        if self._df is None or self._df.empty:
-            return {'estimated_threshold_db': CAPTURE_THRESHOLD_DB, 'confidence': 'low'}
-        
-        df = self._df
-        
-        # Group by ΔRSSI bins and find DER transition
-        df_same_sf = df[df['same_sf'] == True].copy()
-        
-        if df_same_sf.empty:
-            return {'estimated_threshold_db': CAPTURE_THRESHOLD_DB, 'confidence': 'low'}
-        
-        # Simple estimation: find ΔRSSI where DER transitions above 0.5
-        df_sorted = df_same_sf.sort_values('delta_rssi')
-        
-        # Look for crossing point
-        prev_der = 0.0
-        estimated_threshold = CAPTURE_THRESHOLD_DB
-        
-        for _, row in df_sorted.iterrows():
-            if prev_der < 0.5 <= row['der']:
-                estimated_threshold = abs(row['delta_rssi'])
-                break
-            prev_der = row['der']
-        
-        return {
-            'estimated_threshold_db': estimated_threshold,
-            'theoretical_threshold_db': CAPTURE_THRESHOLD_DB,
-            'confidence': 'medium' if len(df_same_sf) > 10 else 'low',
-            'data_points': len(df_same_sf),
-        }
-    
-    def get_dominance_zones(self, threshold_db: float = CAPTURE_THRESHOLD_DB) -> Dict[str, Any]:
-        """
-        Compute spatial zones where each ED dominates.
-        
-        Args:
-            threshold_db: Capture threshold [dB]
-        
-        Returns:
-            Dict with dominance zone information
-        """
-        if self._df is None or self._df.empty:
-            return {}
-        
-        df = self._df
-        
-        # Get ED2 distance (assumed fixed)
-        d2 = df['d2'].iloc[0] if len(df) > 0 else 3000.0
-        
-        # Calculate boundaries
-        n = PATH_LOSS_EXPONENT
-        factor = 10.0 ** (threshold_db / (10.0 * n))
-        
-        ed1_boundary = d2 / factor
-        ed2_boundary = d2 * factor
-        
-        # Count actual outcomes in each zone
-        ed1_zone = df[df['d1'] < ed1_boundary]
-        tie_zone = df[(df['d1'] >= ed1_boundary) & (df['d1'] <= ed2_boundary)]
-        ed2_zone = df[df['d1'] > ed2_boundary]
-        
-        return {
-            'ed1_zone_boundary': ed1_boundary,
-            'ed2_zone_boundary': ed2_boundary,
-            'tie_zone': (ed1_boundary, ed2_boundary),
-            'ed2_fixed_distance': d2,
-            'ed1_zone_runs': len(ed1_zone),
-            'tie_zone_runs': len(tie_zone),
-            'ed2_zone_runs': len(ed2_zone),
-            'ed1_zone_avg_der': float(ed1_zone['der'].mean()) if len(ed1_zone) > 0 else None,
-            'tie_zone_avg_der': float(tie_zone['der'].mean()) if len(tie_zone) > 0 else None,
-            'ed2_zone_avg_der': float(ed2_zone['der'].mean()) if len(ed2_zone) > 0 else None,
-        }
-    
-    def compute_orthogonality_gain(self) -> Dict[str, Any]:
-        """
-        Compare performance when SFs are same vs different.
-        
-        Returns:
-            Dict with orthogonality gain metrics
-        """
-        if self._df is None or self._df.empty:
-            return {}
-        
-        df = self._df
-        
-        same_sf = df[df['same_sf'] == True]
-        diff_sf = df[df['same_sf'] == False]
-        
-        return {
-            'same_sf_count': len(same_sf),
-            'diff_sf_count': len(diff_sf),
-            'same_sf_avg_der': float(same_sf['der'].mean()) if len(same_sf) > 0 else None,
-            'diff_sf_avg_der': float(diff_sf['der'].mean()) if len(diff_sf) > 0 else None,
-            'orthogonality_gain': (
-                float(diff_sf['der'].mean() - same_sf['der'].mean())
-                if len(same_sf) > 0 and len(diff_sf) > 0 else None
-            ),
-        }
-    
-    @property
-    def df(self) -> Optional[pd.DataFrame]:
-        """Access loaded DataFrame."""
-        return self._df
+        return df
 
     @property
     def models(self) -> List[str]:
-        """List of detected path-loss models in the loaded dataset."""
         return self._models
-    
+
+    @property
+    def dataframe(self) -> Optional[pd.DataFrame]:
+        return self._df
+
     def summary(self) -> Dict[str, Any]:
-        """Get summary of loaded capture data."""
-        return self._summary if self._summary else {'total_rows': 0, 'models': []}
+        """Return a summary dict (callable, consistent with other loaders)."""
+        return self._summary

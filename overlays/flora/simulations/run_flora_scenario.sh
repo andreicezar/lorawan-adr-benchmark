@@ -578,6 +578,18 @@ fi
 
 echo ""
 
+# Run loss breakdown
+LOSS_OUT="${ANALYSIS_BASE}/loss_breakdown/$(basename "${JSON_DIR}")"
+mkdir -p "${LOSS_OUT}"
+
+python3 "${SIM_DIR}/packet_loss_breakdown.py" \
+  --input "${JSON_DIR}" \
+  --output "${LOSS_OUT}"
+
+echo "Done."
+echo "JSON         : ${JSON_DIR}"
+echo "Loss outputs : ${LOSS_OUT}"
+
 # =============================================================================
 # SUMMARY
 # =============================================================================

@@ -52,7 +52,8 @@ MARKERS = {
 
 CMAP = {
     'default': 'RdYlGn',
-    'rssi': 'RdYlGn_r',  # Reversed - higher RSSI is better
+    # RSSI: more negative = worse. We want *red for bad* (low RSSI) and *green for good* (high RSSI).
+    'rssi': 'RdYlGn',
     'snr': 'RdYlGn',
     'collision': 'YlOrRd',
     'capture': 'RdYlBu',

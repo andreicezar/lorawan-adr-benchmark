@@ -13,7 +13,9 @@ set -euo pipefail
 # --- locations ---
 SIM_DIR="$(cd "$(dirname "$0")" && pwd)"       # .../flora/simulations
 RESULTS_DIR="$SIM_DIR/results"
+if [[ -n "${RESULTS_DIR_OVERRIDE:-}" ]]; then RESULTS_DIR="${RESULTS_DIR_OVERRIDE}"; fi
 ALT_RESULTS_DIR="$SIM_DIR/examples/results"
+if [[ -n "${ALT_RESULTS_DIR_OVERRIDE:-}" ]]; then ALT_RESULTS_DIR="${ALT_RESULTS_DIR_OVERRIDE}"; fi
 OUTPUT_DIR="${OUTPUT_DIR:-$SIM_DIR/json_exports}"
 mkdir -p "$OUTPUT_DIR"
 
@@ -119,7 +121,9 @@ export_for_basepath() {
   [[ -n "$SCA" ]] && export_one "$SCA" 'type =~ scalar'     "${OUT}_scalars.json"     "scalars"
   [[ -n "$SCA" ]] && export_one "$SCA" 'type =~ parameter'  "${OUT}_parameters.json"  "parameters"
   [[ -n "$SCA" ]] && export_one "$SCA" 'type =~ histogram'  "${OUT}_histograms.json"  "histograms"
-  [[ -n "$VEC" ]] && export_one "$VEC" 'type =~ vector AND module =~ "**.app[*]"' "${OUT}_app_vectors.json" "app vectors"
+  [[ -n "$VEC" ]] && export_one "$VEC" 'type =~ vector AND module =~ "**.app[*]" AND NOT name =~ "trace_*"' "${OUT}_app_vectors.json" "app vectors"
+  # ADD THESE LINES for trace vectors:
+  [[ -n "$VEC" ]] && export_one "$VEC" 'type =~ vector AND name =~ "trace_*"' "${OUT}_trace_vectors.json" "trace vectors"
   echo ""
 }
 

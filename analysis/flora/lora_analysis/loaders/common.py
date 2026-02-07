@@ -105,7 +105,7 @@ def parse_filename(path: Path) -> Optional[FileMeta]:
     match = FILENAME_PATTERN.match(filename)
     if match:
         return FileMeta(
-            model=match.group('model'),
+            model=normalize_model_name(match.group('model')),
             nodes=int(match.group('nodes')),
             gateways=int(match.group('gw')),
             distance_m=float(match.group('dist')),
@@ -982,3 +982,22 @@ def detect_scenario(input_path: Path) -> Optional[str]:
             return 'base'
 
     return None
+def normalize_model_name(raw: str) -> str:
+    """Normalize model tokens from filenames so ns-3 and FLoRa group consistently.
+
+    Examples:
+      - LoRaLogNormalShadowing -> LogDistance (when sigma=0 in INI this is equivalent)
+      - LoRaLogDistance       -> LogDistance
+      - OkumuraHata*          -> OkumuraHata
+    """
+    if not raw:
+        return "unknown"
+    s = str(raw).strip()
+    # FLoRa path-loss module names
+    if "LogNormalShadowing" in s or "LogDistance" in s:
+        return "LogDistance"
+    if "Okumura" in s or "Hata" in s:
+        return "OkumuraHata"
+    return s
+
+

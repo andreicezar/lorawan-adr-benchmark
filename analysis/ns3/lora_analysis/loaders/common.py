@@ -200,11 +200,20 @@ def filter_rssi_snr_files(files: List[Path]) -> List[Path]:
 
 
 def group_by_model(files: List[Path]) -> Dict[str, List[Path]]:
-    """Group files by propagation model."""
+    """Group files by propagation model.
+
+    Parity + robustness rule:
+    - Only group files whose filename metadata can be parsed.
+    - Do NOT create a synthetic 'unknown' model bucket, because it pollutes the
+      analysis output when stray/aggregate files are present.
+    """
     groups: Dict[str, List[Path]] = {}
     for f in files:
         info = parse_filename(f)
-        model = info['model'] if info and 'model' in info and info['model'] else 'unknown'
+        if not info or not info.get('model'):
+            # Skip unparseable files (avoid 'unknown' model folders)
+            continue
+        model = info['model']
         groups.setdefault(model, []).append(f)
     return groups
 
@@ -274,17 +283,17 @@ def load_and_merge_rssi_snr(files: List[Path], verbose: bool = True) -> Dict[tup
             print(f"         - {name}")
         if len(empty_files) > 5:
             print(f"         ... and {len(empty_files) - 5} more")
-    # Compute averages
-    result = {}
-    for key, acc in accumulator.items():
-        c = acc['count']
-        if c > 0:
-            result[key] = {
-                'avg_rssi': acc['sum_rssi'] / c,
-                'avg_snr': acc['sum_snr'] / c,
-                'count': c,
-            }
-    
+        # Compute averages
+        result = {}
+        for key, acc in accumulator.items():
+            c = acc['count']
+            if c > 0:
+                result[key] = {
+                    'avg_rssi': acc['sum_rssi'] / c,
+                    'avg_snr': acc['sum_snr'] / c,
+                    'count': c,
+                }
+        
     return result
 
 

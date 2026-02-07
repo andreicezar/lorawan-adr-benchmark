@@ -38,7 +38,7 @@ def compute_collision_metrics(df: pd.DataFrame) -> pd.DataFrame:
         df['total_collisions'] = df[existing_cols].sum(axis=1)
     elif 'collisions_detected' in df.columns:
         df['total_collisions'] = df['collisions_detected']
-    
+
     # Collision rate (percent, ns-3 plot compatibility)
     if 'total_collisions' in df.columns and 'sent' in df.columns:
         # Preserve existing percent-based columns if already computed by loader
@@ -52,15 +52,16 @@ def compute_collision_metrics(df: pd.DataFrame) -> pd.DataFrame:
                 lambda r: (100.0 * (1.0 - (r['total_collisions'] / r['sent']))) if r['sent'] > 0 else 0.0,
                 axis=1
             )
-    
+
     # Distance ratio (d2/d1)
     if 'd1' in df.columns and 'd2' in df.columns:
         df['distance_ratio'] = df.apply(
             lambda r: r['d2'] / r['d1'] if r['d1'] > 0 else float('inf'),
             axis=1
         )
-    
+
     return df
+
 
 
 def compute_capture_efficiency(df: pd.DataFrame, 

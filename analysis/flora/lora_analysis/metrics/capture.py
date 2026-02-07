@@ -46,37 +46,44 @@ def compute_capture_metrics(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def compute_dominance(df: pd.DataFrame, 
+def compute_dominance(df: pd.DataFrame,
                       threshold_db: float = CAPTURE_THRESHOLD_DB) -> Dict:
-    """
-    Compute dominance breakdown: which ED typically wins.
-    
-    Args:
-        df: DataFrame with delta_rssi column
-        threshold_db: Capture threshold [dB]
-    
-    Returns:
-        Dict with dominance statistics
+    """Compute dominance breakdown.
+
+    Parity rule:
+      - Dominance is defined by the sign of ΔRSSI (ED1 stronger vs ED2 stronger).
+      - The capture *zone* is still useful (|ΔRSSI| >= threshold), but it should not be used to
+        redefine dominance as "TIE".
+
+    Returns keys compatible with older reports, plus extra breakdowns.
     """
     if df.empty or 'delta_rssi' not in df.columns:
         return {}
-    
-    ed1_wins = df[df['delta_rssi'] > threshold_db]
-    ed2_wins = df[df['delta_rssi'] < -threshold_db]
-    tie_zone = df[abs(df['delta_rssi']) <= threshold_db]
-    
+
     total = len(df)
-    
+    delta = df['delta_rssi']
+
+    ed1_dom = df[delta > 0]
+    ed2_dom = df[delta < 0]
+    tie = df[delta == 0]
+
+    capture_zone = df[abs(delta) >= threshold_db]
+    tie_zone = df[abs(delta) < threshold_db]
+
     return {
-        'ed1_dominant_count': len(ed1_wins),
-        'ed2_dominant_count': len(ed2_wins),
-        'tie_zone_count': len(tie_zone),
-        'ed1_dominant_pct': 100.0 * len(ed1_wins) / total if total > 0 else 0.0,
-        'ed2_dominant_pct': 100.0 * len(ed2_wins) / total if total > 0 else 0.0,
+        'ed1_dominant_count': len(ed1_dom),
+        'ed2_dominant_count': len(ed2_dom),
+        'tie_zone_count': len(tie_zone),  # kept for backward compatibility (means |ΔRSSI| < threshold)
+        'ed1_dominant_pct': 100.0 * len(ed1_dom) / total if total > 0 else 0.0,
+        'ed2_dominant_pct': 100.0 * len(ed2_dom) / total if total > 0 else 0.0,
         'tie_zone_pct': 100.0 * len(tie_zone) / total if total > 0 else 0.0,
-        'ed1_avg_der': float(ed1_wins['der'].mean()) if len(ed1_wins) > 0 else None,
-        'ed2_avg_der': float(ed2_wins['der'].mean()) if len(ed2_wins) > 0 else None,
+        'ed1_avg_der': float(ed1_dom['der'].mean()) if len(ed1_dom) > 0 else None,
+        'ed2_avg_der': float(ed2_dom['der'].mean()) if len(ed2_dom) > 0 else None,
         'tie_zone_avg_der': float(tie_zone['der'].mean()) if len(tie_zone) > 0 else None,
+        # Extra
+        'exact_tie_count': len(tie),
+        'capture_zone_count': len(capture_zone),
+        'capture_zone_pct': 100.0 * len(capture_zone) / total if total > 0 else 0.0,
     }
 
 

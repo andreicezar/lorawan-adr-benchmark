@@ -27,56 +27,139 @@ except ImportError:
 
 
 def load_data(csv_path: str) -> pd.DataFrame:
-    """Load and validate the summary CSV."""
+    """
+    Load and validate the summary CSV.
+
+    This script is used across multiple NS-3 scenario variants whose summary CSVs
+    may use slightly different layered column names. We therefore support a small
+    set of aliases and fall back gracefully when some loss counters are not present.
+    """
     df = pd.read_csv(csv_path)
-    
-    # Required columns
-    required = [
-        'distance_m', 'mac_ed_ul_tx_req_total', 'mac_gw_ul_rx_ok_total',
+
+    def _to_int_series(s, default=0):
+        return pd.to_numeric(s, errors='coerce').fillna(default).astype(np.int64)
+
+    def _alias(target: str, candidates, required: bool = False, default=None):
+        """
+        Ensure df[target] exists by copying from the first available candidate.
+        If not found:
+          - if default is not None -> df[target] = default
+          - else if required -> raise
+        """
+        for c in candidates:
+            if c in df.columns:
+                df[target] = df[c]
+                return
+        if default is not None:
+            df[target] = default
+            return
+        if required:
+            raise ValueError(f"Missing required column '{target}'. Tried aliases: {candidates}")
+
+    # -------------------------------------------------------------------------
+    # Required "core" columns (with aliases)
+    # -------------------------------------------------------------------------
+    _alias('distance_m', ['distance_m', 'distance', 'd1', 'ed1_distance_m'], required=True)
+
+    # Total sent (ED uplink TX requests/attempts)
+    _alias('mac_ed_ul_tx_req_total',
+           ['mac_ed_ul_tx_req_total', 'mac_sent_total', 'mac_ed_ul_tx_total', 'mac_sent', 'sent_total'],
+           required=True)
+
+    # Successfully received at GW MAC
+    _alias('mac_gw_ul_rx_ok_total',
+           ['mac_gw_ul_rx_ok_total', 'mac_gw_ul_rx_total', 'phy_gw_rx_ok_total', 'received_total', 'received'],
+           required=True)
+
+    # NS ok (optional). Default: assume GW MAC ok reaches NS.
+    if 'ns_ul_rx_ok_total' not in df.columns:
+        _alias('ns_ul_rx_ok_total',
+               ['ns_ul_rx_ok_total', 'ns_received_total', 'delivered_ns_total'],
+               default=df['mac_gw_ul_rx_ok_total'])
+    else:
+        df['ns_ul_rx_ok_total'] = df['ns_ul_rx_ok_total']
+
+    # -------------------------------------------------------------------------
+    # Optional loss counters (fill with 0 if missing)
+    # -------------------------------------------------------------------------
+    _alias('phy_gw_loss_interfered_total',
+           ['phy_gw_loss_interfered_total', 'phy_gw_loss_interference_total', 'phy_gw_loss_collision_total'],
+           default=0)
+    _alias('phy_gw_loss_under_sensitivity_total',
+           ['phy_gw_loss_under_sensitivity_total', 'phy_gw_loss_under_sens_total'],
+           default=0)
+    _alias('phy_gw_loss_no_more_receivers_total',
+           ['phy_gw_loss_no_more_receivers_total', 'phy_gw_loss_no_more_demodulators_total', 'phy_gw_loss_no_demod_total'],
+           default=0)
+    _alias('phy_gw_loss_tx_mode_total',
+           ['phy_gw_loss_tx_mode_total', 'phy_gw_loss_gw_tx_total'],
+           default=0)
+
+    # Driver-level capture/collision counters are optional; if present, keep them.
+    for c in ['drv_collision_loss_total', 'drv_capture_loss_total', 'drv_non_capture_loss_total']:
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0).astype(np.int64)
+
+    # Coerce core numeric types
+    for c in [
+        'distance_m', 'mac_ed_ul_tx_req_total', 'mac_gw_ul_rx_ok_total', 'ns_ul_rx_ok_total',
         'phy_gw_loss_interfered_total', 'phy_gw_loss_under_sensitivity_total',
         'phy_gw_loss_no_more_receivers_total', 'phy_gw_loss_tx_mode_total'
-    ]
-    
-    missing = [c for c in required if c not in df.columns]
-    if missing:
-        raise ValueError(f"Missing columns: {missing}")
-    
+    ]:
+        df[c] = _to_int_series(df[c], default=0)
+
     return df
 
 
 def compute_loss_breakdown(df: pd.DataFrame) -> pd.DataFrame:
-    """Compute loss breakdown per row."""
+    """Compute loss breakdown per row, tolerating partial counter availability."""
     result = df.copy()
-    
+
     # Total sent
     result['total_sent'] = result['mac_ed_ul_tx_req_total']
-    
-    # Loss categories (PHY level)
-    result['loss_under_sensitivity'] = result['phy_gw_loss_under_sensitivity_total']
-    result['loss_no_demodulators'] = result['phy_gw_loss_no_more_receivers_total']
-    result['loss_gw_transmitting'] = result['phy_gw_loss_tx_mode_total']
-    result['loss_interference'] = result['phy_gw_loss_interfered_total']
-    
-    # Further breakdown of interference (if available)
-    if 'drv_collision_loss_total' in df.columns:
-        result['loss_collision'] = result['drv_collision_loss_total']
-        result['loss_capture'] = result['drv_capture_loss_total']
+
+    # Optional PHY loss categories (may be 0 if not provided by scenario)
+    result['loss_under_sensitivity'] = result.get('phy_gw_loss_under_sensitivity_total', 0)
+    result['loss_no_demodulators'] = result.get('phy_gw_loss_no_more_receivers_total', 0)
+    result['loss_gw_transmitting'] = result.get('phy_gw_loss_tx_mode_total', 0)
+
+    # Interference: prefer PHY interfered counter when meaningful; otherwise derive from driver counters if present.
+    phy_interf = result.get('phy_gw_loss_interfered_total', 0)
+    has_phy_interf = ('phy_gw_loss_interfered_total' in df.columns) and (pd.to_numeric(df['phy_gw_loss_interfered_total'], errors='coerce').fillna(0).sum() > 0)
+
+    has_drv = ('drv_collision_loss_total' in df.columns) or ('drv_capture_loss_total' in df.columns) or ('drv_non_capture_loss_total' in df.columns)
+
+    if has_phy_interf:
+        result['loss_interference'] = phy_interf
+    elif has_drv:
+        result['loss_interference'] = (
+            result.get('drv_collision_loss_total', 0) +
+            result.get('drv_capture_loss_total', 0) +
+            result.get('drv_non_capture_loss_total', 0)
+        )
     else:
+        result['loss_interference'] = phy_interf  # likely 0
+
+    # Further breakdown of interference (if available)
+    if ('drv_collision_loss_total' in df.columns) or ('drv_capture_loss_total' in df.columns):
+        result['loss_collision'] = result.get('drv_collision_loss_total', 0)
+        result['loss_capture'] = result.get('drv_capture_loss_total', 0)
+    else:
+        # If we don't have driver-level breakdown, attribute interference losses to collision by default.
         result['loss_collision'] = result['loss_interference']
         result['loss_capture'] = 0
-    
-    # Successfully received
+
+    # Successfully received at GW MAC
     result['delivered_gw_mac'] = result['mac_gw_ul_rx_ok_total']
-    
+
     # NS level (if available)
     if 'ns_ul_rx_ok_total' in df.columns:
         result['delivered_ns'] = result['ns_ul_rx_ok_total']
-        result['loss_gw_to_ns'] = result['delivered_gw_mac'] - result['delivered_ns']
-        result['loss_gw_to_ns'] = result['loss_gw_to_ns'].clip(lower=0)
+        result['loss_gw_to_ns'] = (result['delivered_gw_mac'] - result['delivered_ns']).clip(lower=0)
     else:
         result['delivered_ns'] = result['delivered_gw_mac']
         result['loss_gw_to_ns'] = 0
-    
+
     # Compute "other/unknown" losses
     total_tracked_losses = (
         result['loss_under_sensitivity'] +
@@ -85,8 +168,14 @@ def compute_loss_breakdown(df: pd.DataFrame) -> pd.DataFrame:
         result['loss_interference'] +
         result['loss_gw_to_ns']
     )
+
     result['loss_other'] = (result['total_sent'] - result['delivered_ns'] - total_tracked_losses).clip(lower=0)
-    
+
+    # Make sure no negative values sneak in (due to counter inconsistencies).
+    for col in ['loss_under_sensitivity', 'loss_no_demodulators', 'loss_gw_transmitting',
+                'loss_interference', 'loss_collision', 'loss_capture', 'loss_gw_to_ns', 'loss_other']:
+        result[col] = pd.to_numeric(result[col], errors='coerce').fillna(0).clip(lower=0)
+
     return result
 
 
@@ -96,7 +185,24 @@ def plot_stacked_bar(df: pd.DataFrame, output_path: Path, title: str = "Packet L
     
     # Sort by distance
     df = df.sort_values('distance_m')
-    distances = df['distance_m'].astype(str) + 'm'
+    # Use compact labels; we will sparsify ticks if there are many distances.
+    distances = df['distance_m'].astype(int).astype(str)
+
+    def _set_sparse_xticks(max_labels: int = 25):
+        """Avoid unreadable 'black bar' tick labels when there are many points."""
+        n = len(distances)
+        if n == 0:
+            return
+        if n <= max_labels:
+            ax.set_xticks(x)
+            ax.set_xticklabels(distances, rotation=45, ha='right')
+            return
+
+        # Select evenly spaced tick indices (unique) and show only those labels.
+        idx = np.unique(np.linspace(0, n - 1, max_labels, dtype=int))
+        ax.set_xticks(x[idx])
+        ax.set_xticklabels([distances.iloc[i] for i in idx], rotation=0, ha='center')
+        ax.tick_params(axis='x', labelsize=9)
     
     # Colors for each category (colorblind-friendly)
     colors = {
@@ -134,11 +240,10 @@ def plot_stacked_bar(df: pd.DataFrame, output_path: Path, title: str = "Packet L
                 ax.bar(x, values, width, label=label, bottom=bottom, color=colors.get(col, '#7f8c8d'))
                 bottom += values
     
-    ax.set_xlabel('ED1 Distance from Gateway', fontsize=12, fontweight='bold')
+    ax.set_xlabel('ED1 Distance from Gateway (m)', fontsize=12, fontweight='bold')
     ax.set_ylabel('Number of Packets', fontsize=12, fontweight='bold')
     ax.set_title(title, fontsize=14, fontweight='bold')
-    ax.set_xticks(x)
-    ax.set_xticklabels(distances, rotation=45, ha='right')
+    _set_sparse_xticks(max_labels=25)
     ax.legend(loc='upper left', bbox_to_anchor=(1.02, 1))
     
     plt.tight_layout()
@@ -153,7 +258,20 @@ def plot_percentage_breakdown(df: pd.DataFrame, output_path: Path, title: str = 
     fig, ax = plt.subplots(figsize=(14, 8))
     
     df = df.sort_values('distance_m')
-    distances = df['distance_m'].astype(str) + 'm'
+    distances = df['distance_m'].astype(int).astype(str)
+
+    def _set_sparse_xticks(max_labels: int = 25):
+        n = len(distances)
+        if n == 0:
+            return
+        if n <= max_labels:
+            ax.set_xticks(x)
+            ax.set_xticklabels(distances, rotation=45, ha='right')
+            return
+        idx = np.unique(np.linspace(0, n - 1, max_labels, dtype=int))
+        ax.set_xticks(x[idx])
+        ax.set_xticklabels([distances.iloc[i] for i in idx], rotation=0, ha='center')
+        ax.tick_params(axis='x', labelsize=9)
     
     # Colors
     colors = {
@@ -193,11 +311,10 @@ def plot_percentage_breakdown(df: pd.DataFrame, output_path: Path, title: str = 
                 ax.bar(x, pct, width, label=label, bottom=bottom, color=colors.get(col, '#7f8c8d'))
                 bottom += pct
     
-    ax.set_xlabel('ED1 Distance from Gateway', fontsize=12, fontweight='bold')
+    ax.set_xlabel('ED1 Distance from Gateway (m)', fontsize=12, fontweight='bold')
     ax.set_ylabel('Percentage of Packets', fontsize=12, fontweight='bold')
     ax.set_title(title, fontsize=14, fontweight='bold')
-    ax.set_xticks(x)
-    ax.set_xticklabels(distances, rotation=45, ha='right')
+    _set_sparse_xticks(max_labels=25)
     ax.set_ylim(0, 100)
     ax.axhline(y=50, color='gray', linestyle='--', alpha=0.5)
     ax.legend(loc='upper left', bbox_to_anchor=(1.02, 1))

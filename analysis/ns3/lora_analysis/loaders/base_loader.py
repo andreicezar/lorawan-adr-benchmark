@@ -47,6 +47,18 @@ class BaseLoader:
         all_files = discover_files(self.input_path, "*.csv")
         summary_files = filter_summary_files(all_files)
         rssi_snr_files = filter_rssi_snr_files(all_files)
+
+        # Prefer per-configuration summary files (with embedded sf/tp/dist) over aggregate summaries
+        # like base_summary.csv. Aggregate summaries are grouped as model='unknown' by design and
+        # would create a misleading 'unknown' model bucket when per-config files exist.
+        parsed = [(f, parse_filename(f)) for f in summary_files]
+        per_config = [f for (f, meta) in parsed if meta and meta.get('type') == 'summary']
+        if per_config:
+            summary_files = per_config
+        else:
+            # If only aggregate summaries exist, keep them.
+            summary_files = [f for (f, meta) in parsed if meta is not None]
+
         
         print(f"Found {len(summary_files)} summary files")
         print(f"Found {len(rssi_snr_files)} RSSI/SNR files")
