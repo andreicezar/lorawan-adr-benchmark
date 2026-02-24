@@ -57,14 +57,21 @@ def _extract_app_sent_per_node(entries: List[Dict[str, Any]], node_idx: int) -> 
 
 
 def _extract_ns_received_per_node(entries: List[Dict[str, Any]], node_idx: int) -> Optional[int]:
-    """Return NetworkServer numberOfReceivedPacketsFromNodeX for node index (best-effort)."""
+    """Return NetworkServer numReceivedFromNode X for node index (best-effort)."""
     # Most accurate: NS app[0] in module
     pat = r"\.networkServer\.app\[0\]"
-    name = f"numberOfReceivedPacketsFromNode{int(node_idx)}"
+    # FLoRa uses "numReceivedFromNode 0" (with space), not "numberOfReceivedPacketsFromNode0"
+    name = f"numReceivedFromNode {int(node_idx)}"
     v = find_scalar_value(entries, scalar_name=name, module_regex=pat)
     if v is None:
         # fallback: anywhere
         v = find_scalar_value(entries, scalar_name=name)
+    if v is None:
+        # Also try the ns-3 naming convention (without space)
+        name_alt = f"numberOfReceivedPacketsFromNode{int(node_idx)}"
+        v = find_scalar_value(entries, scalar_name=name_alt, module_regex=pat)
+        if v is None:
+            v = find_scalar_value(entries, scalar_name=name_alt)
     return int(v) if v is not None else None
 
 

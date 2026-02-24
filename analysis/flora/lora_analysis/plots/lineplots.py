@@ -51,12 +51,15 @@ def plot_der_vs_distance(df: pd.DataFrame, output_path: Path,
         Path to saved plot
     """
     data = df.copy()
+    # Capture scenario uses 'd1' instead of 'distance'
+    if 'distance' not in data.columns and 'd1' in data.columns:
+        data = data.rename(columns={'d1': 'distance'})
     if tp_filter is not None:
         data = data[data['tp'] == tp_filter]
-    
+
     if data.empty:
         return None
-    
+
     _setup_plot()
     
     if group_by == 'sf':
