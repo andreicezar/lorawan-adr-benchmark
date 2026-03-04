@@ -34,6 +34,61 @@ def _dedupe_paths(paths: List[Path]) -> List[Path]:
     return out
 
 
+CAPTURE_THRESHOLD_DB: float = 6.0
+
+
+def _parse_per_node_rx(nwkaddr_str):
+    """Parse 'ns_ul_rx_ok_by_nwkaddr' → dict of {addr: count}.
+
+    Format example: ``"1864:9;1865:9"``  →  ``{'1864': 9, '1865': 9}``
+    """
+    result = {}
+    if pd.isna(nwkaddr_str) or not str(nwkaddr_str).strip():
+        return result
+    for part in str(nwkaddr_str).split(';'):
+        part = part.strip()
+        if ':' in part:
+            addr, count = part.split(':', 1)
+            result[addr.strip()] = int(count.strip())
+    return result
+
+
+def _classify_outcome(same_sf, delta_rssi, sent1, sent2, recv1, recv2,
+                      threshold_db=CAPTURE_THRESHOLD_DB):
+    """Outcome labels — identical to FLoRa capture_loader._classify_outcome().
+
+    Unified labels: ED1_WIN / ED2_WIN regardless of same-SF or diff-SF.
+    """
+    ok1 = (sent1 > 0 and recv1 >= 0.9 * sent1)
+    ok2 = (sent2 > 0 and recv2 >= 0.9 * sent2)
+
+    if same_sf:
+        if recv1 == 0 and recv2 == 0:
+            return "COLLISION" if abs(delta_rssi) < threshold_db else "BOTH_LOST"
+        if ok1 and not ok2:
+            return "ED1_WIN"
+        if ok2 and not ok1:
+            return "ED2_WIN"
+        if ok1 and ok2:
+            return "BOTH_OK"
+        if recv1 > 0 and recv2 == 0:
+            return "ED1_WIN" if abs(delta_rssi) >= threshold_db else "PARTIAL"
+        if recv2 > 0 and recv1 == 0:
+            return "ED2_WIN" if abs(delta_rssi) >= threshold_db else "PARTIAL"
+        return "PARTIAL"
+
+    # Different SF (quasi-orthogonal)
+    if ok1 and ok2:
+        return "BOTH_OK"
+    if ok1 and recv2 == 0:
+        return "ED1_WIN"
+    if ok2 and recv1 == 0:
+        return "ED2_WIN"
+    if recv1 == 0 and recv2 == 0:
+        return "BOTH_LOST"
+    return "PARTIAL"
+
+
 class CaptureLoader:
     """
     Loader for Capture Effect scenario: 2 EDs with potentially different SF/TP.
@@ -119,12 +174,22 @@ class CaptureLoader:
             return pd.DataFrame()
         
         self._df = pd.concat(frames, ignore_index=True)
-        
+
+        # Validate: received should never exceed sent
+        if 'received' in self._df.columns and 'sent' in self._df.columns:
+            bad = self._df['received'] > self._df['sent']
+            if bad.any():
+                n_bad = bad.sum()
+                print(f"[WARN] {n_bad} rows have received > sent (data anomaly)")
+                for idx in self._df[bad].index:
+                    r = self._df.loc[idx]
+                    print(f"  row {idx}: d1={r.get('d1','?')}, sf={r.get('sf','?')}, tp={r.get('tp','?')}, sent={r['sent']}, received={r['received']}")
+
         # Compute capture-specific metrics
         self._compute_capture_metrics(ed2_config)
-        
+
         print(f"Loaded {len(self._df)} rows total")
-        
+
         return self._df
     
     def _load_single_file(self, path: Path, model: str, ed2_config: Dict) -> Optional[pd.DataFrame]:
@@ -224,7 +289,11 @@ class CaptureLoader:
             result['der'] = df['drv_mac_der'].apply(safe_float)
         else:
             result['der'] = (result['received'] / result['sent']).fillna(0)
-        
+
+        # Pass through per-node data for outcome classification
+        if 'ns_ul_rx_ok_by_nwkaddr' in df.columns:
+            result['ns_ul_rx_ok_by_nwkaddr'] = df['ns_ul_rx_ok_by_nwkaddr']
+
         return result
     
     def _normalize_simple(self, df: pd.DataFrame) -> Optional[pd.DataFrame]:
@@ -293,28 +362,44 @@ class CaptureLoader:
             100.0
         ).clip(0, 100)
         
-        # Outcome classification
-        def classify_outcome(row):
-            if row['same_sf']:
-                # Same SF = potential collision
-                if row['received'] == 0:
-                    return 'BOTH_LOST'
-                elif row['delta_rssi'] >= 6:
-                    return 'ED1_CAPTURE'
-                elif row['delta_rssi'] <= -6:
-                    return 'ED2_CAPTURE'
-                else:
-                    return 'COLLISION'
-            else:
-                # Different SF = orthogonal, both can be received
-                if row['received'] >= row['sent'] * 0.9:
-                    return 'BOTH_OK'
-                elif row['received'] > 0:
-                    return 'PARTIAL'
-                else:
-                    return 'BOTH_LOST'
-        
-        df['outcome'] = df.apply(classify_outcome, axis=1)
+        # --- Per-node received counts for outcome classification ---
+        if 'ns_ul_rx_ok_by_nwkaddr' in df.columns:
+            # Discover ED1/ED2 addresses (sorted → first=ED1, second=ED2)
+            all_addrs = set()
+            for v in df['ns_ul_rx_ok_by_nwkaddr'].dropna():
+                for part in str(v).split(';'):
+                    part = part.strip()
+                    if ':' in part:
+                        all_addrs.add(part.split(':')[0].strip())
+            sorted_addrs = sorted(all_addrs)
+            addr_ed1 = sorted_addrs[0] if len(sorted_addrs) >= 1 else None
+            addr_ed2 = sorted_addrs[1] if len(sorted_addrs) >= 2 else None
+
+            def _get_recv(nwkaddr_str, addr):
+                parsed = _parse_per_node_rx(nwkaddr_str)
+                return parsed.get(addr, 0) if addr else 0
+
+            df['recv1'] = df['ns_ul_rx_ok_by_nwkaddr'].apply(
+                lambda v: _get_recv(v, addr_ed1))
+            df['recv2'] = df['ns_ul_rx_ok_by_nwkaddr'].apply(
+                lambda v: _get_recv(v, addr_ed2))
+        else:
+            # Fallback when per-node data is unavailable
+            df['recv1'] = df['received'] // 2
+            df['recv2'] = df['received'] - df['recv1']
+
+        # Outcome classification (aligned with FLoRa capture_loader)
+        df['outcome'] = df.apply(
+            lambda r: _classify_outcome(
+                same_sf=r['same_sf'],
+                delta_rssi=r['delta_rssi'],
+                sent1=r['sent'] // 2,
+                sent2=r['sent'] // 2,
+                recv1=r['recv1'],
+                recv2=r['recv2'],
+            ),
+            axis=1,
+        )
         
         # Dominance zone (who wins)
         df['dominant'] = np.where(

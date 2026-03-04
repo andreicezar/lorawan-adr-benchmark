@@ -385,9 +385,9 @@ class CollisionLoader:
             elif row.get('capture_losses', 0) > 0:
                 # Capture scenario - determine who won
                 if row['distance_ratio'] > 1:
-                    return 'ED1_CAPTURE'  # ED1 closer, ED1 likely won
+                    return 'ED1_WIN'  # ED1 closer, ED1 likely won
                 else:
-                    return 'ED2_CAPTURE'  # ED2 closer, ED2 likely won
+                    return 'ED2_WIN'  # ED2 closer, ED2 likely won
             elif row['received'] == row['sent']:
                 return 'BOTH_OK'  # No interference
             elif row['received'] == 0:

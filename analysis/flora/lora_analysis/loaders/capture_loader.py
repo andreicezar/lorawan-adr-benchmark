@@ -42,7 +42,7 @@ from .common import (
 # Helpers
 # ---------------------------------------------------------------------------
 
-_RE_NS_NODE = re.compile(r"numberOfReceivedPacketsFromNode(\d+)$")
+_RE_NS_NODE = re.compile(r"(?:numberOfReceivedPacketsFromNode|numReceivedFromNode\s*)(\d+)$")
 
 
 def _extract_app_sent_per_node(entries: List[Dict[str, Any]], node_idx: int) -> Optional[int]:
@@ -92,17 +92,15 @@ def _classify_outcome(
     threshold_db: float = CAPTURE_THRESHOLD_DB,
 ) -> str:
     """
-    ns-3 compatible outcome labels.
+    Unified outcome labels (ns-3 compatible).
 
-    For same SF:
-      - BOTH_LOST: nothing received at NS
-      - ED1_CAPTURE: ED1 received (dominant or not) and ED2 not
-      - ED2_CAPTURE: ED2 received and ED1 not
-      - COLLISION: tie-zone with no reception (typical)
-      - PARTIAL: mixed/other
-
-    For different SF:
-      - BOTH_OK / PARTIAL / BOTH_LOST
+    Labels:
+      - BOTH_OK: both EDs received all packets
+      - BOTH_LOST: neither ED received anything (outside tie zone)
+      - COLLISION: neither received, same-SF tie zone (|ΔRSSI| < threshold)
+      - ED1_WIN: ED1 received, ED2 didn't
+      - ED2_WIN: ED2 received, ED1 didn't
+      - PARTIAL: mixed / ambiguous
     """
     # Normalize "success" as >=90% received per node (robust for long runs)
     ok1 = (sent1 > 0 and recv1 >= 0.9 * sent1)
@@ -112,16 +110,16 @@ def _classify_outcome(
         if recv1 == 0 and recv2 == 0:
             return "COLLISION" if abs(delta_rssi) < threshold_db else "BOTH_LOST"
         if ok1 and not ok2:
-            return "ED1_CAPTURE"
+            return "ED1_WIN"
         if ok2 and not ok1:
-            return "ED2_CAPTURE"
+            return "ED2_WIN"
         if ok1 and ok2:
             return "BOTH_OK"
         # weaker but not zero reception
         if (recv1 > 0 and recv2 == 0):
-            return "ED1_CAPTURE" if abs(delta_rssi) >= threshold_db else "PARTIAL"
+            return "ED1_WIN" if abs(delta_rssi) >= threshold_db else "PARTIAL"
         if (recv2 > 0 and recv1 == 0):
-            return "ED2_CAPTURE" if abs(delta_rssi) >= threshold_db else "PARTIAL"
+            return "ED2_WIN" if abs(delta_rssi) >= threshold_db else "PARTIAL"
         return "PARTIAL"
 
     # Different SF (quasi-orthogonal)

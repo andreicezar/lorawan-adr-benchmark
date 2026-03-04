@@ -39,10 +39,10 @@ class Profile(Enum):
 
 COLORS = {
     'sf': ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b'],  # SF7-SF12
-    'tp': ['#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00', '#ffff33',
-           '#a65628', '#f781bf', '#999999', '#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3'],  # TP2-TP14
-    'ed': ['#1f77b4', '#ff7f0e'],  # ED1, ED2
-    'scenario': {'base': '#2ca02c', 'collision': '#d62728', 'capture': '#9467bd'},
+    'tp': ['#1f77b4', '#aec7e8', '#ff7f0e', '#ffbb78',
+           '#2ca02c', '#98df8a', '#d62728', '#ff9896'],  # TP2-TP14 (aligned with FLoRa)
+    'ed': ['#1f77b4', '#ff7f0e', '#2ca02c'],  # ED1, ED2, ED3
+    'scenario': {'base': '#1f77b4', 'collision': '#d62728', 'capture': '#2ca02c'},
 }
 
 MARKERS = {
@@ -52,11 +52,11 @@ MARKERS = {
 
 CMAP = {
     'default': 'RdYlGn',
-    # RSSI: more negative = worse. We want *red for bad* (low RSSI) and *green for good* (high RSSI).
-    'rssi': 'RdYlGn',
-    'snr': 'RdYlGn',
-    'collision': 'YlOrRd',
-    'capture': 'RdYlBu',
+    'der': 'RdYlGn',
+    'rssi': 'viridis',
+    'snr': 'coolwarm',
+    'collision': 'Reds',
+    'capture': 'RdYlBu_r',
 }
 
 

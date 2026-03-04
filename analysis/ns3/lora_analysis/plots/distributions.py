@@ -172,8 +172,6 @@ def plot_outcome_distribution(df: pd.DataFrame, output_path: Path,
         'ED2_WIN': '#1f77b4',
         'BOTH_OK': '#9467bd',
         'COLLISION': '#ff7f0e',
-        'ED1_CAPTURE': '#2ca02c',
-        'ED2_CAPTURE': '#1f77b4',
         'PARTIAL': '#ff7f0e',
         'AMBIGUOUS': '#7f7f7f',
     }

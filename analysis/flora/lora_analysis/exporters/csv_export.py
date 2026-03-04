@@ -6,10 +6,13 @@ Functions for exporting analysis results to CSV files.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 def export_summary_csv(
@@ -20,7 +23,7 @@ def export_summary_csv(
 ) -> Path:
     """
     Export summary statistics grouped by specified column.
-    
+
     Parameters
     ----------
     df : DataFrame
@@ -31,13 +34,22 @@ def export_summary_csv(
         Column to group by: 'sf', 'tp', 'distance', 'model'
     metrics : list, optional
         Metrics to include. Defaults to common metrics.
-    
+
     Returns
     -------
     Path
         Path to the created CSV file
     """
-    if df.empty or group_by not in df.columns:
+    if df.empty:
+        logger.warning("export_summary_csv: DataFrame is empty, skipping %s", output_path)
+        print(f"[WARN] export_summary_csv: DataFrame is empty, skipping {output_path}")
+        return output_path
+    if group_by not in df.columns:
+        logger.warning(
+            "export_summary_csv: column '%s' not in df (columns: %s), skipping %s",
+            group_by, list(df.columns), output_path,
+        )
+        print(f"[WARN] export_summary_csv: column '{group_by}' not in df (columns: {list(df.columns)}), skipping {output_path}")
         return output_path
     
     # Default metrics to summarize
@@ -89,8 +101,10 @@ def export_detailed_csv(
         Path to the created CSV file
     """
     if df.empty:
+        logger.warning("export_detailed_csv: DataFrame is empty, skipping %s", output_path)
+        print(f"[WARN] export_detailed_csv: DataFrame is empty, skipping {output_path}")
         return output_path
-    
+
     if sort_by is None:
         sort_by = ['model', 'distance', 'sf', 'tp']
     

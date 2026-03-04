@@ -141,8 +141,8 @@ def classify_by_outcome(df: pd.DataFrame, threshold_db: float = 6.0) -> pd.DataF
     
     Adds 'outcome' column with values:
         - BOTH_LOST: Both packets lost (destructive collision)
-        - ED1_WIN: ED1 captured (ED1 was stronger)
-        - ED2_WIN: ED2 captured (ED2 was stronger)
+        - ED1_WIN: ED1 won (ED1 was stronger)
+        - ED2_WIN: ED2 won (ED2 was stronger)
         - AMBIGUOUS: Can't determine (partial reception)
     """
     df = df.copy()

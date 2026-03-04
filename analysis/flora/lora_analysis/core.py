@@ -281,6 +281,7 @@ def _analyze_capture(config: Config) -> Dict:
         files = _generate_capture_plots(model_df, model_dir, model, config.profile)
         results['files'].extend(files)
 
+        print(f"[DEBUG] Capture export: model_df has {len(model_df)} rows, columns: {list(model_df.columns)}")
         export_summary_csv(model_df, model_dir / 'summary_by_sf.csv', group_by='sf')
         export_detailed_csv(model_df, model_dir / 'detailed.csv')
 

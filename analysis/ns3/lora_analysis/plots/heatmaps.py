@@ -229,7 +229,9 @@ def plot_collision_heatmap(df: pd.DataFrame, output_path: Path,
         cmap=CMAP['collision'],
         cbar_kws={'label': 'Collision Rate (%)'},
         linewidths=0.5,
-        linecolor='gray'
+        linecolor='gray',
+        vmin=0,
+        vmax=100,
     )
     
     if title:
@@ -310,16 +312,20 @@ def plot_outcome_heatmap(df: pd.DataFrame, output_path: Path,
     if 'd1' not in data.columns:
         return None
     
+    def _mode(series):
+        vc = series.value_counts()
+        return float(vc.idxmax()) if not vc.empty else float('nan')
+
     pivot = data.pivot_table(
         values='outcome_num',
         index='d1',
         columns='d2' if 'd2' in data.columns else 'sf',
-        aggfunc='mean'
+        aggfunc=_mode
     )
-    
+
     _setup_plot(figsize=(12, 10))
-    
-    sns.heatmap(
+
+    ax = sns.heatmap(
         pivot,
         cmap='RdYlGn',
         cbar_kws={'label': 'Outcome'},
@@ -328,7 +334,12 @@ def plot_outcome_heatmap(df: pd.DataFrame, output_path: Path,
         vmin=0,
         vmax=3
     )
-    
+
+    # Categorical colorbar labels (aligned with FLoRa)
+    cbar = ax.collections[0].colorbar
+    cbar.set_ticks([0, 1, 2, 3])
+    cbar.set_ticklabels(['BOTH_LOST', 'ED2_WIN', 'ED1_WIN', 'BOTH_OK'])
+
     if title:
         plt.title(title, fontsize=14, fontweight='bold')
     else:

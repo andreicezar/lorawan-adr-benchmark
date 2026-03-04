@@ -134,11 +134,10 @@ MARKERS = {
     'ed': {0: 'o', 1: 's', 2: '^', 3: 'D'},
     'outcome': {
         'BOTH_LOST': 'x',
-        'ED1_CAPTURE': 'o',
-        'ED2_CAPTURE': 's',
         'ED1_WIN': 'o',
         'ED2_WIN': 's',
         'BOTH_OK': '^',
+        'COLLISION': 'v',
         'PARTIAL': 'D',
         'AMBIGUOUS': 'D',
         'UNKNOWN': 'D',
