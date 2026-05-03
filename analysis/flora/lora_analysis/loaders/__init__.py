@@ -23,6 +23,7 @@ from .common import (
 from .base_loader import BaseLoader
 from .collision_loader import CollisionLoader
 from .capture_loader import CaptureLoader
+from .adropt_loader import AdroptLoader
 
 
 __all__ = [
@@ -47,4 +48,5 @@ __all__ = [
     'BaseLoader',
     'CollisionLoader',
     'CaptureLoader',
+    'AdroptLoader',
 ]

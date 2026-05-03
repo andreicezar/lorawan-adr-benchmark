@@ -962,6 +962,8 @@ def detect_scenario(input_path: Path) -> Optional[str]:
             return 'collision'
         if 'capture' in name:
             return 'capture'
+        if 'adropt' in name:
+            return 'adropt'
         if 'base' in name:
             return 'base'
     except Exception:
@@ -978,6 +980,8 @@ def detect_scenario(input_path: Path) -> Optional[str]:
             return 'collision'
         if 'capture' in n:
             return 'capture'
+        if 'adropt' in n:
+            return 'adropt'
         if 'base' in n:
             return 'base'
 

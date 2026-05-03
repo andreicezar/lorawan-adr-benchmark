@@ -50,8 +50,9 @@ Examples:
 
 Scenarios:
   base      - Single ED to single GW (coverage analysis)
-  collision - 2 EDs with same SF/TP (interference analysis)  
+  collision - 2 EDs with same SF/TP (interference analysis)
   capture   - 2 EDs with different SF/TP (capture effect analysis)
+  adropt    - N EDs to K GWs, ADRopt + optional inter-packet FEC
   auto      - Auto-detect from directory name and config
 
 Profiles:
@@ -81,7 +82,7 @@ Configuration:
     parser.add_argument(
         "--scenario", "-s",
         type=str,
-        choices=["base", "collision", "capture", "auto"],
+        choices=["base", "collision", "capture", "adropt", "auto"],
         default="auto",
         help="Simulation scenario type (default: auto-detect)"
     )

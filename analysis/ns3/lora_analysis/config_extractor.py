@@ -29,24 +29,59 @@ class ED2Config:
         return all(v is not None for v in [self.distance, self.sf, self.tp])
 
 
-@dataclass 
+@dataclass
 class PathLossConfig:
-    """Path loss model configuration."""
+    """Path loss model configuration.
+
+    `fading_model` captures the small-scale-fading layer chained after the
+    large-scale path-loss model (e.g., Jakes/Rayleigh or Nakagami). It is
+    populated by scenario-specific extractors like `_extract_from_adropt_cc`;
+    default "none" matches scenarios that only use log-distance.
+    """
     model: str = "LogDistance"
     reference_distance: float = 100.0
     reference_loss: float = 103.139
     exponent: float = 2.08
+    fading_model: str = "none"
+    fading_doppler_hz: Optional[float] = None
+    fading_oscillators: Optional[int] = None
+
+
+@dataclass
+class AdroptConfig:
+    """ADRopt-specific parameters parsed from scratch/adropt/adropt.cc.
+
+    These mirror the Params struct in that scenario; they are only populated
+    when scenario=="adropt". All-None means the extractor couldn't parse the
+    scratch file (e.g., it moved, or the scenario is actually not adropt).
+    """
+    sim_time_s: Optional[float] = None
+    pkt_interval_s: Optional[float] = None
+    first_pkt_s: Optional[float] = None
+    pkt_size_b: Optional[int] = None
+    n_devices: Optional[int] = None
+    n_gateways: Optional[int] = None
+    deployment_radius_m: Optional[float] = None
+    initial_sf: Optional[int] = None
+    initial_tp_dbm: Optional[int] = None
+    history_range: Optional[int] = None
+    per_max: Optional[float] = None
+    per_max_auto: Optional[bool] = None  # True if per_max was -1 in source
+    optimize_tx_power: Optional[bool] = None
+    fec_enabled: Optional[bool] = None
+    fec_window: Optional[int] = None
+    fec_redundancy: Optional[int] = None
 
 
 @dataclass
 class SimulationConfig:
     """
     Complete simulation configuration extracted from source files.
-    
+
     This is the single source of truth for all simulation parameters.
     """
     # Scenario info
-    scenario: str = "unknown"  # base, collision, capture
+    scenario: str = "unknown"  # base, collision, capture, adropt
     simulator: str = "ns3"  # ns3, flora
     
     # ED1 sweep parameters (ranges)
@@ -59,6 +94,9 @@ class SimulationConfig:
     
     # Path loss model
     path_loss: PathLossConfig = field(default_factory=PathLossConfig)
+
+    # ADRopt scenario parameters (populated only when scenario=="adropt")
+    adropt: AdroptConfig = field(default_factory=AdroptConfig)
     
     # PHY parameters
     bandwidth_khz: int = 125
@@ -86,11 +124,12 @@ class SimulationConfig:
     def to_dict(self) -> Dict:
         """Convert to dictionary for JSON serialization."""
         d = asdict(self)
-        # Convert ED2Config
+        # Convert nested dataclasses
         d['ed2'] = asdict(self.ed2)
         d['path_loss'] = asdict(self.path_loss)
+        d['adropt'] = asdict(self.adropt)
         return d
-    
+
     @classmethod
     def from_dict(cls, d: Dict) -> 'SimulationConfig':
         """Create from dictionary (e.g., loaded from JSON)."""
@@ -99,7 +138,17 @@ class SimulationConfig:
             if key == 'ed2':
                 config.ed2 = ED2Config(**value)
             elif key == 'path_loss':
-                config.path_loss = PathLossConfig(**value)
+                # Tolerate older JSON files that pre-date new PathLossConfig
+                # fields (fading_model, fading_doppler_hz, fading_oscillators).
+                known = {f for f in PathLossConfig.__dataclass_fields__}
+                config.path_loss = PathLossConfig(
+                    **{k: v for k, v in value.items() if k in known}
+                )
+            elif key == 'adropt':
+                known = {f for f in AdroptConfig.__dataclass_fields__}
+                config.adropt = AdroptConfig(
+                    **{k: v for k, v in value.items() if k in known}
+                )
             elif key == 'sensitivities' and isinstance(value, dict):
                 # Convert string keys to int
                 config.sensitivities = {int(k): float(v) for k, v in value.items()}
@@ -212,11 +261,16 @@ class ConfigExtractor:
         
         # 6. Infer scenario from directory name
         self._infer_scenario()
-        
-        # 7. Try to infer ED2 config from CSV data if still missing
+
+        # 7. For adropt scenarios, parse the scratch source for the real
+        #    Params struct values instead of letting stale dataclass defaults
+        #    leak into simulation_config.json.
+        self._extract_from_adropt_cc()
+
+        # 8. Try to infer ED2 config from CSV data if still missing
         if not self.config.ed2.is_complete():
             self._infer_from_csv_data()
-        
+
         return self.config
     
     def _extract_from_config_txt(self, config_path: Path):
@@ -325,11 +379,21 @@ class ConfigExtractor:
             with open(script_path, 'r') as f:
                 content = f.read()
             
-            # Check if this is a collision or capture script
-            if 'collision' in script_path.name.lower() or 'collision' in content.lower()[:500]:
+            # Check if this is an adropt / collision / capture script.
+            # Adropt is tested before collision/capture because scripts like
+            # run_poc_parallel-adropt.sh mention "capture threshold" in comments
+            # and we'd misclassify them otherwise.
+            name_lower = script_path.name.lower()
+            content_head = content.lower()[:500]
+            adropt_hits = ('adropt' in name_lower or 'adr_opt' in name_lower or
+                           'adr-opt' in name_lower or 'adropt' in content_head)
+            if adropt_hits:
+                if self.config.scenario == "unknown":
+                    self.config.scenario = "adropt"
+            elif 'collision' in name_lower or 'collision' in content_head:
                 if self.config.scenario == "unknown":
                     self.config.scenario = "collision"
-            elif 'capture' in script_path.name.lower() or 'capture' in content.lower()[:500]:
+            elif 'capture' in name_lower or 'capture' in content_head:
                 if self.config.scenario == "unknown":
                     self.config.scenario = "capture"
             
@@ -475,6 +539,157 @@ class ConfigExtractor:
         except Exception as e:
             print(f"[config] Error parsing C++ source {cpp_path}: {e}")
     
+    def _extract_from_adropt_cc(self):
+        """
+        Parse scratch/adropt/adropt.cc for the `Params` struct defaults.
+
+        The adropt scenario pins its path-loss reference values, fading
+        parameters, and ADRopt-specific knobs inside a Params struct at the
+        top of the file. Those are the *actual* values used at runtime when
+        `./ns3 run scratch/adropt/adropt` is invoked without overrides, so
+        reflecting them in simulation_config.json makes downstream analysis
+        match the simulation instead of copying stale dataclass defaults.
+
+        This method only runs when scenario=="adropt"; for other scenarios
+        the adropt.cc file is irrelevant.
+        """
+        if self.config.scenario != "adropt":
+            return
+        if not self.ns3_root:
+            return
+        cc_path = self.ns3_root / "scratch" / "adropt" / "adropt.cc"
+        if not cc_path.exists():
+            self.config.extraction_notes.append(
+                f"Adropt scenario detected, but {cc_path} not found"
+            )
+            return
+
+        try:
+            with open(cc_path, 'r') as f:
+                content = f.read()
+        except Exception as e:
+            self.config.extraction_notes.append(f"adropt.cc read error: {e}")
+            return
+
+        # Narrow the regex scope to just the Params struct body so we don't
+        # accidentally match values referenced elsewhere in the file (e.g.,
+        # a help string that mentions "pktInterval=300").
+        body_match = re.search(
+            r'struct\s+Params\b[^{]*\{(.*?)\}\s*;',
+            content,
+            flags=re.DOTALL,
+        )
+        body = body_match.group(1) if body_match else content
+
+        def grab_float(name: str) -> Optional[float]:
+            m = re.search(
+                rf'\b{re.escape(name)}\s*=\s*([-+]?\d+(?:\.\d+)?(?:\s*\*\s*\d+(?:\.\d+)?)?)',
+                body,
+            )
+            if not m:
+                return None
+            expr = m.group(1)
+            # Handle "3600.0 * 6" style literals.
+            try:
+                if '*' in expr:
+                    a, b = [x.strip() for x in expr.split('*', 1)]
+                    return float(a) * float(b)
+                return float(expr)
+            except ValueError:
+                return None
+
+        def grab_int(name: str) -> Optional[int]:
+            m = re.search(rf'\b{re.escape(name)}\s*=\s*([-+]?\d+)', body)
+            return int(m.group(1)) if m else None
+
+        def grab_string(name: str) -> Optional[str]:
+            m = re.search(rf'\b{re.escape(name)}\s*=\s*"([^"]*)"', body)
+            return m.group(1) if m else None
+
+        def grab_bool(name: str) -> Optional[bool]:
+            m = re.search(rf'\b{re.escape(name)}\s*=\s*(true|false)\b', body)
+            if not m:
+                return None
+            return m.group(1) == "true"
+
+        # Path-loss block
+        exponent = grab_float("pathLossExponent")
+        ref_distance = grab_float("refDistance")
+        ref_loss = grab_float("refLoss")
+        if exponent is not None:
+            self.config.path_loss.exponent = exponent
+        if ref_distance is not None:
+            self.config.path_loss.reference_distance = ref_distance
+        if ref_loss is not None:
+            self.config.path_loss.reference_loss = ref_loss
+
+        # Small-scale fading
+        fading = grab_string("fadingModel")
+        if fading is not None:
+            self.config.path_loss.fading_model = fading
+            doppler = grab_float("rayleighDopplerHz")
+            if doppler is not None:
+                self.config.path_loss.fading_doppler_hz = doppler
+            osc = grab_int("rayleighOscillators")
+            if osc is not None:
+                self.config.path_loss.fading_oscillators = osc
+
+        # Scenario-level knobs
+        adr = self.config.adropt
+        sim_time = grab_float("simTime")
+        if sim_time is not None:
+            adr.sim_time_s = sim_time
+        pkt_int = grab_float("pktInterval")
+        if pkt_int is not None:
+            adr.pkt_interval_s = pkt_int
+        first_pkt = grab_float("firstPkt")
+        if first_pkt is not None:
+            adr.first_pkt_s = first_pkt
+        pkt_size = grab_int("pktSize")
+        if pkt_size is not None:
+            adr.pkt_size_b = pkt_size
+            self.config.payload_bytes = pkt_size
+        n_dev = grab_int("nDevices")
+        if n_dev is not None:
+            adr.n_devices = n_dev
+        n_gw = grab_int("nGateways")
+        if n_gw is not None:
+            adr.n_gateways = n_gw
+        radius = grab_float("distanceBetweenNodes")
+        if radius is not None:
+            adr.deployment_radius_m = radius
+        sf = grab_int("initialSF")
+        if sf is not None:
+            adr.initial_sf = sf
+        tp = grab_int("initialTP")
+        if tp is not None:
+            adr.initial_tp_dbm = tp
+        hr = grab_int("historyRange")
+        if hr is not None:
+            adr.history_range = hr
+        per_max = grab_float("perMax")
+        if per_max is not None:
+            adr.per_max = per_max
+            adr.per_max_auto = (per_max <= 0.0)
+        otp = grab_bool("optimizeTxPower")
+        if otp is not None:
+            adr.optimize_tx_power = otp
+        fec = grab_bool("fec")
+        if fec is not None:
+            adr.fec_enabled = fec
+        fec_w = grab_int("fecWindow")
+        if fec_w is not None:
+            adr.fec_window = fec_w
+        fec_r = grab_int("fecRedundancy")
+        if fec_r is not None:
+            adr.fec_redundancy = fec_r
+
+        self.config.source_files.append(str(cc_path))
+        self.config.extraction_notes.append(
+            f"Parsed adropt.cc Params: exp={exponent} refD={ref_distance} "
+            f"refL={ref_loss} fading={fading}"
+        )
+
     def _extract_from_ini(self, ini_path: Path):
         """Extract configuration from OMNeT++/FLoRa INI file."""
         print(f"[config] Parsing INI file: {ini_path}")
@@ -528,20 +743,47 @@ class ConfigExtractor:
     def _infer_scenario(self):
         """Infer scenario type from data patterns and directory names."""
         dir_name = self.input_path.name.lower()
-        
+
+        # 1) Directory-name heuristic. Order matters: adropt (and variants like
+        #    adropt_smoke, run_adropt_*) is the most specific keyword, so test
+        #    it before the shorter 'base' / '1ed' tokens which can co-occur in
+        #    composite names.
         if self.config.scenario == "unknown":
-            if 'collision' in dir_name:
+            if 'adropt' in dir_name or 'adr_opt' in dir_name or 'adr-opt' in dir_name:
+                self.config.scenario = "adropt"
+            elif 'collision' in dir_name:
                 self.config.scenario = "collision"
             elif 'capture' in dir_name:
                 self.config.scenario = "capture"
             elif 'base' in dir_name or '1ed' in dir_name:
                 self.config.scenario = "base"
-        
-        # If ED2 config is set, it's likely collision or capture
+
+        # 2) CSV-filename heuristic. Covers cases where the results dir has a
+        #    generic name (e.g., "results/") but the CSVs are named like
+        #    "adropt_dev20_gw4_*.csv" or "adropt_smoke.csv".
+        if self.config.scenario == "unknown":
+            try:
+                for csv_path in self.input_path.rglob("*.csv"):
+                    name = csv_path.name.lower()
+                    if ('adropt' in name or 'adr_opt' in name or 'adr-opt' in name):
+                        self.config.scenario = "adropt"
+                        break
+                    if 'collision' in name:
+                        self.config.scenario = "collision"
+                        break
+                    if 'capture' in name:
+                        self.config.scenario = "capture"
+                        break
+            except Exception:
+                # rglob on a non-existent / permission-denied path: keep "unknown"
+                pass
+
+        # 3) If ED2 config is set and we still haven't classified, it's likely
+        #    collision (adropt never writes an ED2 block, so this is safe).
         if self.config.ed2.distance is not None:
             if self.config.scenario == "unknown":
                 self.config.scenario = "collision"  # Default to collision
-        
+
         self.config.extraction_notes.append(f"Inferred scenario: {self.config.scenario}")
     
     def _infer_from_csv_data(self):

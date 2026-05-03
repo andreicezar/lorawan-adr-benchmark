@@ -335,6 +335,17 @@ def detect_scenario(input_path: Path) -> Optional[str]:
             return 'collision'
         if f.name == 'capture_summary.csv':
             return 'capture'
+        if f.name == 'adropt_summary.csv':
+            return 'adropt'
+
+    # Check for adropt indicators
+    adropt_indicators = ['adropt', 'adr_opt', 'adr-opt']
+    for indicator in adropt_indicators:
+        if indicator in path_str:
+            return 'adropt'
+    for f in all_files:
+        if any(ind in f.name.lower() for ind in adropt_indicators):
+            return 'adropt'
     
     # Default to base if we have summary files
     summary_files = filter_summary_files(all_files)

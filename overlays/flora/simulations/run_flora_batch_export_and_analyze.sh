@@ -5,6 +5,7 @@ set -euo pipefail
 # Batch pipeline for OMNeT++/FLoRa
 #
 # Workflow:
+#   - build FLoRa once before a batch run starts
 #   - results/ is not timestamped
 #   - before each INI batch: delete all results
 #   - after each batch: export to a timestamped JSON folder
@@ -31,11 +32,39 @@ RESULTS_DIR="$SIM_DIR/results"
 ALT_RESULTS_DIR="$SIM_DIR/examples/results"
 JSON_BASE="$SIM_DIR/json_exports"
 ANALYSIS_BASE="$SIM_DIR/analysis_results"
+LOG_BASE="$SIM_DIR/logs"
 EXPORTER="$SIM_DIR/complete_export_all_scenarios.sh"
 
 FLORA_SRC="$PROJ_ROOT/src"
-INET_SRC="/home/andrei/development/omnet/inet4.4/src"
-NED_PATH=".:..:../../src:../../../inet4.4/src"
+
+if [[ -n "${INET_ROOT:-}" ]]; then
+  if [[ ! -d "$INET_ROOT/src" ]]; then
+    echo "Error: INET_ROOT does not contain src/: $INET_ROOT" >&2
+    exit 1
+  fi
+  INET_ROOT="$(cd "$INET_ROOT" && pwd)"
+else
+  for candidate in "$PROJ_ROOT/../inet4.4" "/home/andrei/dev/omnet/inet4.4" "/home/andrei/development/omnet/inet4.4"; do
+    if [[ -d "$candidate/src" ]]; then
+      INET_ROOT="$(cd "$candidate" && pwd)"
+      break
+    fi
+  done
+fi
+
+if [[ -z "${INET_ROOT:-}" ]]; then
+  echo "Error: could not find INET 4.4. Set INET_ROOT=/path/to/inet4.4." >&2
+  exit 1
+fi
+
+INET_SRC="$INET_ROOT/src"
+if [[ ! -f "$INET_SRC/libINET.so" ]]; then
+  echo "Error: INET library not found: $INET_SRC/libINET.so" >&2
+  echo "Build INET first, or set INET_ROOT to the built INET 4.4 checkout." >&2
+  exit 1
+fi
+
+NED_PATH=".:..:$FLORA_SRC:$INET_SRC"
 
 # Analyzer package (folder containing flora_analysis/)
 FLORA_ANALYSIS_DIR_DEFAULT="$SIM_DIR/flora_analysis"
@@ -45,31 +74,78 @@ mkdir -p "$JSON_BASE" "$ANALYSIS_BASE"
 usage() {
   cat <<USAGE
 Usage:
-  $(basename "$0") [options] [ini1.ini ini2.ini ...]
+  $(basename "$0") [options] [scenario|ini ...]
 
 Options:
-  --sim-jobs N         Parallel jobs for opp_run (default: 10)
-  --analysis-jobs N     Parallel jobs for analysis (default: 6)
-  --profile NAME        Analyzer profile: minimal|standard|full (default: standard)
+  -j, --jobs N          Parallel jobs for simulation and analysis (default: 15)
+  --sim-jobs N          Parallel jobs for opp_run (default: 15)
+  --analysis-jobs N     Parallel jobs for analysis (default: 15)
+  --build-jobs N        Parallel jobs for make (default: nproc)
+  --profile NAME        Analyzer profile: minimal|standard|full (default: full)
+  --skip-build          Skip the pre-batch build
+  --keep-omnet-logs     Keep per-run opp_run stdout/stderr logs
   --no-analyze          Only run+export; do not analyze
   --analyze-only FILE   Only analyze a previously created manifest TSV
   --flora-analysis DIR  Path to folder containing flora_analysis/ (default: simulations/flora_analysis)
   -h, --help            Show this help
 
+Environment:
+  INET_ROOT             INET 4.4 checkout root (auto-detected by default)
+  OMNETPP_ROOT          OMNeT++ installation root
+  NUM_JOBS              Default for simulation and analysis jobs
+
 Notes:
-  - If no INIs are provided, defaults to:
+  - Scenario names may be: base, collision, capture, all.
+  - Raw .ini file names/paths are still accepted.
+  - If no scenarios or INIs are provided, defaults to:
       omnetpp-scenario-collision.ini omnetpp-scenario-capture.ini
     (if found in examples/)
-  - For each INI we:
+  - Before a normal batch run, FLoRa is built once.
+  - For each selected INI we:
       (a) delete results/*.sca/*.vec/*.vci (and examples/results)
       (b) run all run numbers implied by sweeps/repeat
       (c) export JSON into json_exports/json_<timestamp>_<iniStem>/
       (d) copy the INI into that JSON folder as scenario.ini
-  - A manifest TSV is produced in json_exports/batch_<batchId>.tsv
+  - After all exports, analysis runs from json_exports/batch_<batchId>.tsv
 USAGE
 }
 
 lower(){ tr '[:upper:]' '[:lower:]'; }
+
+scenario_to_ini() {
+  case "$(echo "$1" | lower)" in
+    adropt|paper|adropt-paper) echo "adropt_fec_min.ini";;
+    base) echo "omnetpp-scenario-base.ini";;
+    collision) echo "omnetpp-scenario-collision.ini";;
+    capture) echo "omnetpp-scenario-capture.ini";;
+    *) return 1;;
+  esac
+}
+
+add_default_ini_if_present() {
+  local ini="$1"
+  [[ -f "$EXAMPLES_DIR/$ini" ]] && INIS+=("$ini")
+}
+
+add_ini_arg() {
+  local arg="$1"
+  local lowered
+  lowered="$(echo "$arg" | lower)"
+
+  if [[ "$lowered" == "all" ]]; then
+    add_ini_arg "base"
+    add_ini_arg "collision"
+    add_ini_arg "capture"
+    return
+  fi
+
+  local mapped=""
+  if mapped="$(scenario_to_ini "$arg")"; then
+    INIS+=("$mapped")
+  else
+    INIS+=("$arg")
+  fi
+}
 
 # --- Sweep parsing + run labeling (for ns-3 like progress lines) ---
 ini_get_repeat() {
@@ -198,6 +274,10 @@ label_for_run() {
 
   # Optional ADR method if swept
   if [[ -n "${chosen[adrMethod]:-}" ]]; then parts+=("ADR=${chosen[adrMethod]}"); fi
+  if [[ -n "${chosen[ngw]:-}" ]]; then parts+=("GW=${chosen[ngw]}"); fi
+  if [[ -n "${chosen[simHours]:-}" ]]; then parts+=("H=${chosen[simHours]}"); fi
+  if [[ -n "${chosen[perMax]:-}" ]]; then parts+=("PER=${chosen[perMax]}"); fi
+  if [[ -n "${chosen[fec]:-}" ]]; then parts+=("FEC=${chosen[fec]}"); fi
 
   # Optional repetition index
   if [[ "$repeat" -gt 1 ]]; then
@@ -231,19 +311,11 @@ calc_total_runs_from_ini() {
   fi
 
   local total="$repeat"
-
-  local dist_line sf_line tp_line pl_line adr_line
-  dist_line=$(grep -E '^\*\*\..*initialX.*=.*\$\{dist=' "$ini_path" || true)
-  sf_line=$(grep -E '^\*\*\..*initialLoRaSF.*=.*\$\{sf=' "$ini_path" || true)
-  tp_line=$(grep -E '^\*\*\..*initialLoRaTP.*=.*\$\{tp=' "$ini_path" || true)
-  pl_line=$(grep -E '^\*\*\..*pathLossType.*=.*\$\{.*=' "$ini_path" || true)
-  adr_line=$(grep -E '^\*\*\..*adrMethod.*=.*\$\{.*=' "$ini_path" || true)
-
-  if [[ -n "$dist_line" ]]; then total=$(( total * $(count_sweep_values "$dist_line") )); fi
-  if [[ -n "$sf_line" ]]; then total=$(( total * $(count_sweep_values "$sf_line") )); fi
-  if [[ -n "$tp_line" ]]; then total=$(( total * $(count_sweep_values "$tp_line") )); fi
-  if [[ -n "$pl_line" ]]; then total=$(( total * $(count_sweep_values "$pl_line") )); fi
-  if [[ -n "$adr_line" ]]; then total=$(( total * $(count_sweep_values "$adr_line") )); fi
+  parse_ini_sweep_vars "$ini_path"
+  local var
+  for var in "${SWEEP_VARS[@]}"; do
+    total=$(( total * ${SWEEP_COUNTS[$var]:-1} ))
+  done
 
   echo "$total"
 }
@@ -255,6 +327,8 @@ deduce_analysis_scenario() {
     echo "collision"
   elif [[ "$stem" == *"capture"* ]]; then
     echo "capture"
+  elif [[ "$stem" == *"adropt"* ]]; then
+    echo "adropt"
   else
     echo "base"
   fi
@@ -263,6 +337,35 @@ deduce_analysis_scenario() {
 clean_results() {
   rm -f "$RESULTS_DIR"/*.sca "$RESULTS_DIR"/*.vec "$RESULTS_DIR"/*.vci 2>/dev/null || true
   rm -f "$ALT_RESULTS_DIR"/*.sca "$ALT_RESULTS_DIR"/*.vec "$ALT_RESULTS_DIR"/*.vci 2>/dev/null || true
+}
+
+build_flora() {
+  local jobs="$1"
+  local log_file="$2"
+
+  echo "=== Building FLoRa ==="
+  echo "Build jobs   : $jobs"
+  echo "Build log    : $log_file"
+
+  if ! (
+    cd "$PROJ_ROOT"
+    if [[ ! -f "src/Makefile" ]]; then
+      echo "Generating src/Makefile..."
+      cd src
+      opp_makemake -f --deep -O out -KINET4_4_PROJ="$INET_ROOT"
+      cd ..
+    fi
+    make MODE=release -j"$jobs"
+  ) >"$log_file" 2>&1; then
+    echo "Error: FLoRa build failed. Last 80 log lines:" >&2
+    tail -n 80 "$log_file" >&2 || true
+    rm -f "$log_file"
+    exit 1
+  fi
+
+  rm -f "$log_file"
+  echo "Build complete."
+  echo ""
 }
 
 run_one() {
@@ -275,7 +378,11 @@ run_one() {
   local ini_rel
   ini_rel=$(realpath --relative-to="$EXAMPLES_DIR" "$ini_full")
 
-  local log_file="$log_dir/run_${run_num}.log"
+  local log_file="/dev/null"
+  if [[ "${KEEP_OMNET_LOGS:-0}" == "1" ]]; then
+    mkdir -p "$log_dir"
+    log_file="$log_dir/run_${run_num}.log"
+  fi
 
   local ordinal=$((run_num + 1))
   local percent=0
@@ -304,7 +411,7 @@ run_one() {
   printf "[%d/%d] %3d%% - %s %s
 " "$ordinal" "$total_runs" "$percent" "$label" "$mark"
 
-  return $rc
+  return 0
 }
 
 export -f run_one
@@ -366,20 +473,69 @@ analyze_manifest() {
       "analyze_one \"\$1\" \"\$2\" \"$profile\" \"$flora_analysis_root\" \"$analysis_base\"" _
 }
 
+loss_breakdown_one() {
+  local json_dir="$1"
+  local flora_analysis_root="$2"
+  local analysis_base="$3"
+  local debug="${4:-0}"
+
+  local pb_script="$flora_analysis_root/tools/packet_loss_breakdown.py"
+  if [[ ! -f "$pb_script" ]]; then
+    echo "LOSS_SKIPPED|missing packet_loss_breakdown.py|$json_dir"
+    return 0
+  fi
+
+  local loss_out="$analysis_base/loss_breakdown/$(basename "$json_dir")"
+  mkdir -p "$loss_out"
+
+  local debug_arg=()
+  if [[ "$debug" == "1" ]]; then
+    debug_arg=(--debug)
+  fi
+
+  if python3 "$pb_script" "$json_dir" --out "$loss_out" "${debug_arg[@]}" >/dev/null; then
+    echo "LOSS_ANALYZED|$json_dir"
+  else
+    echo "LOSS_FAILED|$json_dir"
+    return 1
+  fi
+}
+
+export -f loss_breakdown_one
+
+loss_breakdown_manifest() {
+  local manifest="$1"
+  local jobs="$2"
+  local flora_analysis_root="$3"
+  local analysis_base="$4"
+  local debug="${PACKET_LOSS_DEBUG:-0}"
+
+  cut -f1 "$manifest" | \
+    xargs -P "$jobs" -n 1 bash -c \
+      "loss_breakdown_one \"\$1\" \"$flora_analysis_root\" \"$analysis_base\" \"$debug\"" _
+}
+
 # --- CLI parsing ---
-SIM_JOBS=15
-ANALYSIS_JOBS=15
+SIM_JOBS="${SIM_JOBS:-${NUM_JOBS:-15}}"
+ANALYSIS_JOBS="${ANALYSIS_JOBS:-${NUM_JOBS:-15}}"
+BUILD_JOBS="${BUILD_JOBS:-$(nproc 2>/dev/null || echo 1)}"
 PROFILE="full"
 DO_ANALYZE=1
 ANALYZE_ONLY=""
 FLORA_ANALYSIS_DIR="$FLORA_ANALYSIS_DIR_DEFAULT"
+SKIP_BUILD="${FLORA_SKIP_BUILD:-0}"
+KEEP_OMNET_LOGS="${KEEP_OMNET_LOGS:-0}"
 
 ARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --sim-jobs) SIM_JOBS="${2:-10}"; shift 2;;
-    --analysis-jobs) ANALYSIS_JOBS="${2:-6}"; shift 2;;
-    --profile) PROFILE="${2:-standard}"; shift 2;;
+    -j|--jobs) SIM_JOBS="${2:-15}"; ANALYSIS_JOBS="${2:-15}"; BUILD_JOBS="${2:-$BUILD_JOBS}"; shift 2;;
+    --sim-jobs) SIM_JOBS="${2:-15}"; shift 2;;
+    --analysis-jobs) ANALYSIS_JOBS="${2:-15}"; shift 2;;
+    --build-jobs) BUILD_JOBS="${2:-$BUILD_JOBS}"; shift 2;;
+    --profile) PROFILE="${2:-full}"; shift 2;;
+    --skip-build) SKIP_BUILD=1; shift;;
+    --keep-omnet-logs) KEEP_OMNET_LOGS=1; shift;;
     --no-analyze) DO_ANALYZE=0; shift;;
     --analyze-only) ANALYZE_ONLY="${2:-}"; shift 2;;
     --flora-analysis) FLORA_ANALYSIS_DIR="${2:-$FLORA_ANALYSIS_DIR_DEFAULT}"; shift 2;;
@@ -400,11 +556,13 @@ fi
 # --- INI selection ---
 INIS=()
 if [[ ${#ARGS[@]} -gt 0 ]]; then
-  INIS=("${ARGS[@]}")
+  for arg in "${ARGS[@]}"; do
+    add_ini_arg "$arg"
+  done
 else
   # defaults if present
-  [[ -f "$EXAMPLES_DIR/omnetpp-scenario-collision.ini" ]] && INIS+=("omnetpp-scenario-collision.ini")
-  [[ -f "$EXAMPLES_DIR/omnetpp-scenario-capture.ini" ]] && INIS+=("omnetpp-scenario-capture.ini")
+  add_default_ini_if_present "omnetpp-scenario-collision.ini"
+  add_default_ini_if_present "omnetpp-scenario-capture.ini"
 fi
 
 if [[ ${#INIS[@]} -eq 0 ]]; then
@@ -413,8 +571,18 @@ if [[ ${#INIS[@]} -eq 0 ]]; then
   exit 2
 fi
 
-# --- Batch ids / manifest ---
+# --- Batch id / preflight ---
 BATCH_ID="$(date +"%Y%m%d_%H%M%S")"
+
+if [[ "$SKIP_BUILD" == "1" ]]; then
+  echo "Skipping build (FLORA_SKIP_BUILD=1 or --skip-build)."
+  echo ""
+else
+  BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/flora_build_${BATCH_ID}.XXXXXX.log")"
+  build_flora "$BUILD_JOBS" "$BUILD_LOG"
+fi
+
+# --- Manifest ---
 MANIFEST="$JSON_BASE/batch_${BATCH_ID}.tsv"
 : > "$MANIFEST"
 
@@ -422,9 +590,12 @@ echo "SIM_DIR        : $SIM_DIR"
 echo "RESULTS_DIR    : $RESULTS_DIR"
 echo "JSON_BASE      : $JSON_BASE"
 echo "ANALYSIS_BASE  : $ANALYSIS_BASE"
+echo "INET_ROOT      : $INET_ROOT"
 echo "Exporter       : $EXPORTER"
+echo "build jobs     : $BUILD_JOBS"
 echo "sim jobs       : $SIM_JOBS"
 echo "analysis jobs  : $ANALYSIS_JOBS"
+echo "keep logs      : $KEEP_OMNET_LOGS"
 echo "profile        : $PROFILE"
 echo "manifest       : $MANIFEST"
 echo ""
@@ -454,7 +625,11 @@ for ini in "${INIS[@]}"; do
 
   rand_suffix=$(printf '%04d' $((RANDOM % 10000)))
   run_id="$(date +"%Y%m%d_%H%M%S")_${stem}_${rand_suffix}"
-  log_dir="$SIM_DIR/logs/$run_id"
+  if [[ "$KEEP_OMNET_LOGS" == "1" ]]; then
+    log_dir="$LOG_BASE/$run_id"
+  else
+    log_dir="$(mktemp -d "${TMPDIR:-/tmp}/flora_batch_${run_id}.XXXXXX")"
+  fi
   json_dir="$JSON_BASE/json_$run_id"
   mkdir -p "$log_dir" "$json_dir"
 
@@ -477,7 +652,7 @@ if command -v parallel >/dev/null 2>&1; then
   # Each job prints an ns-3-like status line
   # --silent suppresses parallel's own progress output
   # --lb ensures atomic line output per job
-  cat "$job_list" | parallel -j "$SIM_JOBS" --silent --lb --colsep '	' 'run_one {1} {2} {3} {4} {5}'
+  cat "$job_list" | parallel -j "$SIM_JOBS" --silent --lb --colsep '	' 'run_one "{1}" "{2}" "{3}" "{4}" "{5}"'
 else
   # Fallback: run sequentially with status lines (keeps labeling intact without GNU parallel)
   while IFS=$'	' read -r r ini_full log_dir total_runs label; do
@@ -485,6 +660,9 @@ else
   done < "$job_list"
 fi
   end_ts=$(date +%s)
+  if [[ "$KEEP_OMNET_LOGS" != "1" ]]; then
+    rm -rf "$log_dir"
+  fi
   echo "Sim time  : $((end_ts - start_ts))s"
 
   echo "Exporting : $json_dir"
@@ -496,29 +674,6 @@ fi
   printf "%s\t%s\t%s\t%s\n" "$json_dir" "$scenario" "$ini_full" "$total_runs" >> "$MANIFEST"
   echo "Manifest+ : $json_dir"
 
-  # ---------------------------------------------
-  # Run packet loss breakdown FOR THIS INI
-  # ---------------------------------------------
-  LOSS_OUT="${ANALYSIS_BASE}/loss_breakdown/$(basename "${json_dir}")"
-  mkdir -p "${LOSS_OUT}"
-
-  echo "Running packet loss breakdown for $stem..."
-  set +e
-  PB_SCRIPT="${FLORA_ANALYSIS_DIR}/tools/packet_loss_breakdown.py"
-  PB_DEBUG=""
-  if [[ "${PACKET_LOSS_DEBUG:-0}" == "1" ]]; then
-    PB_DEBUG="--debug"
-  fi
-  python3 "${PB_SCRIPT}" "${json_dir}" --out "${LOSS_OUT}" ${PB_DEBUG}
-  LOSS_RC=$?
-  set -e
-
-  if [[ ${LOSS_RC} -ne 0 ]]; then
-    echo "[WARNING] packet_loss_breakdown failed for $stem (rc=${LOSS_RC})."
-  else
-    echo "Loss breakdown complete: ${LOSS_OUT}"
-  fi
-
   echo ""
 done
 
@@ -529,6 +684,10 @@ echo "Batch exports complete. Manifest: $MANIFEST"
 if [[ "$DO_ANALYZE" == "1" ]]; then
   echo "Starting analysis (parallel=$ANALYSIS_JOBS)..."
   analyze_manifest "$MANIFEST" "$ANALYSIS_JOBS" "$PROFILE" "$FLORA_ANALYSIS_DIR" "$ANALYSIS_BASE"
+  echo "Starting packet loss breakdown (parallel=$ANALYSIS_JOBS)..."
+  if ! loss_breakdown_manifest "$MANIFEST" "$ANALYSIS_JOBS" "$FLORA_ANALYSIS_DIR" "$ANALYSIS_BASE"; then
+    echo "[WARNING] packet loss breakdown failed for one or more JSON folders."
+  fi
   echo "Analysis complete. Outputs in: $ANALYSIS_BASE/"
 else
   echo "Analysis skipped (--no-analyze)."

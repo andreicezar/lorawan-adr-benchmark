@@ -25,6 +25,7 @@ class Scenario(Enum):
     BASE = auto()       # 1 ED → 1 GW (baseline coverage)
     COLLISION = auto()  # 2 EDs, same SF/TP (interference analysis)
     CAPTURE = auto()    # 2 EDs, different SF/TP (capture effect exploitation)
+    ADROPT = auto()     # N EDs → K GWs, ADRopt + optional inter-packet FEC
 
 
 class Profile(Enum):
