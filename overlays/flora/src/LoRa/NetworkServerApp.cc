@@ -1,0 +1,944 @@
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+// 
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Lesser General Public License for more details.
+// 
+// You should have received a copy of the GNU Lesser General Public License
+// along with this program.  If not, see http://www.gnu.org/licenses/.
+// 
+
+#include "NetworkServerApp.h"
+//#include "inet/networklayer/ipv4/IPv4Datagram.h"
+//#include "inet/networklayer/contract/ipv4/IPv4ControlInfo.h"
+#include "inet/networklayer/common/L3AddressTag_m.h"
+#include "inet/transportlayer/common/L4PortTag_m.h"
+#include "inet/transportlayer/contract/udp/UdpControlInfo_m.h"
+#include "inet/networklayer/common/L3AddressResolver.h"
+#include "inet/common/ModuleAccess.h"
+#include "inet/applications/base/ApplicationPacket_m.h"
+
+#include "inet/networklayer/common/L3Tools.h"
+#include "inet/networklayer/ipv4/Ipv4Header_m.h"
+
+#include <cmath>
+#include <limits>
+
+namespace flora {
+
+Define_Module(NetworkServerApp);
+
+
+void NetworkServerApp::initialize(int stage)
+{
+    if (stage == 0) {
+        ASSERT(recvdPackets.size()==0);
+        LoRa_ServerPacketReceived = registerSignal("LoRa_ServerPacketReceived");
+        localPort = par("localPort");
+        destPort = par("destPort");
+        adrMethod = par("adrMethod").stdstringValue();
+
+        // Trace vectors (NS)
+        trace_ns_rx_addr.setName("trace_ns_rx_addr");
+        trace_ns_rx_seq.setName("trace_ns_rx_seq");
+        trace_ns_accept_addr.setName("trace_ns_accept_addr");
+        trace_ns_accept_seq.setName("trace_ns_accept_seq");
+        trace_ns_reject_oldseq_addr.setName("trace_ns_reject_oldseq_addr");
+        trace_ns_reject_oldseq_seq.setName("trace_ns_reject_oldseq_seq");
+        trace_ns_merge_duplicate_addr.setName("trace_ns_merge_duplicate_addr");
+        trace_ns_merge_duplicate_seq.setName("trace_ns_merge_duplicate_seq");
+
+        // ADRopt decision trace
+        trace_adropt_addr.setName("trace_adropt_addr");
+        trace_adropt_sf.setName("trace_adropt_sf");
+        trace_adropt_nbtrans.setName("trace_adropt_nbtrans");
+        trace_adropt_tp.setName("trace_adropt_tp");
+        trace_adropt_predPER.setName("trace_adropt_predPER");
+        trace_adropt_perCurrent.setName("trace_adropt_perCurrent");
+
+        // FEC trace
+        trace_fec_recovered_addr.setName("trace_fec_recovered_addr");
+        trace_fec_recovered_count.setName("trace_fec_recovered_count");
+    } else if (stage == INITSTAGE_APPLICATION_LAYER) {
+        startUDP();
+        getSimulation()->getSystemModule()->subscribe("LoRa_AppPacketSent", this);
+        evaluateADRinServer = par("evaluateADRinServer");
+        adrDeviceMargin = par("adrDeviceMargin");
+
+        // ADRopt-specific parameters (legacy names — still authoritative).
+        adroptHistoryRange = par("adroptHistoryRange");
+        adroptPerMax = par("adroptPerMax");
+        adroptMinTxPowerDbm = par("adroptMinTxPowerDbm");
+        adroptMaxTxPowerDbm = par("adroptMaxTxPowerDbm");
+        adroptTxPowerStepDbm = par("adroptTxPowerStepDbm");
+        adroptAllowTxPowerReduction = par("adroptAllowTxPowerReduction");
+
+        // ADRopt+FEC parameters (new aliases). When enableADRopt=true these
+        // override the legacy values; otherwise they have no effect.
+        enableADRopt = par("enableADRopt");
+        enableFEC = par("enableFEC");
+        adrOptMinNbTrans = par("adrOptMinNbTrans");
+        adrOptMaxNbTrans = par("adrOptMaxNbTrans");
+        adrOptPayloadSizeBytes = par("adrOptPayloadSize").intValue();
+        fecMode = par("fecMode").stdstringValue();
+        fecGenerationSize = par("fecGenerationSize");
+        fecRedundancyRatio = par("fecRedundancyRatio");
+
+        if (enableADRopt) {
+            // Force ADRopt selection and override legacy ranges.
+            adrMethod = "adropt";
+            adroptHistoryRange = par("adrOptHistoryRange");
+            // PER target depends on whether FEC is active. With FEC the
+            // ceiling is permissive (paper: 0.3); without FEC use a stricter
+            // target (paper §V suggests this scales with the FEC algorithm).
+            adroptPerMax = enableFEC ? par("adrOptFecPerTarget").doubleValue()
+                                     : par("adrOptPerTarget").doubleValue();
+            adroptMinTxPowerDbm = par("adrOptMinTxPower").doubleValue();
+            adroptMaxTxPowerDbm = par("adrOptMaxTxPower").doubleValue();
+            adroptAllowTxPowerReduction = par("adrOptEnablePowerControl");
+
+            EV << "[ADRopt] enabled."
+               << " HistoryRange=" << adroptHistoryRange
+               << " PERtarget=" << adroptPerMax
+               << " (FEC=" << (enableFEC ? "on" : "off") << ")"
+               << " TxPower=[" << adroptMinTxPowerDbm << ".." << adroptMaxTxPowerDbm << "]dBm"
+               << " NbTrans=[" << adrOptMinNbTrans << ".." << adrOptMaxNbTrans << "]" << endl;
+        }
+
+        receivedRSSI.setName("Received RSSI");
+        totalReceivedPackets = 0;
+        for(int i=0;i<6;i++)
+        {
+            counterUniqueReceivedPacketsPerSF[i] = 0;
+            counterOfSentPacketsFromNodesPerSF[i] = 0;
+        }
+    }
+}
+
+
+void NetworkServerApp::startUDP()
+{
+    socket.setOutputGate(gate("socketOut"));
+    const char *localAddress = par("localAddress");
+    socket.bind(*localAddress ? L3AddressResolver().resolve(localAddress) : L3Address(), localPort);
+}
+
+
+void NetworkServerApp::handleMessage(cMessage *msg)
+{
+    if (msg->arrivedOn("socketIn")) {
+        auto pkt = check_and_cast<Packet *>(msg);
+        const auto &frame  = pkt->peekAtFront<LoRaMacFrame>();
+        if (frame == nullptr)
+            throw cRuntimeError("Header error type");
+
+        // Trace: packet arrived at Network Server
+        trace_ns_rx_addr.record(frame->getTransmitterAddress().getInt());
+        trace_ns_rx_seq.record(frame->getSequenceNumber());
+        //LoRaMacFrame *frame = check_and_cast<LoRaMacFrame *>(msg);
+        if (simTime() >= getSimulation()->getWarmupPeriod())
+        {
+            totalReceivedPackets++;
+        }
+        updateKnownNodes(pkt);
+        processLoraMACPacket(pkt);
+    }
+    else if(msg->isSelfMessage()) {
+        processScheduledPacket(msg);
+    }
+}
+
+void NetworkServerApp::processLoraMACPacket(Packet *pk)
+{
+    const auto & frame = pk->peekAtFront<LoRaMacFrame>();
+    if(isPacketProcessed(frame))
+    {
+        // Trace: reached NS but rejected (already processed / old sequence)
+        trace_ns_reject_oldseq_addr.record(frame->getTransmitterAddress().getInt());
+        trace_ns_reject_oldseq_seq.record(frame->getSequenceNumber());
+        delete pk;
+        return;
+    }
+    addPktToProcessingTable(pk);
+}
+
+void NetworkServerApp::finish()
+{
+    recordScalar("LoRa_NS_DER", double(counterUniqueReceivedPackets)/counterOfSentPacketsFromNodes);
+
+    // Close any still-open FEC generations so their counters are honoured.
+    if (enableFEC && fecMode == "logicalGeneration") {
+        for (uint i = 0; i < knownNodes.size(); i++) {
+            if (knownNodes[i].currentGenerationStartSeq >= 0)
+                closeFecGeneration((int)i);
+        }
+    }
+
+    for(uint i=0;i<knownNodes.size();i++)
+    {
+        delete knownNodes[i].historyAllSNIR;
+        delete knownNodes[i].historyAllRSSI;
+        delete knownNodes[i].receivedSeqNumber;
+        delete knownNodes[i].calculatedSNRmargin;
+        recordScalar("Send ADR for node", knownNodes[i].numberOfSentADRPackets);
+    }
+    for (std::map<int,int>::iterator it=numReceivedPerNode.begin(); it != numReceivedPerNode.end(); ++it)
+    {
+        const std::string stringScalar = "numReceivedFromNode " + std::to_string(it->first);
+        recordScalar(stringScalar.c_str(), it->second);
+    }
+
+    receivedRSSI.recordAs("receivedRSSI");
+    recordScalar("totalReceivedPackets", totalReceivedPackets);
+
+    // FEC scalars. When FEC is disabled, the *_after_fec figures equal the
+    // raw counters by construction.
+    recordScalar("FEC_total_sources_expected", fecTotalSourcesExpected);
+    recordScalar("FEC_total_sources_received_raw", fecTotalSourcesReceivedRaw);
+    recordScalar("FEC_total_sources_recovered_with_fec", fecTotalSourcesRecoveredWithFec);
+    recordScalar("FEC_generations_closed", fecGenerationsClosed);
+    if (fecTotalSourcesExpected > 0) {
+        recordScalar("LoRa_NS_DER_after_FEC",
+                     double(fecTotalSourcesRecoveredWithFec) / double(fecTotalSourcesExpected));
+    } else {
+        recordScalar("LoRa_NS_DER_after_FEC", 0.0);
+    }
+
+    while(!receivedPackets.empty()) {
+        receivedPackets.back().endOfWaiting->removeControlInfo();
+        delete receivedPackets.back().rcvdPacket;
+        if (receivedPackets.back().endOfWaiting && receivedPackets.back().endOfWaiting->isScheduled()) {
+            cancelAndDelete(receivedPackets.back().endOfWaiting);
+        }
+        else
+            delete receivedPackets.back().endOfWaiting;
+        receivedPackets.pop_back();
+    }
+
+    knownNodes.clear();
+    receivedPackets.clear();
+
+    recordScalar("counterUniqueReceivedPacketsPerSF SF7", counterUniqueReceivedPacketsPerSF[0]);
+    recordScalar("counterUniqueReceivedPacketsPerSF SF8", counterUniqueReceivedPacketsPerSF[1]);
+    recordScalar("counterUniqueReceivedPacketsPerSF SF9", counterUniqueReceivedPacketsPerSF[2]);
+    recordScalar("counterUniqueReceivedPacketsPerSF SF10", counterUniqueReceivedPacketsPerSF[3]);
+    recordScalar("counterUniqueReceivedPacketsPerSF SF11", counterUniqueReceivedPacketsPerSF[4]);
+    recordScalar("counterUniqueReceivedPacketsPerSF SF12", counterUniqueReceivedPacketsPerSF[5]);
+    if (counterOfSentPacketsFromNodesPerSF[0] > 0)
+        recordScalar("DER SF7", double(counterUniqueReceivedPacketsPerSF[0]) / counterOfSentPacketsFromNodesPerSF[0]);
+    else
+        recordScalar("DER SF7", 0);
+
+    if (counterOfSentPacketsFromNodesPerSF[1] > 0)
+        recordScalar("DER SF8", double(counterUniqueReceivedPacketsPerSF[1]) / counterOfSentPacketsFromNodesPerSF[1]);
+    else
+        recordScalar("DER SF8", 0);
+
+    if (counterOfSentPacketsFromNodesPerSF[2] > 0)
+        recordScalar("DER SF9", double(counterUniqueReceivedPacketsPerSF[2]) / counterOfSentPacketsFromNodesPerSF[2]);
+    else
+        recordScalar("DER SF9", 0);
+
+    if (counterOfSentPacketsFromNodesPerSF[3] > 0)
+        recordScalar("DER SF10", double(counterUniqueReceivedPacketsPerSF[3]) / counterOfSentPacketsFromNodesPerSF[3]);
+    else
+        recordScalar("DER SF10", 0);
+
+    if (counterOfSentPacketsFromNodesPerSF[4] > 0)
+        recordScalar("DER SF11", double(counterUniqueReceivedPacketsPerSF[4]) / counterOfSentPacketsFromNodesPerSF[4]);
+    else
+        recordScalar("DER SF11", 0);
+
+    if (counterOfSentPacketsFromNodesPerSF[5] > 0)
+        recordScalar("DER SF12", double(counterUniqueReceivedPacketsPerSF[5]) / counterOfSentPacketsFromNodesPerSF[5]);
+    else
+        recordScalar("DER SF12", 0);
+}
+
+bool NetworkServerApp::isPacketProcessed(const Ptr<const LoRaMacFrame> &pkt)
+{
+    for(const auto & elem : knownNodes) {
+        if(elem.srcAddr == pkt->getTransmitterAddress()) {
+            if(elem.lastSeqNoProcessed > pkt->getSequenceNumber()) return true;
+        }
+    }
+    return false;
+}
+
+void NetworkServerApp::updateKnownNodes(Packet* pkt)
+{
+    const auto & frame = pkt->peekAtFront<LoRaMacFrame>();
+    bool nodeExist = false;
+    for(auto &elem : knownNodes)
+    {
+        if(elem.srcAddr == frame->getTransmitterAddress()) {
+            nodeExist = true;
+            if(elem.lastSeqNoProcessed < frame->getSequenceNumber()) {
+                elem.lastSeqNoProcessed = frame->getSequenceNumber();
+            }
+            break;
+        }
+    }
+
+    if(nodeExist == false)
+    {
+        knownNode newNode;
+        newNode.srcAddr= frame->getTransmitterAddress();
+        newNode.lastSeqNoProcessed = frame->getSequenceNumber();
+        newNode.framesFromLastADRCommand = 0;
+        newNode.numberOfSentADRPackets = 0;
+        newNode.historyAllSNIR = new cOutVector;
+        newNode.historyAllSNIR->setName("Vector of SNIR per node");
+        //newNode.historyAllSNIR->record(pkt->getSNIR());
+        newNode.historyAllSNIR->record(math::fraction2dB(frame->getSNIR()));
+        newNode.historyAllRSSI = new cOutVector;
+        newNode.historyAllRSSI->setName("Vector of RSSI per node");
+        newNode.historyAllRSSI->record(frame->getRSSI());
+        newNode.receivedSeqNumber = new cOutVector;
+        newNode.receivedSeqNumber->setName("Received Sequence number");
+        newNode.calculatedSNRmargin = new cOutVector;
+        newNode.calculatedSNRmargin->setName("Calculated SNRmargin in ADR");
+        knownNodes.push_back(newNode);
+    }
+}
+
+void NetworkServerApp::addPktToProcessingTable(Packet* pkt)
+{
+    const auto & frame = pkt->peekAtFront<LoRaMacFrame>();
+    bool packetExists = false;
+    for(auto &elem : receivedPackets)
+    {
+        const auto &frameAux = elem.rcvdPacket->peekAtFront<LoRaMacFrame>();
+        if(frameAux->getTransmitterAddress() == frame->getTransmitterAddress() && frameAux->getSequenceNumber() == frame->getSequenceNumber())
+        {
+            packetExists = true;
+
+            // Trace: duplicate reception of the same uplink from another GW
+            trace_ns_merge_duplicate_addr.record(frame->getTransmitterAddress().getInt());
+            trace_ns_merge_duplicate_seq.record(frame->getSequenceNumber());
+
+            const auto& networkHeader = getNetworkProtocolHeader(pkt);
+            const L3Address& gwAddress = networkHeader->getSourceAddress();
+            elem.possibleGateways.emplace_back(gwAddress, frame->getSNIR(), frame->getRSSI());
+            delete pkt;
+            break;
+        }
+    }
+    if(packetExists == false)
+    {
+        receivedPacket rcvPkt;
+        rcvPkt.rcvdPacket = pkt;
+        rcvPkt.endOfWaiting = new cMessage("endOfWaitingWindow");
+        rcvPkt.endOfWaiting->setControlInfo(pkt);
+        const auto& networkHeader = getNetworkProtocolHeader(pkt);
+        const L3Address& gwAddress = networkHeader->getSourceAddress();
+        rcvPkt.possibleGateways.emplace_back(gwAddress, frame->getSNIR(), frame->getRSSI());
+        EV << "Added " << gwAddress << " " << frame->getSNIR() << " " << frame->getRSSI() << endl;
+        scheduleAt(simTime() + 1.2, rcvPkt.endOfWaiting);
+        receivedPackets.push_back(rcvPkt);
+    }
+}
+
+void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
+{
+    auto pkt = check_and_cast<Packet *>(selfMsg->removeControlInfo());
+    const auto & frame = pkt->peekAtFront<LoRaMacFrame>();
+
+    if (simTime() >= getSimulation()->getWarmupPeriod())
+    {
+        // Trace: packet accepted/processed at NS
+        trace_ns_accept_addr.record(frame->getTransmitterAddress().getInt());
+        trace_ns_accept_seq.record(frame->getSequenceNumber());
+        counterUniqueReceivedPacketsPerSF[frame->getLoRaSF()-7]++;
+    }
+    L3Address pickedGateway;
+    double SNIRinGW = -99999999999;
+    double RSSIinGW = -99999999999;
+    int packetNumber;
+    int nodeNumber;
+    for(uint i=0;i<receivedPackets.size();i++)
+    {
+        const auto &frameAux = receivedPackets[i].rcvdPacket->peekAtFront<LoRaMacFrame>();
+        if(frameAux->getTransmitterAddress() == frame->getTransmitterAddress() && frameAux->getSequenceNumber() == frame->getSequenceNumber())        {
+            packetNumber = i;
+            nodeNumber = frame->getTransmitterAddress().getInt();
+            if (numReceivedPerNode.count(nodeNumber-1)>0)
+            {
+                ++numReceivedPerNode[nodeNumber-1];
+            } else {
+                numReceivedPerNode[nodeNumber-1] = 1;
+            }
+
+            for(uint j=0;j<receivedPackets[i].possibleGateways.size();j++)
+            {
+                if(SNIRinGW < std::get<1>(receivedPackets[i].possibleGateways[j]))
+                {
+                    RSSIinGW = std::get<2>(receivedPackets[i].possibleGateways[j]);
+                    SNIRinGW = std::get<1>(receivedPackets[i].possibleGateways[j]);
+                    pickedGateway = std::get<0>(receivedPackets[i].possibleGateways[j]);
+                }
+            }
+        }
+    }
+    emit(LoRa_ServerPacketReceived, true);
+    if (simTime() >= getSimulation()->getWarmupPeriod())
+    {
+        counterUniqueReceivedPackets++;
+    }
+    receivedRSSI.collect(frame->getRSSI());
+
+    // ADRopt needs per-gateway SNR history — fold every GW that heard
+    // this frame into the node's rolling window. Keep the window size
+    // aligned with adroptHistoryRange.
+    int matchedNodeIndex = -1;
+    if(evaluateADRinServer && adrMethod == "adropt")
+    {
+        for(uint k=0; k<knownNodes.size(); ++k)
+        {
+            auto &elem = knownNodes[k];
+            if(elem.srcAddr != frame->getTransmitterAddress())
+                continue;
+
+            matchedNodeIndex = (int)k;
+            if(elem.firstSeqNoSeen < 0)
+                elem.firstSeqNoSeen = frame->getSequenceNumber();
+            elem.totalReceivedPackets++;
+
+            // Record each (GW, SNR) pair for this uplink.
+            for(const auto &gwObs : receivedPackets[packetNumber].possibleGateways)
+            {
+                const L3Address &gwAddr = std::get<0>(gwObs);
+                double snrLin = std::get<1>(gwObs);
+                double snrDb = math::fraction2dB(snrLin);
+                auto &hist = elem.perGwSnrHistory[gwAddr];
+                hist.push_back(snrDb);
+                while((int)hist.size() > adroptHistoryRange)
+                    hist.pop_front();
+            }
+            // Rolling log of sequence numbers — identifies the window we
+            // should honour when computing per-GW max SNR (paper §IV).
+            elem.adroptSeqWindow.push_back(frame->getSequenceNumber());
+            while((int)elem.adroptSeqWindow.size() > adroptHistoryRange)
+                elem.adroptSeqWindow.pop_front();
+            break;
+        }
+    }
+
+    // FEC accounting: independent of ADR method. Only active when
+    // enableFEC=true and the logical-generation model is selected.
+    if (enableFEC && fecMode == "logicalGeneration")
+    {
+        // Find / create node entry for the FEC counters. updateKnownNodes()
+        // already created the entry earlier on the same uplink.
+        if (matchedNodeIndex < 0) {
+            for (uint k = 0; k < knownNodes.size(); ++k) {
+                if (knownNodes[k].srcAddr == frame->getTransmitterAddress()) {
+                    matchedNodeIndex = (int)k;
+                    break;
+                }
+            }
+        }
+        if (matchedNodeIndex >= 0) {
+            updateFecGeneration(matchedNodeIndex, frame->getSequenceNumber());
+        }
+    }
+
+    if(evaluateADRinServer)
+    {
+        evaluateADR(pkt, pickedGateway, SNIRinGW, RSSIinGW);
+    }
+    delete receivedPackets[packetNumber].rcvdPacket;
+    delete selfMsg;
+    receivedPackets.erase(receivedPackets.begin()+packetNumber);
+}
+
+void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double SNIRinGW, double RSSIinGW)
+{
+    bool sendADR = false;
+    bool sendADRAckRep = false;
+    bool sendAck = false;
+    double SNRm; //needed for ADR
+    int nodeIndex;
+
+    pkt->trimFront();
+    auto frame = pkt->removeAtFront<LoRaMacFrame>();
+
+    const auto & rcvAppPacket = pkt->peekAtFront<LoRaAppPacket>();
+
+    if(rcvAppPacket->getOptions().getADRACKReq())
+    {
+        sendADRAckRep = true;
+    }
+
+    // AFLoRa: if this uplink was tagged as confirmed, schedule an ACK
+    // downlink regardless of whether ADR has anything else to say.
+    if(frame->getMType() == CONF_DATA_UP)
+    {
+        sendAck = true;
+    }
+
+    for(uint i=0;i<knownNodes.size();i++)
+    {
+        if(knownNodes[i].srcAddr == frame->getTransmitterAddress())
+        {
+            knownNodes[i].adrListSNIR.push_back(SNIRinGW);
+            knownNodes[i].historyAllSNIR->record(SNIRinGW);
+            knownNodes[i].historyAllRSSI->record(RSSIinGW);
+            knownNodes[i].receivedSeqNumber->record(frame->getSequenceNumber());
+            if(knownNodes[i].adrListSNIR.size() == 20) knownNodes[i].adrListSNIR.pop_front();
+            knownNodes[i].framesFromLastADRCommand++;
+
+            if(knownNodes[i].framesFromLastADRCommand == 20 || sendADRAckRep == true)
+            {
+                nodeIndex = i;
+                knownNodes[i].framesFromLastADRCommand = 0;
+                sendADR = true;
+                if(adrMethod == "max")
+                {
+                    SNRm = *max_element(knownNodes[i].adrListSNIR.begin(), knownNodes[i].adrListSNIR.end());
+                }
+                if(adrMethod == "avg")
+                {
+                    double totalSNR = 0;
+                    int numberOfFields = 0;
+                    for (std::list<double>::iterator it=knownNodes[i].adrListSNIR.begin(); it != knownNodes[i].adrListSNIR.end(); ++it)
+                    {
+                        totalSNR+=*it;
+                        numberOfFields++;
+                    }
+                    SNRm = totalSNR/numberOfFields;
+                }
+                if(adrMethod == "adropt")
+                {
+                    // Arbitrary placeholder — the real decision lives in
+                    // evaluateADROpt below; SNRm is unused on this branch.
+                    SNRm = 0.0;
+                }
+            }
+
+        }
+    }
+
+    if(sendADR || sendADRAckRep || sendAck)
+    {
+        auto mgmtPacket = makeShared<LoRaAppPacket>();
+        mgmtPacket->setMsgType(TXCONFIG);
+
+        if(sendADR)
+        {
+            LoRaOptions newOptions;
+            bool optionsReady = false;
+
+            if(adrMethod == "adropt")
+            {
+                // Paper-faithful optimal (SF, NbTrans, PTx) search.
+                optionsReady = evaluateADROpt(nodeIndex, frame, newOptions);
+                if(!optionsReady)
+                {
+                    // No change needed — do not emit a LinkADR on this pass.
+                    sendADR = false;
+                }
+            }
+            else
+            {
+                double SNRmargin;
+                double requiredSNR;
+                if(frame->getLoRaSF() == 7) requiredSNR = -7.5;
+                if(frame->getLoRaSF() == 8) requiredSNR = -10;
+                if(frame->getLoRaSF() == 9) requiredSNR = -12.5;
+                if(frame->getLoRaSF() == 10) requiredSNR = -15;
+                if(frame->getLoRaSF() == 11) requiredSNR = -17.5;
+                if(frame->getLoRaSF() == 12) requiredSNR = -20;
+
+                SNRmargin = SNRm - requiredSNR - adrDeviceMargin;
+                knownNodes[nodeIndex].calculatedSNRmargin->record(SNRmargin);
+                int Nstep = round(SNRmargin/3);
+
+                // Increase the data rate with each step
+                int calculatedSF = frame->getLoRaSF();
+                while(Nstep > 0 && calculatedSF > 7)
+                {
+                    calculatedSF--;
+                    Nstep--;
+                }
+
+                // Decrease the Tx power by 3 for each step, until min reached
+                double calculatedPowerdBm = math::mW2dBmW(frame->getLoRaTP()) + 30;
+                while(Nstep > 0 && calculatedPowerdBm > 2)
+                {
+                    calculatedPowerdBm-=3;
+                    Nstep--;
+                }
+                if(calculatedPowerdBm < 2) calculatedPowerdBm = 2;
+
+                // Increase the Tx power by 3 for each step, until max reached
+                while(Nstep < 0 && calculatedPowerdBm < 14)
+                {
+                    calculatedPowerdBm+=3;
+                    Nstep++;
+                }
+                if(calculatedPowerdBm > 14) calculatedPowerdBm = 14;
+
+                newOptions.setLoRaSF(calculatedSF);
+                newOptions.setLoRaTP(calculatedPowerdBm);
+                EV << calculatedSF << endl;
+                EV << calculatedPowerdBm << endl;
+                optionsReady = true;
+            }
+
+            if(optionsReady && sendADR)
+                mgmtPacket->setOptions(newOptions);
+        }
+
+        // ADRopt may have declined to change anything. If there's also no
+        // ADRACKReq and no confirmed-uplink ACK to honour, skip the
+        // downlink entirely.
+        if(!sendADR && !sendADRAckRep && !sendAck)
+        {
+            return;
+        }
+
+        if(simTime() >= getSimulation()->getWarmupPeriod() && sendADR == true)
+        {
+            knownNodes[nodeIndex].numberOfSentADRPackets++;
+        }
+
+        auto frameToSend = makeShared<LoRaMacFrame>();
+        frameToSend->setChunkLength(B(par("headerLength").intValue()));
+
+      //  LoRaMacFrame *frameToSend = new LoRaMacFrame("ADRPacket");
+
+        //frameToSend->encapsulate(mgmtPacket);
+        frameToSend->setReceiverAddress(frame->getTransmitterAddress());
+        //FIXME: What value to set for LoRa TP
+        //frameToSend->setLoRaTP(pkt->getLoRaTP());
+        frameToSend->setLoRaTP(math::dBmW2mW(14));
+        frameToSend->setLoRaCF(frame->getLoRaCF());
+        frameToSend->setLoRaSF(frame->getLoRaSF());
+        frameToSend->setLoRaBW(frame->getLoRaBW());
+        // AFLoRa: stamp the ACK flag on the downlink so the ED MAC clears
+        // its ACKPending state on reception.
+        frameToSend->setMType(sendAck ? CONF_DATA_DOWN : UCONF_DATA_DOWN);
+        frameToSend->setAck(sendAck);
+
+        auto pktAux = new Packet("ADRPacket");
+        mgmtPacket->setChunkLength(B(par("headerLength").intValue()));
+
+        pktAux->insertAtFront(mgmtPacket);
+        pktAux->insertAtFront(frameToSend);
+        socket.sendTo(pktAux, pickedGateway, destPort);
+
+    }
+    //delete pkt;
+}
+
+void NetworkServerApp::receiveSignal(cComponent *source, simsignal_t signalID, intval_t value, cObject *details)
+{
+    if (simTime() >= getSimulation()->getWarmupPeriod())
+    {
+        counterOfSentPacketsFromNodes++;
+        counterOfSentPacketsFromNodesPerSF[value-7]++;
+    }
+}
+
+// =====================================================================
+// ADRopt (Coutaud, Heusse, Tourancheau — WiMob 2020) controller.
+// Ported from the ns-3 AdrOptComponent implementation. The algorithm:
+//   1. Estimate current PER from the FCnt span across the last
+//      `historyRange` received packets, factoring in NbTrans.
+//   2. Derive `sizeS` = effective number of observations, then
+//      `snrApproxMax` = midpoint of the 90 % CI of the max-order-statistic
+//      of an Exp(1) distribution.
+//   3. For every gateway that has seen this node in the window, estimate
+//      the mean SNR as (max observed SNR) - snrApproxMax.
+//   4. Enumerate (SF, NbTrans, TxPower) and pick the config with
+//      minimum ToA whose predicted PER <= PERtarget.
+//      PERtarget tightens when measured PER overshoots PERmax.
+//   5. TxPower is only reduced once the picked (SF, NbTrans) == (7, 1);
+//      otherwise it's held at the device's current value.
+// =====================================================================
+bool NetworkServerApp::evaluateADROpt(int nodeIndex,
+                                      const Ptr<const LoRaMacFrame>& frame,
+                                      LoRaOptions& outOptions)
+{
+    knownNode &node = knownNodes[nodeIndex];
+
+    // --- Step 1. Current PER from FCnt span ---
+    // Paper: PER ≈ 1 - received/sent over the history window.
+    // A physical repetition carries the same FCnt as the first copy so
+    // FLORA's `isPacketProcessed` already counts repetitions as one
+    // logical packet — consistent with the paper.
+    const int currentSF = frame->getLoRaSF();
+    const double currentTpDbm = math::mW2dBmW(frame->getLoRaTP()) + 30;
+
+    int nbTransCurrent = node.lastIssuedNbTrans > 0 ? node.lastIssuedNbTrans : 1;
+
+    // Seed last-issued trackers on first sighting.
+    if (node.lastIssuedSF < 0) {
+        node.lastIssuedSF = currentSF;
+        node.lastIssuedTxPowerDbm = currentTpDbm;
+    }
+
+    int seqSpan = 0;
+    int windowReceived = (int) node.adroptSeqWindow.size();
+    if (windowReceived >= 2) {
+        seqSpan = node.adroptSeqWindow.back() - node.adroptSeqWindow.front() + 1;
+    } else {
+        seqSpan = std::max(1, windowReceived);
+    }
+    double perCurrent = 0.0;
+    if (seqSpan > 0) {
+        perCurrent = 1.0 - (double) windowReceived / (double) seqSpan;
+    }
+    if (perCurrent < 0.0) perCurrent = 0.0;
+    if (perCurrent > 0.99) perCurrent = 0.99;
+
+    // --- Step 2. SNR midpoint of 90 % CI of Exp(1) max-order-statistic ---
+    double denom = 1.0 - std::min(perCurrent, 0.99);
+    double sizeS = std::max(adroptHistoryRange / denom * nbTransCurrent, 2.0);
+    double lo = -std::log(1.0 - std::pow(0.95, 1.0 / sizeS));
+    double hi = -std::log(1.0 - std::pow(0.05, 1.0 / sizeS));
+    double snrApproxMax = (10.0 * std::log10(lo) + 10.0 * std::log10(hi)) / 2.0;
+
+    // --- Step 3. Per-gateway mean SNR estimate: max - snrApproxMax ---
+    if (node.perGwSnrHistory.empty())
+        return false;
+
+    struct GwEst { double snrHat; };
+    std::vector<GwEst> gwEstimates;
+    gwEstimates.reserve(node.perGwSnrHistory.size());
+    for (auto &kv : node.perGwSnrHistory) {
+        if (kv.second.empty()) continue;
+        double maxSnr = -std::numeric_limits<double>::infinity();
+        for (double v : kv.second)
+            if (v > maxSnr) maxSnr = v;
+        gwEstimates.push_back({maxSnr - snrApproxMax});
+    }
+    if (gwEstimates.empty())
+        return false;
+
+    // --- Step 4. Enumerate (SF, NbTrans, TxPower) ---
+    // PER target: tighten when we've overshot PERmax.
+    double perTarget = adroptPerMax;
+    if (perCurrent > adroptPerMax)
+        perTarget = std::max(0.01, adroptPerMax - (perCurrent - adroptPerMax));
+
+    // SNR demodulation floor per SF (paper §III): -20 + (12-SF)*2.5 dB.
+    auto snrFloor = [](int sf) -> double {
+        return -20.0 + (12 - sf) * 2.5;
+    };
+
+    struct Candidate {
+        int sf;
+        int nbTrans;
+        double txPowerDbm;
+        double per;
+        double toa;   // proportional to 2^(SF-7) * NbTrans
+    };
+    Candidate best {12, adrOptMaxNbTrans, adroptMaxTxPowerDbm, 1.0, std::numeric_limits<double>::infinity()};
+    bool found = false;
+
+    // Reference TX power used for snrHat — the power of the current frame.
+    const double refTpDbm = currentTpDbm;
+
+    for (int sf = 7; sf <= 12; ++sf) {
+        for (int nbTrans = adrOptMinNbTrans; nbTrans <= adrOptMaxNbTrans; ++nbTrans) {
+            for (double tp = adroptMaxTxPowerDbm;
+                 tp >= adroptMinTxPowerDbm - 1e-9;
+                 tp -= adroptTxPowerStepDbm)
+            {
+                // Aggregate PER across gateways, with NbTrans repetitions.
+                double per = 1.0;
+                double floorDb = snrFloor(sf);
+                for (auto &g : gwEstimates) {
+                    double snrAtTp = g.snrHat + (tp - refTpDbm);
+                    // FER per frame per GW under Rayleigh fading:
+                    //   FER = 1 - exp(-10^((floor - snr)/10))
+                    double arg = std::pow(10.0, (floorDb - snrAtTp) / 10.0);
+                    double fer = 1.0 - std::exp(-arg);
+                    if (fer < 0.0) fer = 0.0;
+                    if (fer > 1.0) fer = 1.0;
+                    per *= std::pow(fer, nbTrans);
+                }
+
+                if (per > perTarget)
+                    continue;
+
+                double toa = std::pow(2.0, sf - 7) * nbTrans;
+                bool better = false;
+                if (!found) better = true;
+                else if (toa < best.toa - 1e-9) better = true;
+                else if (std::fabs(toa - best.toa) <= 1e-9 && tp < best.txPowerDbm - 1e-9) better = true;
+
+                if (better) {
+                    best = {sf, nbTrans, tp, per, toa};
+                    found = true;
+                }
+            }
+        }
+    }
+
+    // --- Step 5. Fallback if nothing satisfies the target ---
+    if (!found) {
+        best = {12, adrOptMaxNbTrans, adroptMaxTxPowerDbm, 1.0,
+                std::pow(2.0, 5) * adrOptMaxNbTrans};
+    }
+
+    // Defer TX-power reduction until the picked (SF, NbTrans) == (7, 1).
+    // For every other config, hold the device's current TX power to mirror
+    // the paper's "reduce power only when already at max data rate".
+    double selectedTp = best.txPowerDbm;
+    if (!(best.sf == 7 && best.nbTrans == 1)) {
+        if (adroptAllowTxPowerReduction) {
+            // Cap at current level — allow increase, forbid decrease.
+            if (selectedTp < currentTpDbm)
+                selectedTp = currentTpDbm;
+        } else {
+            selectedTp = currentTpDbm;
+        }
+    }
+
+    // --- Emit only if something changed vs. last-issued config ---
+    bool changed = (best.sf != node.lastIssuedSF) ||
+                   (best.nbTrans != node.lastIssuedNbTrans) ||
+                   (std::fabs(selectedTp - node.lastIssuedTxPowerDbm) > 1e-6);
+
+    if (changed) {
+        node.lastIssuedSF = best.sf;
+        node.lastIssuedNbTrans = best.nbTrans;
+        node.lastIssuedTxPowerDbm = selectedTp;
+
+        outOptions.setLoRaSF(best.sf);
+        outOptions.setLoRaTP(selectedTp);
+        outOptions.setLoRaNbTrans(best.nbTrans);
+
+        // Decision trace (port of ns-3 AdrOptDecision trace).
+        if (simTime() >= getSimulation()->getWarmupPeriod()) {
+            trace_adropt_addr.record(node.srcAddr.getInt());
+            trace_adropt_sf.record(best.sf);
+            trace_adropt_nbtrans.record(best.nbTrans);
+            trace_adropt_tp.record(selectedTp);
+            trace_adropt_predPER.record(best.per);
+            trace_adropt_perCurrent.record(perCurrent);
+        }
+
+        EV << "[ADRopt] node=" << node.srcAddr
+           << " perCurrent=" << perCurrent
+           << " perTarget=" << perTarget
+           << " snrApproxMax=" << snrApproxMax
+           << " => SF=" << best.sf
+           << " NbTrans=" << best.nbTrans
+           << " TxPower=" << selectedTp << " dBm"
+           << " predPER=" << best.per << endl;
+    }
+
+    return changed;
+}
+
+// =====================================================================
+// FEC bookkeeping (logicalGeneration model).
+//
+// IMPORTANT — semantic distinction (per project instructions):
+//   * The paper's FEC operates on inter-packet generations and uses linear
+//     combinations in GF(256). It is NOT the same as LoRa PHY coding rate.
+//   * This statistical model does not transmit anything extra; it tracks
+//     received sequence numbers per generation and decides whether the
+//     missing sources would have been recovered given the configured
+//     redundancy ratio. It then exposes DER-after-FEC as a scalar.
+//   * A future patch may swap this model for a full GF(256) decoder
+//     ported from ns-3 lorawan/model/fec-decoder-component.cc; the rest
+//     of the server code does not need to change.
+// =====================================================================
+void NetworkServerApp::updateFecGeneration(int nodeIndex, int seqNo)
+{
+    knownNode &node = knownNodes[nodeIndex];
+
+    // Initialise generation start on first sighting.
+    if (node.currentGenerationStartSeq < 0) {
+        // Anchor the generation on a multiple of fecGenerationSize so
+        // boundaries are deterministic across simulator restarts and
+        // independent of when the node first transmitted.
+        node.currentGenerationStartSeq =
+            (seqNo / fecGenerationSize) * fecGenerationSize;
+        node.currentGenerationReceived.clear();
+    }
+
+    // If the new seq is beyond the current generation's window, close the
+    // current generation and roll forward (possibly skipping empty ones).
+    while (seqNo >= node.currentGenerationStartSeq + fecGenerationSize) {
+        closeFecGeneration(nodeIndex);
+        node.currentGenerationStartSeq += fecGenerationSize;
+        node.currentGenerationReceived.clear();
+    }
+
+    // seq is within [start, start + generationSize). Record reception.
+    node.currentGenerationReceived.insert(seqNo);
+}
+
+void NetworkServerApp::closeFecGeneration(int nodeIndex)
+{
+    knownNode &node = knownNodes[nodeIndex];
+
+    if (node.currentGenerationStartSeq < 0)
+        return;
+
+    const int gSize = fecGenerationSize;
+    const int received = (int) node.currentGenerationReceived.size();
+
+    // Redundancy: fecRedundancyRatio is the fraction of *additional* coded
+    // frames the encoder would have sent for this generation. Paper [7] uses
+    // a sliding-window encoder, but for the DER-after-FEC statistic only
+    // the count matters: the decoder needs (gSize) total successful frames
+    // (sources OR coded) to recover all sources.
+    //
+    // In this statistical model we assume the same per-frame loss
+    // probability for coded frames as the average observed for source
+    // frames in this generation:  ploss = 1 - received/gSize.
+    // Then expected # of received coded frames =
+    //                  ceil(gSize * fecRedundancyRatio) * (received/gSize).
+    int codedSent = (int) std::ceil((double) gSize * fecRedundancyRatio);
+    double pSrcSuccess = gSize > 0 ? (double) received / (double) gSize : 0.0;
+    int codedReceived = (int) std::round(codedSent * pSrcSuccess);
+
+    int totalUseful = received + codedReceived;
+    int recoveredAfterFec;
+    if (totalUseful >= gSize) {
+        // Decoder has enough rank to invert the combination matrix.
+        recoveredAfterFec = gSize;
+    } else {
+        // Not enough redundancy: only the directly received sources are
+        // recoverable. (A real GF(256) decoder might recover a few more
+        // through partial decoding, but this is a conservative bound.)
+        recoveredAfterFec = received;
+    }
+
+    // Update per-node and global counters.
+    node.totalSourcesExpected += gSize;
+    node.totalSourcesRecovered += received;
+    node.totalSourcesRecoveredWithFec += recoveredAfterFec;
+
+    fecTotalSourcesExpected += gSize;
+    fecTotalSourcesReceivedRaw += received;
+    fecTotalSourcesRecoveredWithFec += recoveredAfterFec;
+    fecGenerationsClosed++;
+
+    if (simTime() >= getSimulation()->getWarmupPeriod()) {
+        trace_fec_recovered_addr.record(node.srcAddr.getInt());
+        trace_fec_recovered_count.record(recoveredAfterFec);
+    }
+
+    EV << "[FEC] gen close: node=" << node.srcAddr
+       << " start=" << node.currentGenerationStartSeq
+       << " size=" << gSize
+       << " received=" << received
+       << " codedRx≈" << codedReceived
+       << " => recoveredAfterFec=" << recoveredAfterFec << endl;
+}
+
+} //namespace inet
+
