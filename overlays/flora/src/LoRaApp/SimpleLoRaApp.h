@@ -112,6 +112,11 @@ class SimpleLoRaApp : public cSimpleModule, public ILifecycle
         bool sendNextPacketWithADRACKReq = false;
         void increaseSFIfPossible();
 
+        // EU868 multi-channel hopping
+        int numberOfChannels = 1;
+        units::values::Hz baseCF = units::values::Hz(868100000);
+        void randomizeChannel();
+
     public:
         SimpleLoRaApp() {}
         simsignal_t LoRa_AppPacketSent;

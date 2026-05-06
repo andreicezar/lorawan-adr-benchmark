@@ -352,7 +352,11 @@ build_flora() {
     if [[ ! -f "src/Makefile" ]]; then
       echo "Generating src/Makefile..."
       cd src
-      opp_makemake -f --deep -O out -KINET4_4_PROJ="$INET_ROOT"
+      opp_makemake -f --deep -O out -s \
+        -KINET4_4_PROJ="$INET_ROOT" \
+        -DINET_IMPORT \
+        -I. '-I$(INET4_4_PROJ)/src' \
+        '-L$(INET4_4_PROJ)/src' '-lINET$(D)'
       cd ..
     fi
     make MODE=release -j"$jobs"
@@ -416,7 +420,7 @@ run_one() {
 
 export -f run_one
 
-export EXAMPLES_DIR NED_PATH FLORA_SRC INET_SRC
+export EXAMPLES_DIR NED_PATH FLORA_SRC INET_SRC KEEP_OMNET_LOGS
 
 export_json_for_run() {
   local json_dir="$1"

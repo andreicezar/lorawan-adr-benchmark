@@ -131,6 +131,8 @@ class AdroptLoader:
                           if "networkServer" in s.get("module", "")
                           and "app[0]" in s.get("module", "")]
 
+            unique_received = _find_scalar(ns_scalars, "uniqueReceivedPackets")
+            sent_from_nodes = _find_scalar(ns_scalars, "sentPacketsFromNodes")
             total_received = _find_scalar(ns_scalars, "totalReceivedPackets")
             fec_sources_raw = _find_scalar(ns_scalars, "FEC_total_sources_received_raw")
             fec_recovered = _find_scalar(ns_scalars, "FEC_total_sources_recovered_with_fec")
@@ -147,8 +149,16 @@ class AdroptLoader:
                     mac_sent += int(s.get("value", 0))
                     n_devices += 1
 
-            # mac_received: unique packets at networkServer (before FEC recovery)
-            mac_received = int(total_received) if total_received is not None else 0
+            # mac_received: unique packets at networkServer (before FEC recovery).
+            # Use uniqueReceivedPackets scalar (deduped at NS); fall back to
+            # ns_der * mac_sent; last resort: totalReceivedPackets (overcounts
+            # in multi-GW).
+            if unique_received is not None:
+                mac_received = int(unique_received)
+            elif ns_der is not None and mac_sent > 0:
+                mac_received = int(round(ns_der * mac_sent))
+            else:
+                mac_received = int(total_received) if total_received is not None else 0
 
             if mac_sent == 0:
                 # No useful data

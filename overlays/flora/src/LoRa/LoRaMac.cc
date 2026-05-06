@@ -74,6 +74,10 @@ void LoRaMac::initialize(int stage)
         useAckEnabled = par("useAckEnabled");
         maxRetry = par("maxRetry");
 
+        // EU868 multi-channel hopping (per-PHY-tx, mirrors ns-3).
+        numberOfChannels = par("numberOfChannels");
+        baseCFHz = par("baseCF").doubleValue();
+
         const char *addressString = par("address");
         if (!strcmp(addressString, "auto")) {
             // assign automatic address
@@ -589,12 +593,50 @@ void LoRaMac::sendDataFrame(Packet *frameToSend)
 
     auto frameCopy = frameToSend->dup();
 
-    //LoRaMacControlInfo *ctrl = new LoRaMacControlInfo();
-    //ctrl->setSrc(frameCopy->getTransmitterAddress());
-    //ctrl->setDest(frameCopy->getReceiverAddress());
-//    frameCopy->setControlInfo(ctrl);
-    auto macHeader = frameCopy->peekAtFront<LoRaMacFrame>();
+    // EU868 multi-channel hopping at the MAC layer. Mirrors ns-3's
+    // ClassAEndDeviceLorawanMac::SendToPhy(), which calls
+    // GetRandomChannelForTx() on every PHY transmission — including
+    // NbTrans repetitions — to give frequency diversity per repetition.
+    //
+    // CF flow in FLoRa: App stamps LoRaTag.centerFrequency → MAC encapsulates
+    // and copies CF onto LoRaMacFrame → LoRaRadio::handleUpperPacket reads
+    // **the LoRaTag** to build the LoRaPhyPreamble (the over-the-air CF).
+    // So we mutate BOTH (a) the LoRaTag (drives PHY TX), (b) the
+    // LoRaMacFrame header (kept consistent for downstream consumers), and
+    // (c) the radio's loRaCF so RX1/RX2 listen on the same CF.
+    if (numberOfChannels > 1) {
+        int ch = intuniform(0, numberOfChannels - 1);
+        double newCFHz = baseCFHz + ch * 200000.0;
+        inet::units::values::Hz newCF(newCFHz);
 
+        // (a) LoRaTag — this is what LoRaRadio reads to fill the preamble.
+        if (frameCopy->findTag<LoRaTag>()) {
+            auto tagPtr = frameCopy->removeTag<LoRaTag>();
+            tagPtr->setCenterFrequency(newCF);
+            // Re-attach (addTagIfAbsent returns the same chunk).
+            auto newTag = frameCopy->addTagIfAbsent<LoRaTag>();
+            newTag->setBandwidth(tagPtr->getBandwidth());
+            newTag->setCenterFrequency(newCF);
+            newTag->setCodeRendundance(tagPtr->getCodeRendundance());
+            newTag->setPower(tagPtr->getPower());
+            newTag->setSpreadFactor(tagPtr->getSpreadFactor());
+            newTag->setUseHeader(tagPtr->getUseHeader());
+            newTag->setMType(tagPtr->getMType());
+            newTag->setNbTrans(tagPtr->getNbTrans());
+        }
+
+        // (b) LoRaMacFrame header.
+        auto mutableHeader = frameCopy->removeAtFront<LoRaMacFrame>();
+        mutableHeader->setLoRaCF(newCF);
+        frameCopy->insertAtFront(mutableHeader);
+
+        // (c) Keep the ED radio's loRaCF in sync so RX1/RX2 listen here.
+        auto *loraRadio = dynamic_cast<LoRaRadio *>(radio);
+        if (loraRadio)
+            loraRadio->loRaCF = newCF;
+    }
+
+    auto macHeader = frameCopy->peekAtFront<LoRaMacFrame>();
     // Record ED-side TX trace (addr, seq). This enables joining packet events
     // across PHY/GW/NS using (transmitterAddress, sequenceNumber).
     trace_ed_mac_tx_addr.record(macHeader->getTransmitterAddress().getInt());

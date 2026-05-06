@@ -41,6 +41,11 @@ simple SimpleLoRaApp like IApp
         // legacy unconfirmed behaviour.
         bool confirmedData = default(false);
 
+        // EU868 multi-channel: number of 200-kHz channels starting at
+        // initialLoRaCF.  Real LoRaWAN uses 3 mandatory channels (868.1,
+        // 868.3, 868.5 MHz).  Set to 1 to disable channel hopping.
+        int numberOfChannels = default(1);
+
         // ADRopt+FEC (Phase 3): inter-repetition delay used when NbTrans > 1.
         // Default 0s schedules repetitions back-to-back at the next event
         // boundary. Increase if you want repetitions to be spaced out for

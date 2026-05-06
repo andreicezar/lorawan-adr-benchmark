@@ -91,6 +91,11 @@ class LoRaMac : public MacProtocolBase, public IMacProtocol, public queueing::IA
     /** Maximum number of retries before dropping a confirmed frame. */
     int maxRetry = 8;
 
+    /** EU868 multi-channel hopping (MAC-level). 1 = no hopping. */
+    int numberOfChannels = 1;
+    /** Base center frequency in Hz; channels = base + k*200kHz, k=0..N-1. */
+    double baseCFHz = 868e6;
+
     /** Self-message for re-attempting a confirmed TX after RX2 times out. */
     cMessage *retransmission = nullptr;
 

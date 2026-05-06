@@ -195,6 +195,8 @@ void NetworkServerApp::finish()
 
     receivedRSSI.recordAs("receivedRSSI");
     recordScalar("totalReceivedPackets", totalReceivedPackets);
+    recordScalar("uniqueReceivedPackets", counterUniqueReceivedPackets);
+    recordScalar("sentPacketsFromNodes", counterOfSentPacketsFromNodes);
 
     // FEC scalars. When FEC is disabled, the *_after_fec figures equal the
     // raw counters by construction.
@@ -493,7 +495,16 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
             if(knownNodes[i].adrListSNIR.size() == 20) knownNodes[i].adrListSNIR.pop_front();
             knownNodes[i].framesFromLastADRCommand++;
 
-            if(knownNodes[i].framesFromLastADRCommand == 20 || sendADRAckRep == true)
+            // ADRopt (Coutaud et al., WiMob 2020, Algo. 1) is evaluated on
+            // every received uplink once enough history is available; the
+            // "emit only on change" guard inside evaluateADROpt prevents
+            // downlink spam. Stock max/avg ADR keeps its 20-frame cadence.
+            bool adroptTrigger = (adrMethod == "adropt"
+                                  && (int) knownNodes[i].adroptSeqWindow.size()
+                                         >= adroptHistoryRange);
+            if(adroptTrigger
+               || knownNodes[i].framesFromLastADRCommand == 20
+               || sendADRAckRep == true)
             {
                 nodeIndex = i;
                 knownNodes[i].framesFromLastADRCommand = 0;
@@ -887,8 +898,22 @@ void NetworkServerApp::closeFecGeneration(int nodeIndex)
     if (node.currentGenerationStartSeq < 0)
         return;
 
-    const int gSize = fecGenerationSize;
+    // Effective generation size: for partially-filled generations (e.g. the
+    // last generation when the sim ends before fecGenerationSize packets are
+    // sent), use the actual number of source packets that fall in this
+    // generation's sequence range.  We know the highest seq ever processed
+    // for this node (lastSeqNoProcessed); source packets in this generation
+    // span [startSeq, min(startSeq + fecGenerationSize, lastSeq+1)).
+    const int genEnd = node.currentGenerationStartSeq + fecGenerationSize;
+    const int effectiveEnd = std::min(genEnd,
+                                      node.lastSeqNoProcessed + 1);
+    const int gSize = std::max(0, effectiveEnd - node.currentGenerationStartSeq);
     const int received = (int) node.currentGenerationReceived.size();
+
+    if (gSize == 0) {
+        // Nothing was sent in this range; skip.
+        return;
+    }
 
     // Redundancy: fecRedundancyRatio is the fraction of *additional* coded
     // frames the encoder would have sent for this generation. Paper [7] uses

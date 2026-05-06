@@ -79,6 +79,10 @@ void SimpleLoRaApp::initialize(int stage)
         // ADRopt+FEC: optional inter-repetition delay (.ned default 0).
         nbTransRepetitionDelay = par("nbTransRepetitionDelay").doubleValue();
 
+        // EU868 multi-channel hopping
+        numberOfChannels = par("numberOfChannels");
+        baseCF = units::values::Hz(par("initialLoRaCF").doubleValue());
+
         sfVector.setName("SF Vector");
         tpVector.setName("TP Vector");
         crVector.setName("CR Vector");
@@ -218,6 +222,8 @@ bool SimpleLoRaApp::handleOperationStage(LifecycleOperation *operation, IDoneCal
 
 void SimpleLoRaApp::sendJoinRequest()
 {
+    randomizeChannel();
+
     auto pktRequest = new Packet("DataFrame");
     pktRequest->setKind(DATA);
 
@@ -308,6 +314,14 @@ void SimpleLoRaApp::setCF(units::values::Hz CF) {
 
 units::values::Hz SimpleLoRaApp::getCF() {
     return loRaRadio->loRaCF;
+}
+
+void SimpleLoRaApp::randomizeChannel() {
+    if (numberOfChannels > 1) {
+        // EU868 mandatory channels: 868.1, 868.3, 868.5 MHz (200 kHz spacing)
+        int ch = intuniform(0, numberOfChannels - 1);
+        setCF(units::values::Hz(baseCF.get() + ch * 200000.0));
+    }
 }
 
 void SimpleLoRaApp::setBW(units::values::Hz BW) {

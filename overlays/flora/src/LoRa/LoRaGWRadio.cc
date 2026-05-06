@@ -17,6 +17,7 @@
 #include "LoRaPhy/LoRaMedium.h"
 #include "LoRaPhy/LoRaPhyPreamble_m.h"
 #include "inet/physicallayer/wireless/common/contract/packetlevel/SignalTag_m.h"
+#include "inet/common/packet/chunk/Chunk.h"
 
 
 namespace flora {
@@ -28,6 +29,9 @@ void LoRaGWRadio::initialize(int stage)
     FlatRadioBase::initialize(stage);
     iAmGateway = par("iAmGateway").boolValue();
     if (stage == INITSTAGE_LAST) {
+        // Allow implicit chunk serialization so multi-GW configs don't crash
+        // when INET's medium hands back a packet with a different header type.
+        inet::Chunk::enableImplicitChunkSerialization = true;
         setRadioMode(RADIO_MODE_TRANSCEIVER);
         LoRaGWRadioReceptionStarted = registerSignal("LoRaGWRadioReceptionStarted");
         LoRaGWRadioReceptionFinishedCorrect = registerSignal("LoRaGWRadioReceptionFinishedCorrect");

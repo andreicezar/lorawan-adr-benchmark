@@ -39,6 +39,12 @@ module LoRaMac extends CsmaCaMac
         bool useAckEnabled = default(false);
         // Maximum number of retries for a confirmed uplink before giving up.
         int maxRetry = default(8);
+        // EU868 multi-channel hopping at the MAC layer. When > 1, every PHY
+        // transmission (including NbTrans repetitions) re-picks a CF from
+        // {baseCF, baseCF+200kHz, ..., baseCF+(N-1)*200kHz}. Mirrors ns-3's
+        // GetRandomChannelForTx() called from SendToPhy.
+        int numberOfChannels = default(1);
+        double baseCF @unit(Hz) = default(868MHz);
     gates:
         input upperMgmtIn;
         output upperMgmtOut;

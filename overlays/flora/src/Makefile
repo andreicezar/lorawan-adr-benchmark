@@ -2,7 +2,7 @@
 # OMNeT++/OMNEST Makefile for $(LIB_PREFIX)flora
 #
 # This file was generated with the command:
-#  opp_makemake --make-so -f --deep -o flora -O out -KINET4_4_PROJ=../../inet4.4 -DINET_IMPORT -I. -I$$\(INET4_4_PROJ\)/src -L$$\(INET4_4_PROJ\)/src -lINET$$\(D\)
+#  opp_makemake -f --deep -O out -s -KINET4_4_PROJ=/home/andrei/dev/omnet/inet4.4 -DINET_IMPORT -I. -I$(INET4_4_PROJ)/src -L$(INET4_4_PROJ)/src -lINET$(D)
 #
 
 # Name of target to be created (-o option)
@@ -30,9 +30,11 @@ OBJS = \
     $O/LoRa/LoRaGWMac.o \
     $O/LoRa/LoRaGWRadio.o \
     $O/LoRa/LoRaMac.o \
+    $O/LoRa/LoRaMacFrameSerializer.o \
     $O/LoRa/LoRaRadio.o \
     $O/LoRa/NetworkServerApp.o \
     $O/LoRa/PacketForwarder.o \
+    $O/LoRaApp/LoRaAppPacketSerializer.o \
     $O/LoRaApp/SimpleLoRaApp.o \
     $O/LoRaEnergyModules/LoRaEnergyConsumer.o \
     $O/LoRaPhy/LoRaAnalogModel.o \
@@ -44,6 +46,7 @@ OBJS = \
     $O/LoRaPhy/LoRaModulation.o \
     $O/LoRaPhy/LoRaNeighborCache.o \
     $O/LoRaPhy/LoRaPathLossOulu.o \
+    $O/LoRaPhy/LoRaPhyPreambleSerializer.o \
     $O/LoRaPhy/LoRaReceiver.o \
     $O/LoRaPhy/LoRaReception.o \
     $O/LoRaPhy/LoRaTransmission.o \
@@ -68,7 +71,7 @@ MSGFILES = \
 SMFILES =
 
 # Other makefile variables (-K)
-INET4_4_PROJ=../../inet4.4
+INET4_4_PROJ=/home/andrei/dev/omnet/inet4.4
 
 #------------------------------------------------------------------------------
 
@@ -125,8 +128,6 @@ endif
 
 #------------------------------------------------------------------------------
 # User-supplied makefile fragment(s)
--include makefrag
-
 #------------------------------------------------------------------------------
 
 # Main target
