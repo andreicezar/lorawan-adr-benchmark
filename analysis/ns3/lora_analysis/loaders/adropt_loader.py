@@ -3,6 +3,7 @@ Loader for ADRopt scenario.
 
 Expected CSV columns (written by scratch/adropt/adropt.cc):
   nDevices, nGateways, distance_m, initialSF, initialTP, simTime_s,
+  fadingModel, rayleighDopplerHz, rayleighOscillators, adrType,
   fec, fecRedundancy, fecWindow, perMax, historyRange,
   mac_sent, mac_received, plr, der_extr, der_err, fec_recovered
 """
@@ -88,6 +89,12 @@ class AdroptLoader:
             combined["fec"] = combined["fec"].astype(str).str.lower().map(
                 {"true": True, "false": False, "1": True, "0": False}
             ).fillna(False)
+
+        # Normalise adrType: default to ADRopt if column missing (legacy data)
+        if "adrType" not in combined.columns:
+            combined["adrType"] = "ns3::AdrOptComponent"
+        else:
+            combined["adrType"] = combined["adrType"].astype(str).str.strip()
 
         self._df = combined
         return combined

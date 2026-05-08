@@ -2,7 +2,7 @@
 # OMNeT++/OMNEST Makefile for $(LIB_PREFIX)flora
 #
 # This file was generated with the command:
-#  opp_makemake -f --deep -O out -s -KINET4_4_PROJ=/home/andrei/dev/omnet/inet4.4 -DINET_IMPORT -I. -I$(INET4_4_PROJ)/src -L$(INET4_4_PROJ)/src -lINET$(D)
+#  opp_makemake --make-so -f --deep -o flora -O out -KINET4_4_PROJ=../../inet4.4 -DINET_IMPORT -I. -I$$\(INET4_4_PROJ\)/src -L$$\(INET4_4_PROJ\)/src -lINET$$\(D\)
 #
 
 # Name of target to be created (-o option)
@@ -71,7 +71,7 @@ MSGFILES = \
 SMFILES =
 
 # Other makefile variables (-K)
-INET4_4_PROJ=/home/andrei/dev/omnet/inet4.4
+INET4_4_PROJ=../../inet4.4
 
 #------------------------------------------------------------------------------
 
@@ -128,6 +128,8 @@ endif
 
 #------------------------------------------------------------------------------
 # User-supplied makefile fragment(s)
+-include makefrag
+
 #------------------------------------------------------------------------------
 
 # Main target
