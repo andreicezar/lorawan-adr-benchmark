@@ -131,6 +131,18 @@ class LoRaOptions
  *     int msgType \@enum(AppPacketType);
  *     int sampleMeasurement;
  *     LoRaOptions options;
+ * 
+ *     // --- FEC header fields (inter-packet FEC, paper [7]) ---
+ *     // fecType: 0 = SOURCE, 1 = CODED. Default SOURCE.
+ *     int fecType = 0;
+ *     // Base FCnt of the sliding window this frame belongs to.
+ *     uint16_t fecBaseFcnt = 0;
+ *     // Window size K (number of source packets in the combination).
+ *     int fecWindowSize = 1;
+ *     // Coefficient bitmap: bit i set => source baseFcnt+i participates.
+ *     uint32_t fecCoefBitmap = 1;
+ *     // Payload bytes for FEC (source or coded). Variable-length.
+ *     uint8_t fecPayload[];
  * }
  * </pre>
  */
@@ -140,6 +152,12 @@ class LoRaAppPacket : public ::inet::FieldsChunk
     int msgType = 0;
     int sampleMeasurement = 0;
     LoRaOptions options;
+    int fecType = 0;
+    uint16_t fecBaseFcnt = 0;
+    int fecWindowSize = 1;
+    uint32_t fecCoefBitmap = 1;
+    uint8_t *fecPayload = nullptr;
+    size_t fecPayload_arraysize = 0;
 
   private:
     void copy(const LoRaAppPacket& other);
@@ -165,6 +183,27 @@ class LoRaAppPacket : public ::inet::FieldsChunk
     virtual const LoRaOptions& getOptions() const;
     virtual LoRaOptions& getOptionsForUpdate() { handleChange();return const_cast<LoRaOptions&>(const_cast<LoRaAppPacket*>(this)->getOptions());}
     virtual void setOptions(const LoRaOptions& options);
+
+    virtual int getFecType() const;
+    virtual void setFecType(int fecType);
+
+    virtual uint16_t getFecBaseFcnt() const;
+    virtual void setFecBaseFcnt(uint16_t fecBaseFcnt);
+
+    virtual int getFecWindowSize() const;
+    virtual void setFecWindowSize(int fecWindowSize);
+
+    virtual uint32_t getFecCoefBitmap() const;
+    virtual void setFecCoefBitmap(uint32_t fecCoefBitmap);
+
+    virtual void setFecPayloadArraySize(size_t size);
+    virtual size_t getFecPayloadArraySize() const;
+    virtual uint8_t getFecPayload(size_t k) const;
+    virtual void setFecPayload(size_t k, uint8_t fecPayload);
+    virtual void insertFecPayload(size_t k, uint8_t fecPayload);
+    [[deprecated]] void insertFecPayload(uint8_t fecPayload) {appendFecPayload(fecPayload);}
+    virtual void appendFecPayload(uint8_t fecPayload);
+    virtual void eraseFecPayload(size_t k);
 };
 
 inline void doParsimPacking(omnetpp::cCommBuffer *b, const LoRaAppPacket& obj) {obj.parsimPack(b);}

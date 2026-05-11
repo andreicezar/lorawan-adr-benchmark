@@ -82,7 +82,7 @@ Configuration:
     parser.add_argument(
         "--scenario", "-s",
         type=str,
-        choices=["base", "collision", "capture", "adropt", "auto"],
+        choices=["base", "collision", "capture", "adropt", "adrttn", "auto"],
         default="auto",
         help="Simulation scenario type (default: auto-detect)"
     )
@@ -97,7 +97,7 @@ Configuration:
     parser.add_argument(
         "--profile", "-p",
         type=str,
-        choices=["minimal", "standard", "full"],
+        choices=["minimal", "standard", "full", "adropt"],
         default="standard",
         help="Output profile - controls how many plots are generated (default: standard)"
     )

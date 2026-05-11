@@ -27,6 +27,8 @@ O = $(PROJECT_OUTPUT_DIR)/$(CONFIGNAME)/$(PROJECTRELATIVE_PATH)
 
 # Object files for local .cc, .msg and .sm files
 OBJS = \
+    $O/LoRa/FecDecoder.o \
+    $O/LoRa/Gf256.o \
     $O/LoRa/LoRaGWMac.o \
     $O/LoRa/LoRaGWRadio.o \
     $O/LoRa/LoRaMac.o \

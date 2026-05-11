@@ -18,6 +18,8 @@
 #include "../LoRa/LoRaTagInfo_m.h"
 #include "../LoRa/LoRaMacFrame_m.h"   // for MType enum (CONF_DATA_UP etc.)
 #include "inet/common/packet/Packet.h"
+#include "../LoRa/Gf256.h"
+#include "../LoRa/FecDecoder.h"        // for FecDecoder::deriveCoefficients / MAX_WINDOW
 
 
 namespace flora {
@@ -87,6 +89,16 @@ void SimpleLoRaApp::initialize(int stage)
         tpVector.setName("TP Vector");
         crVector.setName("CR Vector");
         nbTransVector.setName("NbTrans Vector");
+
+        // FEC encoder parameters
+        fecEnabled = par("enableFecEncoder").boolValue();
+        if (fecEnabled) {
+            fecWindowSize = par("fecWindowSize");
+            fecRedundancy = par("fecRedundancy");
+            fecPayloadSize = par("fecPayloadSize");
+            fecNextSeq = 0;
+            fecSinceLastCoded = 0;
+        }
     }
 }
 
@@ -224,7 +236,21 @@ void SimpleLoRaApp::sendJoinRequest()
 {
     randomizeChannel();
 
-    auto pktRequest = new Packet("DataFrame");
+    if (fecEnabled) {
+        // FEC encoder: alternate between SOURCE and CODED frames.
+        bool codedTurn = (fecRedundancy > 1) &&
+                         (fecSinceLastCoded >= (uint32_t)(fecRedundancy - 1)) &&
+                         (fecWindow.size() >= 2);
+        if (codedTurn) {
+            sendFecCodedFrame();
+            fecSinceLastCoded = 0;
+        } else {
+            sendFecSourceFrame();
+            fecSinceLastCoded++;
+        }
+    } else {
+        // Original non-FEC path.
+        auto pktRequest = new Packet("DataFrame");
     pktRequest->setKind(DATA);
 
     auto payload = makeShared<LoRaAppPacket>();
@@ -283,6 +309,7 @@ void SimpleLoRaApp::sendJoinRequest()
             increaseSFIfPossible();
         }
     }
+    } // end non-FEC else block
     emit(LoRa_AppPacketSent, getSF());
 }
 
@@ -338,6 +365,105 @@ void SimpleLoRaApp::setCR(int CR) {
 
 int SimpleLoRaApp::getCR() {
     return loRaRadio->loRaCR;
+}
+
+// =====================================================================
+// FEC encoder methods (inter-packet FEC, paper [7]).
+// =====================================================================
+
+void SimpleLoRaApp::sendFecSourceFrame()
+{
+    FecSourcePacket sp;
+    sp.seq = fecNextSeq++;
+    sp.payload.resize(fecPayloadSize);
+    // Deterministic payload so the decoder can verify recovery.
+    for (int i = 0; i < fecPayloadSize; ++i)
+        sp.payload[i] = static_cast<uint8_t>((sp.seq * 0x9E3779B1u + i) & 0xFF);
+
+    sendFecPacket(0 /*SOURCE*/, sp.seq, 1, 0x1, sp.payload);
+
+    fecWindow.push_back(std::move(sp));
+    if ((int)fecWindow.size() > fecWindowSize)
+        fecWindow.pop_front();
+}
+
+void SimpleLoRaApp::sendFecCodedFrame()
+{
+    const uint16_t baseSeq = fecWindow.front().seq;
+    const uint8_t k = static_cast<uint8_t>(fecWindow.size());
+
+    uint32_t bitmap = 0;
+    for (uint8_t i = 0; i < k; ++i)
+        bitmap |= (1u << i);
+
+    std::vector<uint8_t> coefs;
+    FecDecoder::deriveCoefficients(baseSeq, bitmap, coefs);
+
+    std::vector<uint8_t> combined(fecPayloadSize, 0);
+    for (uint8_t i = 0; i < k; ++i) {
+        if (((bitmap >> i) & 1u) == 0) continue;
+        Gf256::AddScaled(combined.data(), fecWindow[i].payload.data(),
+                         coefs[i], fecPayloadSize);
+    }
+
+    sendFecPacket(1 /*CODED*/, baseSeq, k, bitmap, combined);
+}
+
+void SimpleLoRaApp::sendFecPacket(int fecType, uint16_t baseFcnt, int windowSz,
+                                  uint32_t bitmap, const std::vector<uint8_t>& payload)
+{
+    auto pkt = new Packet("DataFrame");
+    pkt->setKind(DATA);
+
+    auto appPkt = makeShared<LoRaAppPacket>();
+    // Chunk length = FEC header metadata (8 B) + payload.
+    appPkt->setChunkLength(B(8 + fecPayloadSize));
+    appPkt->setSampleMeasurement(0);
+
+    // FEC header fields
+    appPkt->setFecType(fecType);
+    appPkt->setFecBaseFcnt(baseFcnt);
+    appPkt->setFecWindowSize(windowSz);
+    appPkt->setFecCoefBitmap(bitmap);
+    appPkt->setFecPayloadArraySize(payload.size());
+    for (size_t i = 0; i < payload.size(); ++i)
+        appPkt->setFecPayload(i, payload[i]);
+
+    if (evaluateADRinNode && sendNextPacketWithADRACKReq) {
+        auto opt = appPkt->getOptions();
+        opt.setADRACKReq(true);
+        appPkt->setOptions(opt);
+        sendNextPacketWithADRACKReq = false;
+    }
+
+    auto loraTag = pkt->addTagIfAbsent<LoRaTag>();
+    loraTag->setBandwidth(getBW());
+    loraTag->setCenterFrequency(getCF());
+    loraTag->setSpreadFactor(getSF());
+    loraTag->setCodeRendundance(getCR());
+    loraTag->setPower(mW(math::dBmW2mW(getTP())));
+    loraTag->setMType(par("confirmedData").boolValue() ? CONF_DATA_UP : UCONF_DATA_UP);
+    loraTag->setNbTrans(nbTrans);
+
+    sfVector.record(getSF());
+    tpVector.record(getTP());
+    crVector.record(getCR());
+    nbTransVector.record(nbTrans);
+
+    pkt->insertAtBack(appPkt);
+    send(pkt, "socketOut");
+
+    if (evaluateADRinNode) {
+        ADR_ACK_CNT++;
+        if (ADR_ACK_CNT == ADR_ACK_LIMIT) sendNextPacketWithADRACKReq = true;
+        if (ADR_ACK_CNT >= ADR_ACK_LIMIT + ADR_ACK_DELAY) {
+            ADR_ACK_CNT = 0;
+            increaseSFIfPossible();
+        }
+    }
+
+    EV << "[FEC] sent " << (fecType == 0 ? "SOURCE" : "CODED")
+       << " base=" << baseFcnt << " K=" << windowSz << endl;
 }
 
 } //end namespace inet

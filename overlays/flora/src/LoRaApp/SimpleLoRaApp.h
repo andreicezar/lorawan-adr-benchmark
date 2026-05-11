@@ -26,6 +26,10 @@
 #include "LoRa/LoRaMacControlInfo_m.h"
 #include "LoRa/LoRaRadio.h"
 
+#include <cstdint>
+#include <deque>
+#include <vector>
+
 using namespace omnetpp;
 using namespace inet;
 
@@ -121,6 +125,26 @@ class SimpleLoRaApp : public cSimpleModule, public ILifecycle
         SimpleLoRaApp() {}
         simsignal_t LoRa_AppPacketSent;
 
+    // --- Inter-packet FEC encoder state (paper [7]) ---
+    protected:
+        bool fecEnabled = false;
+        int fecWindowSize = 32;
+        int fecRedundancy = 2;
+        int fecPayloadSize = 15;
+
+        struct FecSourcePacket {
+            uint16_t seq;
+            std::vector<uint8_t> payload;
+        };
+        std::deque<FecSourcePacket> fecWindow;
+        uint16_t fecNextSeq = 0;
+        uint32_t fecSinceLastCoded = 0;
+
+        void sendFecSourceFrame();
+        void sendFecCodedFrame();
+        // Build and send a LoRa packet carrying FEC header fields.
+        void sendFecPacket(int fecType, uint16_t baseFcnt, int windowSz,
+                           uint32_t bitmap, const std::vector<uint8_t>& payload);
 };
 
 }

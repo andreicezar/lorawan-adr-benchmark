@@ -40,6 +40,7 @@ simple NetworkServerApp like IApp
     double adroptMaxTxPowerDbm = default(14);      // FLORA's TX power ceiling
     double adroptTxPowerStepDbm = default(2);      // dB between enumerated PTx values
     bool adroptAllowTxPowerReduction = default(true);
+    bool adroptOptimizeTxPower = default(false);    // paper uses constant PTx; set true to search over TP
 
     // ====================================================================
     // ADRopt+FEC integration parameters (ported from ns-3 LoRaWAN ADRopt).
@@ -89,8 +90,14 @@ simple NetworkServerApp like IApp
     //                       (received + redundancy*generationSize) >= generationSize.
     //                       This drives the *DER-after-FEC* statistic only;
     //                       it does not retransmit anything.
+    // "gf256"             — full GF(256) Gaussian elimination decoder, ported
+    //                       from ns-3 lorawan/model/fec-decoder-component.cc.
+    //                       Ingests SOURCE and CODED frames from the FEC encoder
+    //                       at the end-device and recovers lost sources via
+    //                       linear algebra over GF(256). Requires the end-device
+    //                       to use enableFecEncoder=true in SimpleLoRaApp.
     // "off"               — no FEC bookkeeping. Equivalent to enableFEC=false.
-    string fecMode = default("logicalGeneration");
+    string fecMode = default("gf256");
     int fecGenerationSize = default(128);
     double fecRedundancyRatio = default(0.30);
 

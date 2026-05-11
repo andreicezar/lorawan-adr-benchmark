@@ -9,7 +9,7 @@ import matplotlib.image as mpimg
 from PIL import Image
 import os
 
-DOCS_DIR = "/home/andrei/development/lorawan-benchmarking-docs/plots"
+DOCS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plots")
 
 # Quality settings
 DPI = 300  # High DPI for print quality

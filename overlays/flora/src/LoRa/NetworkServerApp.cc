@@ -77,6 +77,7 @@ void NetworkServerApp::initialize(int stage)
         adroptMaxTxPowerDbm = par("adroptMaxTxPowerDbm");
         adroptTxPowerStepDbm = par("adroptTxPowerStepDbm");
         adroptAllowTxPowerReduction = par("adroptAllowTxPowerReduction");
+        adroptOptimizeTxPower = par("adroptOptimizeTxPower");
 
         // ADRopt+FEC parameters (new aliases). When enableADRopt=true these
         // override the legacy values; otherwise they have no effect.
@@ -108,6 +109,25 @@ void NetworkServerApp::initialize(int stage)
                << " (FEC=" << (enableFEC ? "on" : "off") << ")"
                << " TxPower=[" << adroptMinTxPowerDbm << ".." << adroptMaxTxPowerDbm << "]dBm"
                << " NbTrans=[" << adrOptMinNbTrans << ".." << adrOptMaxNbTrans << "]" << endl;
+        }
+
+        // Instantiate GF(256) FEC decoder if requested.
+        if (enableFEC && fecMode == "gf256") {
+            fecDecoder = std::make_unique<FecDecoder>(256);
+            fecDecoder->setRecoveryCallback(
+                [this](int deviceIndex, uint16_t seq, const std::vector<uint8_t>& payload) {
+                    fecGf256RecoveredCount[deviceIndex]++;
+                    if (simTime() >= getSimulation()->getWarmupPeriod()) {
+                        if (deviceIndex >= 0 && deviceIndex < (int)knownNodes.size()) {
+                            trace_fec_recovered_addr.record(
+                                knownNodes[deviceIndex].srcAddr.getInt());
+                        }
+                        trace_fec_recovered_count.record(seq);
+                    }
+                    EV << "[FEC-GF256] recovered deviceIdx=" << deviceIndex
+                       << " seq=" << seq << endl;
+                });
+            EV << "[FEC] GF(256) decoder initialized." << endl;
         }
 
         receivedRSSI.setName("Received RSSI");
@@ -209,6 +229,21 @@ void NetworkServerApp::finish()
                      double(fecTotalSourcesRecoveredWithFec) / double(fecTotalSourcesExpected));
     } else {
         recordScalar("LoRa_NS_DER_after_FEC", 0.0);
+    }
+
+    // GF(256) decoder stats (when fecMode == "gf256").
+    if (enableFEC && fecMode == "gf256" && fecDecoder) {
+        int totalGf256Recovered = 0;
+        for (auto& kv : fecGf256RecoveredCount)
+            totalGf256Recovered += kv.second;
+        recordScalar("FEC_gf256_total_recovered", totalGf256Recovered);
+        if (counterOfSentPacketsFromNodes > 0) {
+            // Delivery rate after FEC = (unique received + FEC recovered) / total sent
+            double derAfterFecGf256 = std::min(1.0,
+                double(counterUniqueReceivedPackets + totalGf256Recovered)
+                / double(counterOfSentPacketsFromNodes));
+            recordScalar("LoRa_NS_DER_after_FEC_gf256", derAfterFecGf256);
+        }
     }
 
     while(!receivedPackets.empty()) {
@@ -447,6 +482,49 @@ void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
         }
         if (matchedNodeIndex >= 0) {
             updateFecGeneration(matchedNodeIndex, frame->getSequenceNumber());
+        }
+    }
+
+    // GF(256) FEC decoder: ingest SOURCE or CODED frames.
+    if (enableFEC && fecMode == "gf256" && fecDecoder)
+    {
+        if (matchedNodeIndex < 0) {
+            for (uint k = 0; k < knownNodes.size(); ++k) {
+                if (knownNodes[k].srcAddr == frame->getTransmitterAddress()) {
+                    matchedNodeIndex = (int)k;
+                    break;
+                }
+            }
+        }
+        if (matchedNodeIndex >= 0) {
+            // Extract FEC fields from the app-layer packet.
+            auto pktCopy = pkt->dup();
+            pktCopy->trimFront();
+            auto macHdr = pktCopy->removeAtFront<LoRaMacFrame>();
+            if (pktCopy->getDataLength() > B(0)) {
+                auto appPkt = pktCopy->peekAtFront<LoRaAppPacket>();
+                int fecType = appPkt->getFecType();
+                uint16_t baseFcnt = appPkt->getFecBaseFcnt();
+                int winSz = appPkt->getFecWindowSize();
+                uint32_t bitmap = appPkt->getFecCoefBitmap();
+
+                // Extract payload bytes.
+                size_t payloadLen = appPkt->getFecPayloadArraySize();
+                std::vector<uint8_t> payload(payloadLen);
+                for (size_t i = 0; i < payloadLen; ++i)
+                    payload[i] = appPkt->getFecPayload(i);
+
+                if (fecType == 0) {
+                    // SOURCE frame
+                    fecDecoder->ingestSourceFrame(matchedNodeIndex, baseFcnt, payload);
+                } else {
+                    // CODED frame
+                    fecDecoder->ingestCodedFrame(matchedNodeIndex, baseFcnt,
+                                                 static_cast<uint8_t>(winSz),
+                                                 bitmap, payload);
+                }
+            }
+            delete pktCopy;
         }
     }
 
@@ -757,11 +835,19 @@ bool NetworkServerApp::evaluateADROpt(int nodeIndex,
     // Reference TX power used for snrHat — the power of the current frame.
     const double refTpDbm = currentTpDbm;
 
+    // When adroptOptimizeTxPower is false, search only at current PTx
+    // (paper: "we consider a constant PTx"). When true, search the full range.
+    std::vector<double> ptxSteps;
+    if (adroptOptimizeTxPower) {
+        for (double p = adroptMaxTxPowerDbm; p >= adroptMinTxPowerDbm - 1e-9; p -= adroptTxPowerStepDbm)
+            ptxSteps.push_back(p);
+    } else {
+        ptxSteps.push_back(refTpDbm);
+    }
+
     for (int sf = 7; sf <= 12; ++sf) {
         for (int nbTrans = adrOptMinNbTrans; nbTrans <= adrOptMaxNbTrans; ++nbTrans) {
-            for (double tp = adroptMaxTxPowerDbm;
-                 tp >= adroptMinTxPowerDbm - 1e-9;
-                 tp -= adroptTxPowerStepDbm)
+            for (double tp : ptxSteps)
             {
                 // Aggregate PER across gateways, with NbTrans repetitions.
                 double per = 1.0;

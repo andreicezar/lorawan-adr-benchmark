@@ -54,7 +54,7 @@ def export_summary_csv(
     
     # Default metrics to summarize
     if metrics is None:
-        metrics = ['der', 'plr', 'received', 'sent', 'rssi_dbm', 'snr_db']
+        metrics = ['der', 'plr', 'received', 'sent', 'rssi_dbm', 'snr_db', 'fec_recovered']
     
     # Filter to metrics that exist
     available_metrics = [m for m in metrics if m in df.columns]

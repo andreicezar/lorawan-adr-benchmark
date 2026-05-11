@@ -51,7 +51,7 @@ Examples:
     parser.add_argument(
         "-s", "--scenario",
         type=str,
-        choices=["base", "collision", "capture", "adropt"],
+        choices=["base", "collision", "capture", "adropt", "adrttn"],
         default="base",
         help="Analysis scenario (default: base)",
     )
@@ -74,7 +74,7 @@ Examples:
     parser.add_argument(
         "-p", "--profile",
         type=str,
-        choices=["minimal", "standard", "full"],
+        choices=["minimal", "standard", "full", "adropt"],
         default="standard",
         help="Analysis profile controlling output detail (default: standard)",
     )

@@ -48,4 +48,16 @@ class LoRaAppPacket extends inet::FieldsChunk {
     int msgType @enum(AppPacketType);
     int sampleMeasurement;
     LoRaOptions options;
+
+    // --- FEC header fields (inter-packet FEC, paper [7]) ---
+    // fecType: 0 = SOURCE, 1 = CODED. Default SOURCE.
+    int fecType = 0;
+    // Base FCnt of the sliding window this frame belongs to.
+    uint16_t fecBaseFcnt = 0;
+    // Window size K (number of source packets in the combination).
+    int fecWindowSize = 1;
+    // Coefficient bitmap: bit i set => source baseFcnt+i participates.
+    uint32_t fecCoefBitmap = 1;
+    // Payload bytes for FEC (source or coded). Variable-length.
+    uint8_t fecPayload[];
 }

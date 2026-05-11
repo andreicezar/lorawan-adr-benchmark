@@ -81,7 +81,7 @@ Options:
   --sim-jobs N          Parallel jobs for opp_run (default: 15)
   --analysis-jobs N     Parallel jobs for analysis (default: 15)
   --build-jobs N        Parallel jobs for make (default: nproc)
-  --profile NAME        Analyzer profile: minimal|standard|full (default: full)
+  --profile NAME        Analyzer profile: minimal|standard|full|adropt (default: full)
   --skip-build          Skip the pre-batch build
   --keep-omnet-logs     Keep per-run opp_run stdout/stderr logs
   --no-analyze          Only run+export; do not analyze
@@ -114,7 +114,9 @@ lower(){ tr '[:upper:]' '[:lower:]'; }
 
 scenario_to_ini() {
   case "$(echo "$1" | lower)" in
+    snr|snr-sweep|adropt-snr) echo "adropt_snr_sweep.ini";;
     adropt|paper|adropt-paper) echo "adropt_fec_min.ini";;
+    adrttn|adr-ttn|ttn) echo "adrttn_paper.ini";;
     base) echo "omnetpp-scenario-base.ini";;
     collision) echo "omnetpp-scenario-collision.ini";;
     capture) echo "omnetpp-scenario-capture.ini";;
@@ -329,6 +331,8 @@ deduce_analysis_scenario() {
     echo "capture"
   elif [[ "$stem" == *"adropt"* ]]; then
     echo "adropt"
+  elif [[ "$stem" == *"adrttn"* ]] || [[ "$stem" == *"adr_ttn"* ]] || [[ "$stem" == *"adr-ttn"* ]]; then
+    echo "adrttn"
   else
     echo "base"
   fi

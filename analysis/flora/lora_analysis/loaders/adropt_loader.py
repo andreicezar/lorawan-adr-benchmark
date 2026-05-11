@@ -67,31 +67,67 @@ class AdroptLoader:
         df["plr"] = 1.0 - (df["mac_received"] / df["mac_sent"]).clip(0, 1)
         df["plr"] = df["plr"].fillna(1.0)
 
-        # der_extr: fraction of EXPECTED packets actually delivered (after FEC)
-        # In FLoRa, LoRa_NS_DER_after_FEC is already this ratio.
-        # For non-FEC runs, der_extr = mac_received / mac_sent.
-        if "der_after_fec" in df.columns:
-            df["der_extr"] = df.apply(
-                lambda r: r["der_after_fec"] if (r["fec"] and pd.notna(r["der_after_fec"]))
-                else (r["mac_received"] / r["mac_sent"] if r["mac_sent"] > 0 else 0.0),
-                axis=1,
-            )
-        else:
-            df["der_extr"] = (df["mac_received"] / df["mac_sent"]).clip(0, 1).fillna(0)
+        # Compute source_sent: application-layer source packets before FEC
+        # encoding.  mac_sent includes FEC redundancy packets; the correct
+        # denominator for the FEC-adjusted delivery ratio is source_sent (A4/A6).
+        # source_sent = mac_sent * fecWindow / (fecWindow + fecRedundancy)
+        def _compute_source_sent(r):
+            fw = r.get("fecWindow")
+            fr = r.get("fecRedundancy")
+            if r["fec"] and fw and fr and fw > 0 and fr > 0:
+                return int(r["mac_sent"] * fw / (fw + fr))
+            return r["mac_sent"]
+
+        df["source_sent"] = df.apply(_compute_source_sent, axis=1)
+
+        # der_extr: fraction of source packets actually delivered (after FEC).
+        # When FEC is active the denominator must be source_sent (application-
+        # layer packets), not mac_sent (which includes redundancy).
+        def _compute_der_extr(r):
+            if r["mac_sent"] <= 0:
+                return 0.0
+            if r["fec"] and r.get("fec_recovered", 0) > 0:
+                denom = r.get("source_sent", r["mac_sent"])
+                if denom <= 0:
+                    denom = r["mac_sent"]
+                return min(1.0, (r["mac_received"] + r["fec_recovered"]) / denom)
+            # No FEC or no recovery: raw delivery ratio
+            return r["mac_received"] / r["mac_sent"]
+
+        df["der_extr"] = df.apply(_compute_der_extr, axis=1).clip(0, 1)
 
         df["der_err"] = 1.0 - df["der_extr"]
 
         # Normalise types
-        for col in ("nDevices", "nGateways", "mac_sent", "mac_received", "fec_recovered"):
+        for col in ("nDevices", "nGateways", "mac_sent", "mac_received", "fec_recovered",
+                    "source_sent", "fecWindow", "fecRedundancy"):
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
 
-        for col in ("simHours", "perMax", "plr", "der_extr", "der_err", "der_after_fec"):
+        for col in ("simHours", "perMax", "plr", "der_extr", "der_err", "der_after_fec", "der_after_fec_gf256"):
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce")
 
         if "fec" in df.columns:
             df["fec"] = df["fec"].astype(bool)
+
+        # Canonical adr_type column: short lowercase label (T4)
+        _adr_map = {"adropt": "adropt", "adrttn": "adrttn", "adr_ttn": "adrttn", "max": "adrttn"}
+        if "adrMethod" in df.columns:
+            mapped = (
+                df["adrMethod"]
+                .astype(str)
+                .str.replace('"', '', regex=False)
+                .str.strip()
+                .str.lower()
+                .map(_adr_map)
+            )
+            unmapped = df.loc[mapped.isna() & df["adrMethod"].notna(), "adrMethod"].unique()
+            if len(unmapped):
+                print(f"[adropt_loader] WARNING: unmapped adr_type values defaulting to 'adropt': {unmapped.tolist()}")
+            df["adr_type"] = mapped.fillna("adropt")
+        else:
+            df["adr_type"] = "adropt"
 
         self._df = df
         return df
@@ -123,8 +159,21 @@ class AdroptLoader:
             ngw = _safe_int(itervars.get("ngw"))
             sim_hours = _safe_float(itervars.get("simHours"))
             per_max = _safe_float(itervars.get("perMax"))
+            snr_db = _safe_float(itervars.get("snrDb"))
             fec_str = itervars.get("fec", "false").lower()
             fec = fec_str in ("true", "1")
+            adr_method = str(itervars.get("adrMethod", "ADRopt")).strip()
+
+            # Extract FEC parameters from config entries (A6)
+            config_entries = run_data.get("config", {})
+            fec_window = None
+            fec_redundancy = None
+            if isinstance(config_entries, dict):
+                for ck, cv in config_entries.items():
+                    if ck.endswith(".fecWindowSize"):
+                        fec_window = _safe_int(str(cv).strip().rstrip("Bb"))
+                    elif ck.endswith(".fecRedundancy") and "Ratio" not in ck:
+                        fec_redundancy = _safe_int(str(cv).strip())
 
             # Extract scalars from networkServer.app[0]
             ns_scalars = [s for s in scalars
@@ -138,6 +187,14 @@ class AdroptLoader:
             fec_recovered = _find_scalar(ns_scalars, "FEC_total_sources_recovered_with_fec")
             der_after_fec = _find_scalar(ns_scalars, "LoRa_NS_DER_after_FEC")
             ns_der = _find_scalar(ns_scalars, "LoRa_NS_DER")
+
+            # GF(256) FEC scalars — prefer over logicalGeneration when available
+            fec_gf256_recovered = _find_scalar(ns_scalars, "FEC_gf256_total_recovered")
+            if fec_gf256_recovered is not None and fec_gf256_recovered > 0:
+                fec_recovered = fec_gf256_recovered
+
+            # GF(256) DER scalar (T12)
+            der_after_fec_gf256 = _find_scalar(ns_scalars, "LoRa_NS_DER_after_FEC_gf256")
 
             # Sum sentPackets across all loRaNodes[*].app[0]
             mac_sent = 0
@@ -169,11 +226,16 @@ class AdroptLoader:
                 "nGateways": ngw,
                 "simHours": sim_hours,
                 "perMax": per_max,
+                "snrDb": snr_db,
                 "fec": fec,
+                "adrMethod": adr_method,
                 "mac_sent": mac_sent,
                 "mac_received": mac_received,
                 "fec_recovered": int(fec_recovered) if fec_recovered is not None else 0,
+                "fecWindow": fec_window,
+                "fecRedundancy": fec_redundancy,
                 "der_after_fec": der_after_fec,
+                "der_after_fec_gf256": der_after_fec_gf256,
                 "ns_der": ns_der,
                 "source_file": path.name,
             }

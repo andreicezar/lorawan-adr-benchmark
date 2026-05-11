@@ -32,6 +32,9 @@
 #include <deque>
 #include <map>
 #include <set>
+#include <memory>
+
+#include "FecDecoder.h"
 
 namespace flora {
 
@@ -169,6 +172,7 @@ class NetworkServerApp : public cSimpleModule, cListener
     double adroptMaxTxPowerDbm = 14.0;
     double adroptTxPowerStepDbm = 2.0;
     bool adroptAllowTxPowerReduction = true;
+    bool adroptOptimizeTxPower = false;
 
     // --- ADRopt+FEC parameters (Phase 0). Non-prefixed legacy names above
     //     remain authoritative when enableADRopt=false. When enableADRopt=true
@@ -188,6 +192,11 @@ class NetworkServerApp : public cSimpleModule, cListener
     int fecTotalSourcesReceivedRaw = 0;
     int fecTotalSourcesRecoveredWithFec = 0;
     int fecGenerationsClosed = 0;
+
+    // GF(256) FEC decoder (used when fecMode == "gf256").
+    std::unique_ptr<FecDecoder> fecDecoder;
+    // Per-device counters updated by the GF(256) decoder callback.
+    std::map<int, int> fecGf256RecoveredCount;
 
     cHistogram receivedRSSI;
   public:

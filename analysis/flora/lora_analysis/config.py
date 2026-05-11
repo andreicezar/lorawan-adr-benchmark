@@ -26,6 +26,7 @@ class Scenario(Enum):
     COLLISION = auto()  # 2 EDs, same SF/TP (interference analysis)
     CAPTURE = auto()    # 2 EDs, different SF/TP (capture effect exploitation)
     ADROPT = auto()     # N EDs → K GWs, ADRopt + optional inter-packet FEC
+    ADRTTN = auto()     # N EDs → K GWs, legacy TTN ADR baseline (no FEC)
 
 
 class Profile(Enum):
@@ -33,6 +34,7 @@ class Profile(Enum):
     MINIMAL = auto()    # Few essential plots (2-3 files)
     STANDARD = auto()   # Default set (~10 files)
     FULL = auto()       # All plots + per-TP breakdowns (20+ files)
+    ADROPT = auto()     # Paper figures only (DER/PLR vs GW, FEC comparisons)
 
 
 # =============================================================================
@@ -67,6 +69,24 @@ TOA_MS: Dict[int, int] = {
     10: 289,
     11: 578,
     12: 1318,
+}
+
+# Time on Air [ms] for 15-byte payload (no-FEC baseline, EU868 125kHz BW)
+TOA_MS_15B: Dict[int, int] = {
+    7: 26,
+    8: 46,
+    9: 82,
+    10: 165,
+    11: 329,
+    12: 659,
+}
+
+# Coutaud et al. WiMob 2020 reference data — single source of truth (T9)
+COUTAUD_REFERENCE: Dict[str, Dict[int, float]] = {
+    "fig3_der_adropt": {1: 0.0520, 2: 0.0125, 4: 0.0042, 8: 0.0018},
+    "fig3_der_adrttn": {1: 0.0780, 2: 0.0310, 4: 0.0095, 8: 0.0048},
+    "fig4_plr_adropt": {1: 0.0480, 2: 0.0108, 4: 0.0035, 8: 0.0012},
+    "fig4_plr_adrttn": {1: 0.0720, 2: 0.0285, 4: 0.0082, 8: 0.0040},
 }
 
 # Capture effect threshold [dB] - minimum RSSI difference for capture

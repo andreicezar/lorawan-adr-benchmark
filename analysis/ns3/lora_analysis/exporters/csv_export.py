@@ -26,6 +26,9 @@ def export_summary_csv(df: pd.DataFrame, output_path: Path,
     # Standard aggregation columns
     agg_dict = {}
     
+    if 'fec_recovered' in df.columns:
+        agg_dict['fec_recovered'] = 'sum'
+    
     if 'sent' in df.columns:
         agg_dict['sent'] = 'sum'
     if 'received' in df.columns:

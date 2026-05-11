@@ -18,7 +18,15 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+
+
+def _safe_yerr(std_series):
+    """Return None when all std values are NaN (single-run data) to suppress misleading error bars (T8)."""
+    if std_series.isna().all():
+        return None
+    return std_series.fillna(0)
 
 
 # =============================================================================
@@ -41,15 +49,11 @@ COLORS_FEC = {"no_fec": "C0", "fec": "C1"}
 MARKERS_FEC = {"no_fec": "o", "fec": "s"}
 
 
-# =============================================================================
-# REFERENCE DATA — Coutaud et al., WiMob 2020 (digitized from paper figures)
-# =============================================================================
-COUTAUD_REFERENCE = {
-    "fig3_der_adropt": {1: 0.0520, 2: 0.0125, 4: 0.0042, 8: 0.0018},
-    "fig3_der_adrttn": {1: 0.0780, 2: 0.0310, 4: 0.0095, 8: 0.0048},
-    "fig4_plr_adropt": {1: 0.0480, 2: 0.0108, 4: 0.0035, 8: 0.0012},
-    "fig4_plr_adrttn": {1: 0.0720, 2: 0.0285, 4: 0.0082, 8: 0.0040},
-}
+# Import Coutaud reference data from shared config (T9)
+try:
+    from .config import COUTAUD_REFERENCE
+except ImportError:
+    from lora_analysis.config import COUTAUD_REFERENCE
 
 
 # =============================================================================
@@ -68,10 +72,21 @@ def _add_coutaud_overlay(ax, ref_keys):
 
 
 def _adr_label(adr_type: str) -> str:
-    """Convert ns-3 ADR type string to short label."""
-    if "AdrOpt" in adr_type:
+    """Convert ADR type string to short label."""
+    low = adr_type.lower()
+    if "adropt" in low or "opt" in low:
         return "adropt"
     return "adrttn"
+
+
+def _ensure_adr_type(df):
+    """Ensure canonical 'adr_type' column exists (T4 backward compat)."""
+    if "adr_type" not in df.columns:
+        if "adrType" in df.columns:
+            df["adr_type"] = df["adrType"].apply(_adr_label)
+        else:
+            return False
+    return True
 
 
 # =============================================================================
@@ -79,7 +94,7 @@ def _adr_label(adr_type: str) -> str:
 # =============================================================================
 def plot_fig3_der_comparison(df, output_dir: Path):
     """Paper Figure 3: DER vs gateways, ADRopt vs ADR-TTN."""
-    if "adrType" not in df.columns:
+    if not _ensure_adr_type(df):
         return
 
     # Use 24h, perMax=0.3, no FEC (matching paper config)
@@ -91,12 +106,12 @@ def plot_fig3_der_comparison(df, output_dir: Path):
 
     fig, ax = plt.subplots()
 
-    for adr_type in sorted(sub["adrType"].unique()):
-        key = _adr_label(adr_type)
-        adr_data = sub[sub["adrType"] == adr_type]
+    for adr_val in sorted(sub["adr_type"].unique()):
+        key = adr_val
+        adr_data = sub[sub["adr_type"] == adr_val]
         gw_agg = adr_data.groupby("nGateways")["der_err"].agg(["mean", "std"]).reset_index()
         ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
-                    yerr=gw_agg["std"],
+                    yerr=_safe_yerr(gw_agg["std"]),
                     marker=MARKERS_ADR[key], color=COLORS_ADR[key],
                     label=LABEL_ADR[key], capsize=3, linewidth=2, markersize=7)
 
@@ -121,7 +136,7 @@ def plot_fig3_der_comparison(df, output_dir: Path):
 # =============================================================================
 def plot_fig4_plr_comparison(df, output_dir: Path):
     """Paper Figure 4: PLR vs gateways, ADRopt vs ADR-TTN."""
-    if "adrType" not in df.columns:
+    if not _ensure_adr_type(df):
         return
 
     sub = df[(df["simTime_s"] == 86400) & (df["perMax"] == 0.3) & (df["fec"] == False)]
@@ -132,12 +147,12 @@ def plot_fig4_plr_comparison(df, output_dir: Path):
 
     fig, ax = plt.subplots()
 
-    for adr_type in sorted(sub["adrType"].unique()):
-        key = _adr_label(adr_type)
-        adr_data = sub[sub["adrType"] == adr_type]
+    for adr_val in sorted(sub["adr_type"].unique()):
+        key = adr_val
+        adr_data = sub[sub["adr_type"] == adr_val]
         gw_agg = adr_data.groupby("nGateways")["plr"].agg(["mean", "std"]).reset_index()
         ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
-                    yerr=gw_agg["std"],
+                    yerr=_safe_yerr(gw_agg["std"]),
                     marker=MARKERS_ADR[key], color=COLORS_ADR[key],
                     label=LABEL_ADR[key], capsize=3, linewidth=2, markersize=7)
 
@@ -161,9 +176,9 @@ def plot_fig4_plr_comparison(df, output_dir: Path):
 # =============================================================================
 def plot_der_err_vs_gateways_fec(df, output_dir: Path):
     """DER_err vs gateways comparing FEC on/off."""
-    sub = df[(df["simTime_s"] == 86400) & (df["perMax"] == 0.3)]
-    if sub.empty:
-        sub = df[df["perMax"] == 0.3]
+    # Don't filter on perMax: FEC-on and FEC-off sweeps may use different
+    # perMax values (e.g. 0.3 vs 0.01), and we want both in the comparison.
+    sub = df[df["simTime_s"] == 86400] if "simTime_s" in df.columns else df
     if sub.empty:
         sub = df
 
@@ -177,7 +192,7 @@ def plot_der_err_vs_gateways_fec(df, output_dir: Path):
             continue
         gw_agg = fec_data.groupby("nGateways")["der_err"].agg(["mean", "std"]).reset_index()
         ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
-                    yerr=gw_agg["std"], marker=marker, color=color,
+                    yerr=_safe_yerr(gw_agg["std"]), marker=marker, color=color,
                     label=label, capsize=3, linewidth=2)
 
     ax.set_xlabel("Number of Gateways")
@@ -194,9 +209,9 @@ def plot_der_err_vs_gateways_fec(df, output_dir: Path):
 # =============================================================================
 def plot_plr_vs_gateways_fec(df, output_dir: Path):
     """PLR vs gateways comparing FEC on/off."""
-    sub = df[(df["simTime_s"] == 86400) & (df["perMax"] == 0.3)]
-    if sub.empty:
-        sub = df[df["perMax"] == 0.3]
+    # Don't filter on perMax: FEC-on and FEC-off sweeps may use different
+    # perMax values (e.g. 0.3 vs 0.01), and we want both in the comparison.
+    sub = df[df["simTime_s"] == 86400] if "simTime_s" in df.columns else df
     if sub.empty:
         sub = df
 
@@ -210,7 +225,7 @@ def plot_plr_vs_gateways_fec(df, output_dir: Path):
             continue
         gw_agg = fec_data.groupby("nGateways")["plr"].agg(["mean", "std"]).reset_index()
         ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
-                    yerr=gw_agg["std"], marker=marker, color=color,
+                    yerr=_safe_yerr(gw_agg["std"]), marker=marker, color=color,
                     label=label, capsize=3, linewidth=2)
 
     ax.set_xlabel("Number of Gateways")
@@ -219,6 +234,89 @@ def plot_plr_vs_gateways_fec(df, output_dir: Path):
     ax.legend()
     plt.tight_layout()
     plt.savefig(output_dir / "plr_vs_gateways_fec_comparison.png")
+    plt.close()
+
+
+# =============================================================================
+# PLOT: DER_err vs SNR (Paper Fig 3 — SNR sweep variant)
+# =============================================================================
+def plot_der_err_vs_snr(df, output_dir: Path):
+    """DER_err vs mean SNR, one curve per nGateways, FEC split."""
+    if not _ensure_adr_type(df):
+        return
+    snr_col = "meanSnrDb" if "meanSnrDb" in df.columns else ("snrDb" if "snrDb" in df.columns else None)
+    if snr_col is None or df[snr_col].isna().all() or df[snr_col].nunique() < 2:
+        return
+
+    has_fec = "fec" in df.columns
+    gateways = sorted(df["nGateways"].unique())
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+    fig, ax = plt.subplots()
+    fec_variants = [(False, "--", "no FEC"), (True, "-", "with FEC")] if has_fec else [(None, "-", "")]
+    for fec_val, ls, fec_label in fec_variants:
+        sub = df[df["fec"] == fec_val] if fec_val is not None else df
+        for i, ngw in enumerate(gateways):
+            grp = (
+                sub[sub["nGateways"] == ngw]
+                .groupby(snr_col)["der_err"]
+                .mean()
+                .reset_index()
+                .sort_values(snr_col)
+            )
+            if grp.empty:
+                continue
+            lbl = f"{int(ngw)} GW" + (f" ({fec_label})" if fec_label else "")
+            ax.plot(grp[snr_col], grp["der_err"], marker="o",
+                    linestyle=ls, color=colors[i % len(colors)], label=lbl)
+
+    ax.axhline(0.01, color="gray", linestyle=":", alpha=0.5, label="1% threshold")
+    ax.set_xlabel("Mean SNR (dB)")
+    ax.set_ylabel(r"$DER_{err}$")
+    ax.set_title(r"$DER_{err}$ vs SNR (Paper Fig. 3)")
+    ax.legend(fontsize=8)
+    plt.tight_layout()
+    plt.savefig(output_dir / "der_err_vs_snr.png")
+    plt.close()
+
+
+# =============================================================================
+# PLOT: PLR vs SNR (Paper Fig 4 — SNR sweep variant)
+# =============================================================================
+def plot_plr_vs_snr(df, output_dir: Path):
+    """PLR vs mean SNR, one curve per nGateways, FEC split."""
+    snr_col = "meanSnrDb" if "meanSnrDb" in df.columns else ("snrDb" if "snrDb" in df.columns else None)
+    if snr_col is None or df[snr_col].isna().all() or df[snr_col].nunique() < 2:
+        return
+
+    has_fec = "fec" in df.columns
+    gateways = sorted(df["nGateways"].unique())
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+    fig, ax = plt.subplots()
+    fec_variants = [(False, "--", "no FEC"), (True, "-", "with FEC")] if has_fec else [(None, "-", "")]
+    for fec_val, ls, fec_label in fec_variants:
+        sub = df[df["fec"] == fec_val] if fec_val is not None else df
+        for i, ngw in enumerate(gateways):
+            grp = (
+                sub[sub["nGateways"] == ngw]
+                .groupby(snr_col)["plr"]
+                .mean()
+                .reset_index()
+                .sort_values(snr_col)
+            )
+            if grp.empty:
+                continue
+            lbl = f"{int(ngw)} GW" + (f" ({fec_label})" if fec_label else "")
+            ax.plot(grp[snr_col], grp["plr"], marker="s",
+                    linestyle=ls, color=colors[i % len(colors)], label=lbl)
+
+    ax.set_xlabel("Mean SNR (dB)")
+    ax.set_ylabel("PLR")
+    ax.set_title("PLR vs SNR (Paper Fig. 4)")
+    ax.legend(fontsize=8)
+    plt.tight_layout()
+    plt.savefig(output_dir / "plr_vs_snr.png")
     plt.close()
 
 
@@ -246,8 +344,10 @@ def load_ns3_results(results_dir: Path) -> pd.DataFrame:
     print(f"Loaded {len(df)} rows from {csv_path.name}")
     print(f"  Gateways: {sorted(df['nGateways'].unique())}")
     print(f"  perMax: {sorted(df['perMax'].unique())}")
-    if "adrType" in df.columns:
-        print(f"  ADR types: {df['adrType'].unique().tolist()}")
+    if "adr_type" in df.columns:
+        print(f"  ADR types: {df['adr_type'].unique().tolist()}")
+    elif "adrType" in df.columns:
+        print(f"  ADR types (legacy): {df['adrType'].unique().tolist()}")
     print(f"  FEC: {df['fec'].unique().tolist()}")
 
     return df
@@ -280,7 +380,8 @@ def main():
     plot_fig4_plr_comparison(df, output_dir)
     plot_der_err_vs_gateways_fec(df, output_dir)
     plot_plr_vs_gateways_fec(df, output_dir)
-    plot_fig4_plr_comparison(df, output_dir)
+    plot_der_err_vs_snr(df, output_dir)
+    plot_plr_vs_snr(df, output_dir)
 
     # Count generated plots
     plots = list(output_dir.glob("*.png"))

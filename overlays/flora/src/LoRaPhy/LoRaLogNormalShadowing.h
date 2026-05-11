@@ -31,6 +31,9 @@ class LoRaLogNormalShadowing : public FreeSpacePathLoss
     m d0;
     double gamma;
     double sigma;
+    bool enableRayleighFading;
+    double fixedMeanSnrDb;
+    double fixedTxPowerDbm;
 
   protected:
     virtual void initialize(int stage) override;

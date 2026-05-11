@@ -52,6 +52,20 @@ simple SimpleLoRaApp like IApp
         // time-diversity (recommended for the paper's "FEC over time" goal).
         // The FLORA stack's duty-cycle logic still applies on top.
         double nbTransRepetitionDelay @unit(s) = default(0s);
+
+        // --- Inter-packet FEC encoder (paper [7]) ---
+        // When true, the app wraps payloads in FEC SOURCE frames and
+        // periodically emits CODED frames (GF(256) linear combinations).
+        bool enableFecEncoder = default(false);
+        // Sliding window size K (max 32). Sources in window participate
+        // in each coded frame.
+        int fecWindowSize = default(32);
+        // Emit 1 CODED frame every (fecRedundancy - 1) SOURCE frames.
+        // E.g. fecRedundancy=2 → 1 coded per 1 source (50% overhead).
+        //      fecRedundancy=3 → 1 coded per 2 sources (33% overhead).
+        int fecRedundancy = default(2);
+        // Payload size for FEC source frames (bytes).
+        int fecPayloadSize @unit(B) = default(15B);
     gates:
         input socketIn @labels(LoRaAppPacket/up);
         output socketOut @labels(LoRaAppPacket/down);        

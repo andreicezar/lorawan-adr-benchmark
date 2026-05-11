@@ -71,6 +71,7 @@ class AdroptConfig:
     fec_enabled: Optional[bool] = None
     fec_window: Optional[int] = None
     fec_redundancy: Optional[int] = None
+    fec_mode: Optional[str] = None  # "gf256" or "logical_generation"
 
 
 @dataclass

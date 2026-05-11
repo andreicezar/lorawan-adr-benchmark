@@ -25,5 +25,13 @@ module LoRaLogNormalShadowing extends FreeSpacePathLoss
         double gamma = default(2.08);
         double sigma = default(3.57);
         double PL_d0_db = default(103.139dB) @unit(dB);
+        // Rayleigh fading: multiply received power by Exponential(1) r.v.
+        // (statistical per-frame Rayleigh channel as in Coutaud et al. WiMob 2020).
+        bool enableRayleighFading = default(false);
+        // Fixed-SNR mode (paper §VI / scenario A1): bypass log-distance PL,
+        // set PL so that mean SNR = this value.  Requires fixedTxPowerDbm.
+        // nan = disabled (default).
+        double fixedMeanSnrDb = default(nan);
+        double fixedTxPowerDbm = default(14);  // TX power assumed for SNR→PL mapping
         @class(LoRaLogNormalShadowing);
 }

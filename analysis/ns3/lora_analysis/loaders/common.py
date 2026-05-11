@@ -337,6 +337,17 @@ def detect_scenario(input_path: Path) -> Optional[str]:
             return 'capture'
         if f.name == 'adropt_summary.csv':
             return 'adropt'
+        if f.name == 'ttn_sweep.csv':
+            return 'adrttn'
+
+    # Check for adrttn indicators (before adropt, since 'adropt' is not a substring of 'adrttn')
+    adrttn_indicators = ['adrttn', 'adr_ttn', 'adr-ttn', 'run_ttn']
+    for indicator in adrttn_indicators:
+        if indicator in path_str:
+            return 'adrttn'
+    for f in all_files:
+        if any(ind in f.name.lower() for ind in adrttn_indicators):
+            return 'adrttn'
 
     # Check for adropt indicators
     adropt_indicators = ['adropt', 'adr_opt', 'adr-opt']
