@@ -201,7 +201,15 @@ class NetworkServerApp : public cSimpleModule, cListener
     cHistogram receivedRSSI;
   public:
     simsignal_t LoRa_ServerPacketReceived;
+    // Cached IDs of the two subscribed app-layer send signals, so
+    // receiveSignal() can tell SOURCE-only emissions apart from the
+    // all-frames LoRa_AppPacketSent emission.
+    simsignal_t sigAppPacketSent = -1;
+    simsignal_t sigAppSourcePacketSent = -1;
     int counterOfSentPacketsFromNodes = 0;
+    // FEC SOURCE frames sent (gf256 mode). Excludes CODED redundancy
+    // frames; used as the DER-after-FEC denominator.
+    int counterOfSentSourcePackets = 0;
     int counterOfSentPacketsFromNodesPerSF[6];
     int counterUniqueReceivedPackets = 0;
     int counterUniqueReceivedPacketsPerSF[6];

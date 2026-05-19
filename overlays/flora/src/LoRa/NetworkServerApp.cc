@@ -66,7 +66,10 @@ void NetworkServerApp::initialize(int stage)
         trace_fec_recovered_count.setName("trace_fec_recovered_count");
     } else if (stage == INITSTAGE_APPLICATION_LAYER) {
         startUDP();
+        sigAppPacketSent = registerSignal("LoRa_AppPacketSent");
+        sigAppSourcePacketSent = registerSignal("LoRa_AppSourcePacketSent");
         getSimulation()->getSystemModule()->subscribe("LoRa_AppPacketSent", this);
+        getSimulation()->getSystemModule()->subscribe("LoRa_AppSourcePacketSent", this);
         evaluateADRinServer = par("evaluateADRinServer");
         adrDeviceMargin = par("adrDeviceMargin");
 
@@ -116,13 +119,23 @@ void NetworkServerApp::initialize(int stage)
             fecDecoder = std::make_unique<FecDecoder>(256);
             fecDecoder->setRecoveryCallback(
                 [this](int deviceIndex, uint16_t seq, const std::vector<uint8_t>& payload) {
-                    fecGf256RecoveredCount[deviceIndex]++;
+                    // Gated on warmup so this (the DER-after-FEC numerator)
+                    // shares the post-warmup domain with the source-sent
+                    // denominator and with LoRa_NS_DER.
                     if (simTime() >= getSimulation()->getWarmupPeriod()) {
+                        fecGf256RecoveredCount[deviceIndex]++;
                         if (deviceIndex >= 0 && deviceIndex < (int)knownNodes.size()) {
                             trace_fec_recovered_addr.record(
                                 knownNodes[deviceIndex].srcAddr.getInt());
                         }
-                        trace_fec_recovered_count.record(seq);
+                        // Record the number of sources recovered in this
+                        // event (always 1 for the GF(256) decoder, which
+                        // emits once per distinct source). This matches the
+                        // logicalGeneration path's per-generation
+                        // recoveredAfterFec semantic: summing this vector
+                        // per node yields total recovered sources in either
+                        // FEC mode (not the sequence number, as before).
+                        trace_fec_recovered_count.record(1);
                     }
                     EV << "[FEC-GF256] recovered deviceIdx=" << deviceIndex
                        << " seq=" << seq << endl;
@@ -237,12 +250,24 @@ void NetworkServerApp::finish()
         for (auto& kv : fecGf256RecoveredCount)
             totalGf256Recovered += kv.second;
         recordScalar("FEC_gf256_total_recovered", totalGf256Recovered);
-        if (counterOfSentPacketsFromNodes > 0) {
-            // Delivery rate after FEC = (unique received + FEC recovered) / total sent
+        recordScalar("FEC_gf256_source_sent", counterOfSentSourcePackets);
+        // DER-after-FEC = sources made available to the app / sources sent.
+        // The decoder emits exactly once per distinct source sequence —
+        // whether received directly (SOURCE frame ingested as a trivial
+        // equation) or reconstructed from CODED frames — so
+        // totalGf256Recovered already IS (direct + FEC-recovered) sources.
+        // The denominator counts SOURCE frames only; CODED redundancy
+        // frames are overhead and excluded. (The previous formula added
+        // counterUniqueReceivedPackets, double-counting every directly
+        // received source and crediting received CODED frames, over a
+        // denominator inflated by CODED sends.)
+        if (counterOfSentSourcePackets > 0) {
             double derAfterFecGf256 = std::min(1.0,
-                double(counterUniqueReceivedPackets + totalGf256Recovered)
-                / double(counterOfSentPacketsFromNodes));
+                double(totalGf256Recovered)
+                / double(counterOfSentSourcePackets));
             recordScalar("LoRa_NS_DER_after_FEC_gf256", derAfterFecGf256);
+        } else {
+            recordScalar("LoRa_NS_DER_after_FEC_gf256", 0.0);
         }
     }
 
@@ -728,11 +753,20 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
 
 void NetworkServerApp::receiveSignal(cComponent *source, simsignal_t signalID, intval_t value, cObject *details)
 {
-    if (simTime() >= getSimulation()->getWarmupPeriod())
+    if (simTime() < getSimulation()->getWarmupPeriod())
+        return;
+
+    if (signalID == sigAppSourcePacketSent)
     {
-        counterOfSentPacketsFromNodes++;
-        counterOfSentPacketsFromNodesPerSF[value-7]++;
+        // FEC SOURCE frame only (gf256 mode). Tracked separately so the
+        // DER-after-FEC denominator excludes CODED redundancy frames.
+        counterOfSentSourcePackets++;
+        return;
     }
+
+    // LoRa_AppPacketSent: every app frame (SOURCE + CODED + non-FEC).
+    counterOfSentPacketsFromNodes++;
+    counterOfSentPacketsFromNodesPerSF[value-7]++;
 }
 
 // =====================================================================

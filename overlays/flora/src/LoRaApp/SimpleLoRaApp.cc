@@ -61,6 +61,7 @@ void SimpleLoRaApp::initialize(int stage)
         numberOfPacketsToSend = par("numberOfPacketsToSend");
 
         LoRa_AppPacketSent = registerSignal("LoRa_AppPacketSent");
+        LoRa_AppSourcePacketSent = registerSignal("LoRa_AppSourcePacketSent");
 
         //LoRa physical layer parameters
         loRaRadio = check_and_cast<LoRaRadio *>(getParentModule()->getSubmodule("LoRaNic")->getSubmodule("radio"));
@@ -452,6 +453,11 @@ void SimpleLoRaApp::sendFecPacket(int fecType, uint16_t baseFcnt, int windowSz,
 
     pkt->insertAtBack(appPkt);
     send(pkt, "socketOut");
+
+    // SOURCE frames carry application payload; CODED frames are redundancy.
+    // The NS uses this to size the DER-after-FEC denominator correctly.
+    if (fecType == 0)
+        emit(LoRa_AppSourcePacketSent, getSF());
 
     if (evaluateADRinNode) {
         ADR_ACK_CNT++;

@@ -67,32 +67,51 @@ class AdroptLoader:
         df["plr"] = 1.0 - (df["mac_received"] / df["mac_sent"]).clip(0, 1)
         df["plr"] = df["plr"].fillna(1.0)
 
-        # Compute source_sent: application-layer source packets before FEC
-        # encoding.  mac_sent includes FEC redundancy packets; the correct
-        # denominator for the FEC-adjusted delivery ratio is source_sent (A4/A6).
-        # source_sent = mac_sent * fecWindow / (fecWindow + fecRedundancy)
+        # source_sent = SOURCE frames sent (application payloads), excluding
+        # CODED redundancy. Prefer the exact FEC_gf256_source_sent scalar
+        # written by NetworkServerApp::finish(); fall back to a legacy
+        # estimate only for old result files that lack it. The encoder sends
+        # 1 CODED per (fecRedundancy-1) SOURCE, so the SOURCE fraction is
+        # (R-1)/R, independent of the sliding-window size. (The previous
+        # mac_sent*fw/(fw+fr) formula was wrong: with R=2 it gave ~0.94
+        # instead of the correct 0.5.)
         def _compute_source_sent(r):
-            fw = r.get("fecWindow")
+            ss = r.get("fec_gf256_source_sent")
+            if r["fec"] and ss is not None and ss > 0:
+                return int(ss)
             fr = r.get("fecRedundancy")
-            if r["fec"] and fw and fr and fw > 0 and fr > 0:
-                return int(r["mac_sent"] * fw / (fw + fr))
+            if r["fec"] and fr and fr > 0:
+                return int(round(r["mac_sent"] * max(fr - 1, 0) / fr))
             return r["mac_sent"]
 
         df["source_sent"] = df.apply(_compute_source_sent, axis=1)
 
-        # der_extr: fraction of source packets actually delivered (after FEC).
-        # When FEC is active the denominator must be source_sent (application-
-        # layer packets), not mac_sent (which includes redundancy).
+        # der_extr: unique source payloads delivered (directly received OR
+        # FEC-reconstructed) / source payloads sent. This is computed in the
+        # simulator (NetworkServerApp::finish, the LoRa_NS_DER_after_FEC*
+        # scalars) with the same definition ns-3's adropt.cc uses
+        #   der_extr = fec_recovered / source_sent
+        # so the loader trusts the C++ scalar instead of recomputing. The
+        # previous (mac_received + fec_recovered)/denom formula double-counted
+        # every directly-received source (counted in mac_received AND in
+        # fec_recovered) and credited received CODED frames.
         def _compute_der_extr(r):
             if r["mac_sent"] <= 0:
                 return 0.0
-            if r["fec"] and r.get("fec_recovered", 0) > 0:
-                denom = r.get("source_sent", r["mac_sent"])
-                if denom <= 0:
-                    denom = r["mac_sent"]
-                return min(1.0, (r["mac_received"] + r["fec_recovered"]) / denom)
-            # No FEC or no recovery: raw delivery ratio
-            return r["mac_received"] / r["mac_sent"]
+            if not r["fec"]:
+                return r["mac_received"] / r["mac_sent"]
+            # FEC active: use the simulator's corrected DER scalar. Prefer
+            # the GF(256) decoder result; fall back to the logicalGeneration
+            # model; last resort, recompute with the correct (non
+            # double-counting) definition.
+            for key in ("der_after_fec_gf256", "der_after_fec"):
+                v = r.get(key)
+                if v is not None and not pd.isna(v):
+                    return min(1.0, float(v))
+            denom = r.get("source_sent") or r["mac_sent"]
+            if denom <= 0:
+                denom = r["mac_sent"]
+            return min(1.0, r.get("fec_recovered", 0) / denom)
 
         df["der_extr"] = df.apply(_compute_der_extr, axis=1).clip(0, 1)
 
@@ -100,7 +119,7 @@ class AdroptLoader:
 
         # Normalise types
         for col in ("nDevices", "nGateways", "mac_sent", "mac_received", "fec_recovered",
-                    "source_sent", "fecWindow", "fecRedundancy"):
+                    "source_sent", "fec_gf256_source_sent", "fecWindow", "fecRedundancy"):
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
 
@@ -193,8 +212,12 @@ class AdroptLoader:
             if fec_gf256_recovered is not None and fec_gf256_recovered > 0:
                 fec_recovered = fec_gf256_recovered
 
-            # GF(256) DER scalar (T12)
+            # GF(256) DER scalar (T12) and the real source-sent denominator
+            # (SOURCE frames only, excluding CODED redundancy) written by
+            # NetworkServerApp::finish(). Both are the corrected definitions
+            # matching ns-3's adropt.cc.
             der_after_fec_gf256 = _find_scalar(ns_scalars, "LoRa_NS_DER_after_FEC_gf256")
+            fec_gf256_source_sent = _find_scalar(ns_scalars, "FEC_gf256_source_sent")
 
             # Sum sentPackets across all loRaNodes[*].app[0]
             mac_sent = 0
@@ -236,6 +259,7 @@ class AdroptLoader:
                 "fecRedundancy": fec_redundancy,
                 "der_after_fec": der_after_fec,
                 "der_after_fec_gf256": der_after_fec_gf256,
+                "fec_gf256_source_sent": fec_gf256_source_sent,
                 "ns_der": ns_der,
                 "source_file": path.name,
             }

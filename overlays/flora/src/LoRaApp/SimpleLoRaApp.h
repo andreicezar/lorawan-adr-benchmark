@@ -124,6 +124,11 @@ class SimpleLoRaApp : public cSimpleModule, public ILifecycle
     public:
         SimpleLoRaApp() {}
         simsignal_t LoRa_AppPacketSent;
+        // Emitted only for FEC SOURCE frames (fecType==0), in addition to
+        // LoRa_AppPacketSent. Lets the NS tally application source payloads
+        // separately from CODED redundancy frames for a correct
+        // DER-after-FEC denominator in gf256 mode.
+        simsignal_t LoRa_AppSourcePacketSent;
 
     // --- Inter-packet FEC encoder state (paper [7]) ---
     protected:
