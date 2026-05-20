@@ -99,8 +99,46 @@ void SimpleLoRaApp::initialize(int stage)
             fecPayloadSize = par("fecPayloadSize");
             fecNextSeq = 0;
             fecSinceLastCoded = 0;
+
+            // Parse deterministic SOURCE-drop pattern. Format "every:K[:D]".
+            fecDropPattern = par("fecDropPattern").stdstringValue();
+            fecDropPeriod = 0;
+            fecDropDepth = 0;
+            if (!fecDropPattern.empty()) {
+                const std::string prefix = "every:";
+                if (fecDropPattern.compare(0, prefix.size(), prefix) == 0) {
+                    const std::string rest = fecDropPattern.substr(prefix.size());
+                    const auto colon = rest.find(':');
+                    const std::string kStr =
+                        (colon == std::string::npos) ? rest : rest.substr(0, colon);
+                    const std::string dStr =
+                        (colon == std::string::npos) ? "1" : rest.substr(colon + 1);
+                    const int k = std::atoi(kStr.c_str());
+                    const int d = std::atoi(dStr.c_str());
+                    if (k > 0 && d >= 0 && d <= k) {
+                        fecDropPeriod = k;
+                        fecDropDepth = d;
+                        EV << "[FEC] DropPattern=" << fecDropPattern
+                           << " → period=" << fecDropPeriod
+                           << " depth=" << fecDropDepth << endl;
+                    } else {
+                        EV_WARN << "[FEC] DropPattern '" << fecDropPattern
+                                << "' invalid (K>0 and 0<=D<=K); ignoring" << endl;
+                    }
+                } else {
+                    EV_WARN << "[FEC] DropPattern '" << fecDropPattern
+                            << "' unrecognised format; ignoring" << endl;
+                }
+            }
         }
     }
+}
+
+bool SimpleLoRaApp::shouldDropFecSource(uint16_t seq) const
+{
+    if (fecDropPeriod <= 0)
+        return false;
+    return (static_cast<int>(seq) % fecDropPeriod) < fecDropDepth;
 }
 
 std::pair<double,double> SimpleLoRaApp::generateUniformCircleCoordinates(double radius, double gatewayX, double gatewayY)
@@ -452,7 +490,21 @@ void SimpleLoRaApp::sendFecPacket(int fecType, uint16_t baseFcnt, int windowSz,
     nbTransVector.record(nbTrans);
 
     pkt->insertAtBack(appPkt);
-    send(pkt, "socketOut");
+
+    // Deterministic-loss gate: only SOURCE frames are eligible; CODED
+    // frames always transmit. When the pattern selects this seq we drop
+    // the on-air send but still fire LoRa_AppSourcePacketSent below — the
+    // encoder generated this source, the loss is in the (simulated)
+    // channel, so source_sent semantics are preserved. The seq is also
+    // already in the encoder window, so later CODED frames will combine
+    // it as if it had been transmitted-and-lost.
+    const bool dropThisSource = (fecType == 0) && shouldDropFecSource(baseFcnt);
+    if (!dropThisSource) {
+        send(pkt, "socketOut");
+    } else {
+        EV << "[FEC] DROP SOURCE seq=" << baseFcnt << " (DropPattern)" << endl;
+        delete pkt;
+    }
 
     // SOURCE frames carry application payload; CODED frames are redundancy.
     // The NS uses this to size the DER-after-FEC denominator correctly.

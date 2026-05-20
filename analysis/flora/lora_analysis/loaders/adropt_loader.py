@@ -100,14 +100,11 @@ class AdroptLoader:
                 return 0.0
             if not r["fec"]:
                 return r["mac_received"] / r["mac_sent"]
-            # FEC active: use the simulator's corrected DER scalar. Prefer
-            # the GF(256) decoder result; fall back to the logicalGeneration
-            # model; last resort, recompute with the correct (non
-            # double-counting) definition.
-            for key in ("der_after_fec_gf256", "der_after_fec"):
-                v = r.get(key)
-                if v is not None and not pd.isna(v):
-                    return min(1.0, float(v))
+            # FEC active: use the simulator's corrected DER scalar (the
+            # GF(256) decoder result). Recompute as last resort.
+            v = r.get("der_after_fec_gf256")
+            if v is not None and not pd.isna(v):
+                return min(1.0, float(v))
             denom = r.get("source_sent") or r["mac_sent"]
             if denom <= 0:
                 denom = r["mac_sent"]
@@ -123,7 +120,7 @@ class AdroptLoader:
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
 
-        for col in ("simHours", "perMax", "plr", "der_extr", "der_err", "der_after_fec", "der_after_fec_gf256"):
+        for col in ("simHours", "perMax", "plr", "der_extr", "der_err", "der_after_fec_gf256"):
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce")
 
@@ -202,20 +199,11 @@ class AdroptLoader:
             unique_received = _find_scalar(ns_scalars, "uniqueReceivedPackets")
             sent_from_nodes = _find_scalar(ns_scalars, "sentPacketsFromNodes")
             total_received = _find_scalar(ns_scalars, "totalReceivedPackets")
-            fec_sources_raw = _find_scalar(ns_scalars, "FEC_total_sources_received_raw")
-            fec_recovered = _find_scalar(ns_scalars, "FEC_total_sources_recovered_with_fec")
-            der_after_fec = _find_scalar(ns_scalars, "LoRa_NS_DER_after_FEC")
             ns_der = _find_scalar(ns_scalars, "LoRa_NS_DER")
 
-            # GF(256) FEC scalars — prefer over logicalGeneration when available
-            fec_gf256_recovered = _find_scalar(ns_scalars, "FEC_gf256_total_recovered")
-            if fec_gf256_recovered is not None and fec_gf256_recovered > 0:
-                fec_recovered = fec_gf256_recovered
-
-            # GF(256) DER scalar (T12) and the real source-sent denominator
-            # (SOURCE frames only, excluding CODED redundancy) written by
-            # NetworkServerApp::finish(). Both are the corrected definitions
-            # matching ns-3's adropt.cc.
+            # GF(256) FEC scalars (the only FEC mode now). Both written by
+            # NetworkServerApp::finish().
+            fec_recovered = _find_scalar(ns_scalars, "FEC_gf256_total_recovered")
             der_after_fec_gf256 = _find_scalar(ns_scalars, "LoRa_NS_DER_after_FEC_gf256")
             fec_gf256_source_sent = _find_scalar(ns_scalars, "FEC_gf256_source_sent")
 
@@ -257,7 +245,6 @@ class AdroptLoader:
                 "fec_recovered": int(fec_recovered) if fec_recovered is not None else 0,
                 "fecWindow": fec_window,
                 "fecRedundancy": fec_redundancy,
-                "der_after_fec": der_after_fec,
                 "der_after_fec_gf256": der_after_fec_gf256,
                 "fec_gf256_source_sent": fec_gf256_source_sent,
                 "ns_der": ns_der,

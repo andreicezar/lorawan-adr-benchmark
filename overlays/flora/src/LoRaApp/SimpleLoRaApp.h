@@ -145,6 +145,13 @@ class SimpleLoRaApp : public cSimpleModule, public ILifecycle
         uint16_t fecNextSeq = 0;
         uint32_t fecSinceLastCoded = 0;
 
+        // Deterministic SOURCE-drop pattern (see .ned doc). Parsed once
+        // at initialize(); empty pattern → no drops.
+        std::string fecDropPattern;
+        int fecDropPeriod = 0;  // 0 = no dropping
+        int fecDropDepth = 0;
+        bool shouldDropFecSource(uint16_t seq) const;
+
         void sendFecSourceFrame();
         void sendFecCodedFrame();
         // Build and send a LoRa packet carrying FEC header fields.

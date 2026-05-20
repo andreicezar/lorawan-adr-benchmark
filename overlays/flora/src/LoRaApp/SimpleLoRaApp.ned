@@ -66,6 +66,14 @@ simple SimpleLoRaApp like IApp
         int fecRedundancy = default(2);
         // Payload size for FEC source frames (bytes).
         int fecPayloadSize @unit(B) = default(15B);
+        // Deterministic SOURCE-drop pattern for FEC correctness tests.
+        // Format "every:K[:D]" drops SOURCE seq iff (seq % K) < D
+        // (default D=1). Empty (default) = no drops. CODED frames are
+        // never gated. The SOURCE seq is still incremented and pushed
+        // to the encoder window so later CODED frames combine it as if
+        // it had been transmitted-and-lost; LoRa_AppSourcePacketSent
+        // still fires.
+        string fecDropPattern = default("");
     gates:
         input socketIn @labels(LoRaAppPacket/up);
         output socketOut @labels(LoRaAppPacket/down);        

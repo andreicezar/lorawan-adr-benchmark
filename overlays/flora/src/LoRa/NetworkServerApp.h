@@ -67,17 +67,6 @@ public:
     double lastIssuedTxPowerDbm = -1;
     int lastIssuedNbTrans = 1;
     int lastIssuedCR = -1;     // -1 = "untouched" (default)
-
-    // --- FEC ("logicalGeneration" model) state ---
-    // Tracks which sequence numbers have been seen within the current
-    // generation. When the generation closes, the receiver decides whether
-    // the lost sources can be reconstructed thanks to redundancy frames
-    // (modelled statistically, not actually transmitted).
-    std::set<int> currentGenerationReceived;
-    int currentGenerationStartSeq = -1;
-    int totalSourcesRecovered = 0;       // raw uplinks recovered without FEC
-    int totalSourcesRecoveredWithFec = 0; // sources recovered including FEC reconstructions
-    int totalSourcesExpected = 0;
 };
 
 class knownGW
@@ -128,7 +117,9 @@ class NetworkServerApp : public cSimpleModule, cListener
     cOutVector trace_adropt_predPER;
     cOutVector trace_adropt_perCurrent;
 
-    // FEC reconstruction trace (when a generation closes and is recovered)
+    // FEC reconstruction trace: fires once per GF(256) decoder recovery
+    // event (direct SOURCE ingestion or FEC reconstruction). Value of
+    // trace_fec_recovered_count is always 1; sum per node = total recovered.
     cOutVector trace_fec_recovered_addr;
     cOutVector trace_fec_recovered_count;
 
@@ -153,15 +144,6 @@ class NetworkServerApp : public cSimpleModule, cListener
                         const Ptr<const LoRaMacFrame>& frame,
                         LoRaOptions& outOptions);
 
-    // ----- FEC bookkeeping (logicalGeneration model) -----
-    // Called for every accepted uplink, AFTER duplicates have been merged.
-    // Updates the per-device generation buffer. Does NOT modify any frame.
-    void updateFecGeneration(int nodeIndex, int seqNo);
-    // Closes the open generation for the device, decides which sources are
-    // declared recovered thanks to redundancy, updates the *_after_fec
-    // counters, and resets the buffer.
-    void closeFecGeneration(int nodeIndex);
-
     void receiveSignal(cComponent *source, simsignal_t signalID, intval_t value, cObject *details) override;
     bool evaluateADRinServer;
 
@@ -182,16 +164,6 @@ class NetworkServerApp : public cSimpleModule, cListener
     int adrOptMinNbTrans = 1;
     int adrOptMaxNbTrans = 3;
     int adrOptPayloadSizeBytes = 20;
-    // FEC parameters
-    std::string fecMode = "logicalGeneration";
-    int fecGenerationSize = 128;
-    double fecRedundancyRatio = 0.30;
-
-    // --- FEC global counters (also recordScalar at finish()) ---
-    int fecTotalSourcesExpected = 0;
-    int fecTotalSourcesReceivedRaw = 0;
-    int fecTotalSourcesRecoveredWithFec = 0;
-    int fecGenerationsClosed = 0;
 
     // GF(256) FEC decoder (used when fecMode == "gf256").
     std::unique_ptr<FecDecoder> fecDecoder;

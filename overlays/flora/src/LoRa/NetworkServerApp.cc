@@ -89,9 +89,6 @@ void NetworkServerApp::initialize(int stage)
         adrOptMinNbTrans = par("adrOptMinNbTrans");
         adrOptMaxNbTrans = par("adrOptMaxNbTrans");
         adrOptPayloadSizeBytes = par("adrOptPayloadSize").intValue();
-        fecMode = par("fecMode").stdstringValue();
-        fecGenerationSize = par("fecGenerationSize");
-        fecRedundancyRatio = par("fecRedundancyRatio");
 
         if (enableADRopt) {
             // Force ADRopt selection and override legacy ranges.
@@ -115,7 +112,7 @@ void NetworkServerApp::initialize(int stage)
         }
 
         // Instantiate GF(256) FEC decoder if requested.
-        if (enableFEC && fecMode == "gf256") {
+        if (enableFEC) {
             fecDecoder = std::make_unique<FecDecoder>(256);
             fecDecoder->setRecoveryCallback(
                 [this](int deviceIndex, uint16_t seq, const std::vector<uint8_t>& payload) {
@@ -129,12 +126,9 @@ void NetworkServerApp::initialize(int stage)
                                 knownNodes[deviceIndex].srcAddr.getInt());
                         }
                         // Record the number of sources recovered in this
-                        // event (always 1 for the GF(256) decoder, which
-                        // emits once per distinct source). This matches the
-                        // logicalGeneration path's per-generation
-                        // recoveredAfterFec semantic: summing this vector
-                        // per node yields total recovered sources in either
-                        // FEC mode (not the sequence number, as before).
+                        // event (always 1 — the GF(256) decoder emits once
+                        // per distinct source). Summing this vector per
+                        // node yields total recovered sources.
                         trace_fec_recovered_count.record(1);
                     }
                     EV << "[FEC-GF256] recovered deviceIdx=" << deviceIndex
@@ -204,14 +198,6 @@ void NetworkServerApp::finish()
 {
     recordScalar("LoRa_NS_DER", double(counterUniqueReceivedPackets)/counterOfSentPacketsFromNodes);
 
-    // Close any still-open FEC generations so their counters are honoured.
-    if (enableFEC && fecMode == "logicalGeneration") {
-        for (uint i = 0; i < knownNodes.size(); i++) {
-            if (knownNodes[i].currentGenerationStartSeq >= 0)
-                closeFecGeneration((int)i);
-        }
-    }
-
     for(uint i=0;i<knownNodes.size();i++)
     {
         delete knownNodes[i].historyAllSNIR;
@@ -231,21 +217,8 @@ void NetworkServerApp::finish()
     recordScalar("uniqueReceivedPackets", counterUniqueReceivedPackets);
     recordScalar("sentPacketsFromNodes", counterOfSentPacketsFromNodes);
 
-    // FEC scalars. When FEC is disabled, the *_after_fec figures equal the
-    // raw counters by construction.
-    recordScalar("FEC_total_sources_expected", fecTotalSourcesExpected);
-    recordScalar("FEC_total_sources_received_raw", fecTotalSourcesReceivedRaw);
-    recordScalar("FEC_total_sources_recovered_with_fec", fecTotalSourcesRecoveredWithFec);
-    recordScalar("FEC_generations_closed", fecGenerationsClosed);
-    if (fecTotalSourcesExpected > 0) {
-        recordScalar("LoRa_NS_DER_after_FEC",
-                     double(fecTotalSourcesRecoveredWithFec) / double(fecTotalSourcesExpected));
-    } else {
-        recordScalar("LoRa_NS_DER_after_FEC", 0.0);
-    }
-
-    // GF(256) decoder stats (when fecMode == "gf256").
-    if (enableFEC && fecMode == "gf256" && fecDecoder) {
+    // GF(256) decoder stats.
+    if (enableFEC && fecDecoder) {
         int totalGf256Recovered = 0;
         for (auto& kv : fecGf256RecoveredCount)
             totalGf256Recovered += kv.second;
@@ -491,27 +464,8 @@ void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
         }
     }
 
-    // FEC accounting: independent of ADR method. Only active when
-    // enableFEC=true and the logical-generation model is selected.
-    if (enableFEC && fecMode == "logicalGeneration")
-    {
-        // Find / create node entry for the FEC counters. updateKnownNodes()
-        // already created the entry earlier on the same uplink.
-        if (matchedNodeIndex < 0) {
-            for (uint k = 0; k < knownNodes.size(); ++k) {
-                if (knownNodes[k].srcAddr == frame->getTransmitterAddress()) {
-                    matchedNodeIndex = (int)k;
-                    break;
-                }
-            }
-        }
-        if (matchedNodeIndex >= 0) {
-            updateFecGeneration(matchedNodeIndex, frame->getSequenceNumber());
-        }
-    }
-
     // GF(256) FEC decoder: ingest SOURCE or CODED frames.
-    if (enableFEC && fecMode == "gf256" && fecDecoder)
+    if (enableFEC && fecDecoder)
     {
         if (matchedNodeIndex < 0) {
             for (uint k = 0; k < knownNodes.size(); ++k) {
@@ -969,120 +923,6 @@ bool NetworkServerApp::evaluateADROpt(int nodeIndex,
     }
 
     return changed;
-}
-
-// =====================================================================
-// FEC bookkeeping (logicalGeneration model).
-//
-// IMPORTANT — semantic distinction (per project instructions):
-//   * The paper's FEC operates on inter-packet generations and uses linear
-//     combinations in GF(256). It is NOT the same as LoRa PHY coding rate.
-//   * This statistical model does not transmit anything extra; it tracks
-//     received sequence numbers per generation and decides whether the
-//     missing sources would have been recovered given the configured
-//     redundancy ratio. It then exposes DER-after-FEC as a scalar.
-//   * A future patch may swap this model for a full GF(256) decoder
-//     ported from ns-3 lorawan/model/fec-decoder-component.cc; the rest
-//     of the server code does not need to change.
-// =====================================================================
-void NetworkServerApp::updateFecGeneration(int nodeIndex, int seqNo)
-{
-    knownNode &node = knownNodes[nodeIndex];
-
-    // Initialise generation start on first sighting.
-    if (node.currentGenerationStartSeq < 0) {
-        // Anchor the generation on a multiple of fecGenerationSize so
-        // boundaries are deterministic across simulator restarts and
-        // independent of when the node first transmitted.
-        node.currentGenerationStartSeq =
-            (seqNo / fecGenerationSize) * fecGenerationSize;
-        node.currentGenerationReceived.clear();
-    }
-
-    // If the new seq is beyond the current generation's window, close the
-    // current generation and roll forward (possibly skipping empty ones).
-    while (seqNo >= node.currentGenerationStartSeq + fecGenerationSize) {
-        closeFecGeneration(nodeIndex);
-        node.currentGenerationStartSeq += fecGenerationSize;
-        node.currentGenerationReceived.clear();
-    }
-
-    // seq is within [start, start + generationSize). Record reception.
-    node.currentGenerationReceived.insert(seqNo);
-}
-
-void NetworkServerApp::closeFecGeneration(int nodeIndex)
-{
-    knownNode &node = knownNodes[nodeIndex];
-
-    if (node.currentGenerationStartSeq < 0)
-        return;
-
-    // Effective generation size: for partially-filled generations (e.g. the
-    // last generation when the sim ends before fecGenerationSize packets are
-    // sent), use the actual number of source packets that fall in this
-    // generation's sequence range.  We know the highest seq ever processed
-    // for this node (lastSeqNoProcessed); source packets in this generation
-    // span [startSeq, min(startSeq + fecGenerationSize, lastSeq+1)).
-    const int genEnd = node.currentGenerationStartSeq + fecGenerationSize;
-    const int effectiveEnd = std::min(genEnd,
-                                      node.lastSeqNoProcessed + 1);
-    const int gSize = std::max(0, effectiveEnd - node.currentGenerationStartSeq);
-    const int received = (int) node.currentGenerationReceived.size();
-
-    if (gSize == 0) {
-        // Nothing was sent in this range; skip.
-        return;
-    }
-
-    // Redundancy: fecRedundancyRatio is the fraction of *additional* coded
-    // frames the encoder would have sent for this generation. Paper [7] uses
-    // a sliding-window encoder, but for the DER-after-FEC statistic only
-    // the count matters: the decoder needs (gSize) total successful frames
-    // (sources OR coded) to recover all sources.
-    //
-    // In this statistical model we assume the same per-frame loss
-    // probability for coded frames as the average observed for source
-    // frames in this generation:  ploss = 1 - received/gSize.
-    // Then expected # of received coded frames =
-    //                  ceil(gSize * fecRedundancyRatio) * (received/gSize).
-    int codedSent = (int) std::ceil((double) gSize * fecRedundancyRatio);
-    double pSrcSuccess = gSize > 0 ? (double) received / (double) gSize : 0.0;
-    int codedReceived = (int) std::round(codedSent * pSrcSuccess);
-
-    int totalUseful = received + codedReceived;
-    int recoveredAfterFec;
-    if (totalUseful >= gSize) {
-        // Decoder has enough rank to invert the combination matrix.
-        recoveredAfterFec = gSize;
-    } else {
-        // Not enough redundancy: only the directly received sources are
-        // recoverable. (A real GF(256) decoder might recover a few more
-        // through partial decoding, but this is a conservative bound.)
-        recoveredAfterFec = received;
-    }
-
-    // Update per-node and global counters.
-    node.totalSourcesExpected += gSize;
-    node.totalSourcesRecovered += received;
-    node.totalSourcesRecoveredWithFec += recoveredAfterFec;
-
-    fecTotalSourcesExpected += gSize;
-    fecTotalSourcesReceivedRaw += received;
-    fecTotalSourcesRecoveredWithFec += recoveredAfterFec;
-    fecGenerationsClosed++;
-
-    if (simTime() >= getSimulation()->getWarmupPeriod()) {
-        trace_fec_recovered_addr.record(node.srcAddr.getInt());
-        trace_fec_recovered_count.record(recoveredAfterFec);
-    }
-
-    EV << "[FEC] gen close: node=" << node.srcAddr
-       << " start=" << node.currentGenerationStartSeq
-       << " size=" << gSize
-       << " received=" << received
-       << " codedRx≈" << codedReceived
-       << " => recoveredAfterFec=" << recoveredAfterFec << endl;
 }
 
 } //namespace inet
