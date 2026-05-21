@@ -4,8 +4,8 @@ verify_fec_correctness.py — cross-simulator GF(256) FEC correctness check.
 
 Reads:
   - ns-3:   ns3/ns-3-dev/results/fec_check/summary.csv
-  - FLoRa:  omnet/flora/simulations/results/adropt_fec_check_A.sca,
-            omnet/flora/simulations/results/adropt_fec_check_B.sca
+  - FLoRa:  omnet/flora/simulations/results/fec_check_A.sca,
+            omnet/flora/simulations/results/fec_check_B.sca
 
 Asserts, for each sub-test (case A: every:4, case B: every:2):
   1) ns-3.source_sent  == FLoRa.source_sent         (encoder cadence parity)
@@ -78,7 +78,7 @@ def parse_flora_sca(path: Path) -> Dict[str, float]:
     """Return a flat {scalarName: value} from an OMNeT++ .sca file."""
     if not path.exists():
         sys.exit(f"[ERROR] FLoRa .sca not found: {path}\n"
-                 f"        Run examples/adropt_fec_check.ini first.")
+                 f"        Run examples/fec_check.ini first.")
     out: Dict[str, float] = {}
     with path.open() as f:
         for line in f:
@@ -123,7 +123,7 @@ def check(label: str, value: float, expected: float, tol: float = 1e-6) -> Optio
 def main() -> int:
     ns3 = parse_ns3_csv(NS3_CSV)
     flora = {
-        case: flora_metrics(parse_flora_sca(FLORA_SCA_DIR / f"adropt_fec_check_{case}.sca"))
+        case: flora_metrics(parse_flora_sca(FLORA_SCA_DIR / f"fec_check_{case}.sca"))
         for case, _ in CASES
     }
 

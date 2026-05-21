@@ -24,7 +24,7 @@ for CASE in CaseA CaseB; do
   opp_run -r 0 -m -u Cmdenv \
     -n .:"$FLORA_SRC":"$INET_ROOT/src" \
     -l "$FLORA_SRC/flora" -l "$INET_ROOT/src/INET" \
-    -c "$CASE" examples/adropt_fec_check.ini
+    -c "$CASE" examples/fec_check.ini
 done
 
 # ADRopt no-FEC cross-simulator diagnostic (2 EDs).
