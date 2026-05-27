@@ -32,7 +32,7 @@ done
 #   Coll   : EDs co-located at 100 m, simultaneous TX, 3 dB power gap
 # Pair with tools/compare_adropt.py for the per-ED comparison table.
 echo "=== RUN ADROPT COMPARE DIAGNOSTIC ==="
-for CASE in NoColl Coll; do
+for CASE in NoColl Coll Coll3; do
   echo "    $CASE"
   opp_run -r 0 -m -u Cmdenv \
     -n .:"$FLORA_SRC":"$INET_ROOT/src" \

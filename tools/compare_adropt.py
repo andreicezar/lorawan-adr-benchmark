@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 NS3_CSV = REPO_ROOT / "ns3" / "ns-3-dev" / "results" / "adropt_compare" / "summary.csv"
 FLORA_SCA_DIR = REPO_ROOT / "omnet" / "flora" / "simulations" / "results"
 
-CASES = ["NoColl", "Coll"]
+CASES = ["NoColl", "Coll", "Coll3"]
 
 
 _SCA_SCALAR_RE = re.compile(
