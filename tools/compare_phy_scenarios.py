@@ -210,14 +210,20 @@ def compare(
               f"  |Δ|>{threshold}: {above}/{len(d)} rows")
 
     if rows_above:
-        # Show worst offenders by |Δ der|
+        # Show offenders where |Δ der| actually exceeds the threshold —
+        # otherwise nlargest would pad with rows that have Δ = 0 and be
+        # misleading.
         merged["_abs_d_der"] = (merged["der_fl"] - merged["der_ns3"]).abs()
-        worst = merged.nlargest(20, "_abs_d_der").drop(columns=["_abs_d_der"])
+        worst = (merged[merged["_abs_d_der"] > threshold]
+                 .nlargest(20, "_abs_d_der")
+                 .drop(columns=["_abs_d_der"]))
         if not worst.empty:
-            print(f"  worst 20 rows by |Δ der|:")
+            print(f"  worst {len(worst)} rows by |Δ der| (|Δ|>{threshold}):")
             with pd.option_context("display.max_columns", None, "display.width", 200,
                                    "display.float_format", "{:.4f}".format):
                 print(worst.to_string(index=False))
+        else:
+            print(f"  no rows with |Δ der| > {threshold}")
 
     if csv_out is not None:
         merged.assign(scenario=scenario).to_csv(csv_out, mode="a",
