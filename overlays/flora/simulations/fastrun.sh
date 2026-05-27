@@ -6,7 +6,7 @@ cd ~/dev/omnet/flora/simulations
 
 echo "=== FLORA FAST RUN ==="
 
-# ----- Source OMNeT++ env once for the standalone opp_run calls -----
+# ----- Source OMNeT++ env once for the build + opp_run calls -----
 OMNETPP_ROOT="${OMNETPP_ROOT:-/home/andrei/tools/omnetpp-6.2.0}"
 if [[ -f "$OMNETPP_ROOT/setenv" ]]; then
   set +u
@@ -15,6 +15,10 @@ if [[ -f "$OMNETPP_ROOT/setenv" ]]; then
 fi
 INET_ROOT="${INET_ROOT:-/home/andrei/dev/omnet/inet4.4}"
 FLORA_SRC="../src"
+
+# ----- Rebuild FLoRa so any local edits to src/ get picked up -----
+echo "=== REBUILD FLORA ==="
+( cd ~/dev/omnet/flora && make )
 
 # Deterministic GF(256) FEC correctness check (CaseA: every:4 drops,
 # CaseB: every:2 drops). Cross-checked by tools/verify_fec_correctness.py.
