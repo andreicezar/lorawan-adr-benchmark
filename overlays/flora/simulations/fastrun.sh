@@ -20,16 +20,17 @@ FLORA_SRC="../src"
 echo "=== REBUILD FLORA ==="
 ( cd ~/dev/omnet/flora && make )
 
-# Base / collision / capture scenarios — full PHY parametric sweeps,
-# parallelised by the batch script.
-#   base       1 ED → 1 GW coverage sweep
-#   collision  1 GW, 2 EDs same SF/TP/channel, synchronised
-#   capture    1 GW, 2 EDs different SF/TP, capture effect
+# ADRopt SNR sweep (paper Coutaud et al. WiMob 2020, Figs 3 & 4).
+# 336 runs: 21 SNR × 4 GW × 2 ADR × 2 FEC. The batch script runs the sim,
+# exports JSON, then runs flora_analysis with the adropt profile so plots
+# and markdown land in analysis_results/json_<timestamp>_adropt_snr_sweep_*/
+# matching the file set produced on the ns-3 side.
 BATCH_SCRIPT="./run_flora_batch_export_and_analyze.sh"
-echo "=== RUN BASE / COLLISION / CAPTURE ==="
-bash "$BATCH_SCRIPT" --sim-jobs 8 --profile standard base collision capture
+echo "=== RUN ADROPT SNR SWEEP ==="
+bash "$BATCH_SCRIPT" --sim-jobs 8 --profile adropt snr
 
-# Optional — earlier diagnostics & paper SNR sweep. Uncomment as needed.
+# Optional — other scenarios kept handy. Uncomment as needed.
+# bash "$BATCH_SCRIPT" --sim-jobs 8 --profile standard base collision capture
 # for CASE in CaseA CaseB; do
 #   opp_run -r 0 -m -u Cmdenv -n .:"$FLORA_SRC":"$INET_ROOT/src" \
 #     -l "$FLORA_SRC/flora" -l "$INET_ROOT/src/INET" \
@@ -40,6 +41,5 @@ bash "$BATCH_SCRIPT" --sim-jobs 8 --profile standard base collision capture
 #     -l "$FLORA_SRC/flora" -l "$INET_ROOT/src/INET" \
 #     -c "$CASE" examples/adropt_compare.ini
 # done
-# bash "$BATCH_SCRIPT" --sim-jobs 8 --profile adropt snr   # paper SNR sweep
 
 echo "=== ALL DONE ==="
