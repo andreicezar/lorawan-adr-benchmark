@@ -35,7 +35,7 @@ simple SimpleLoRaApp like IApp
         int initialLoRaCR = default(4);
         bool initialUseHeader = default(true);
         bool evaluateADRinNode = default(false);
-        int dataSize @unit(B) = default(10B);
+        int dataSize @unit(B) = default(15B);
         // AFLoRa-inspired: when true, uplinks are tagged as CONF_DATA_UP
         // (=1) so the MAC kicks off the ACK/retry path. Default preserves
         // legacy unconfirmed behaviour.

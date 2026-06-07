@@ -184,9 +184,10 @@ class BaseLoader:
         
         received = int(received)
         
-        # Compute basic metrics
-        plr = 100.0 * (sent - received) / sent if sent > 0 else 0.0
-        der = received / sent if sent > 0 else 0.0
+        # Compute basic metrics (clamp: with NbTrans/FEC, received can exceed sent)
+        recv_clamped = min(received, sent)
+        plr = 100.0 * (sent - recv_clamped) / sent if sent > 0 else 0.0
+        der = recv_clamped / sent if sent > 0 else 0.0
         
         # Load app/vector entries for RSSI and SNR
         app_entries = load_and_normalize(run_files.app) if run_files.app else []

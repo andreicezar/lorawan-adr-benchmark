@@ -242,8 +242,11 @@ class CaptureLoader:
 
             sent_total = int(sent1 + sent2)
             recv_total = int(recv1 + recv2)
-            der = (recv_total / sent_total) if sent_total > 0 else 0.0
-            plr = 100.0 * (sent_total - recv_total) / sent_total if sent_total > 0 else 0.0
+
+            # Clamp: with NbTrans/FEC, numReceivedFromNode can exceed sentPackets.
+            recv_for_metrics = min(recv_total, sent_total)
+            der = (recv_for_metrics / sent_total) if sent_total > 0 else 0.0
+            plr = 100.0 * (sent_total - recv_for_metrics) / sent_total if sent_total > 0 else 0.0
 
             delta_rssi = _delta_rssi_predicted(d1=d1, d2=d2, gamma=gamma, tp1=float(tp1), tp2=float(tp2))
             same_sf = (sf1 == sf2)

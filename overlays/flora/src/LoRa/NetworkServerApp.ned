@@ -79,6 +79,21 @@ simple NetworkServerApp like IApp
     int adrOptMinNbTrans = default(1);
     int adrOptMaxNbTrans = default(3);
 
+    // --- SNR-feedback calibration (FL-3) ---
+    // FLoRa's analog model uses the per-SF sensitivity as the noise floor,
+    // so frame->getSNIR() is the margin above sensitivity, not a true SNR.
+    // ADRopt's FER model (paper §III) expects a true SNR vs a fixed per-SF
+    // demod floor. With adrOptTrueSnr=true the NS converts the reported
+    // margin to a true SNR (margin + sensitivity(SF) - noiseFloor) so the
+    // value ADRopt consumes matches ns-3's RxPowerToSnr. Default false to
+    // preserve historical behaviour.
+    bool adrOptTrueSnr = default(false);
+    double adrOptNoiseFloorDbm = default(-117.0);
+    // FL-2 steady-state warmup: ignore first N received frames per node.
+    int adrOptWarmupFrames = default(0);
+    // FL-3 probe: verbose per-uplink SNR-feedback log line.
+    bool adrOptLogSnrFeed = default(false);
+
     // FEC modelling: full GF(256) Gaussian elimination decoder, ported from
     // ns-3 lorawan/model/fec-decoder-component.cc. Ingests SOURCE and CODED
     // frames from the FEC encoder at the end-device and recovers lost

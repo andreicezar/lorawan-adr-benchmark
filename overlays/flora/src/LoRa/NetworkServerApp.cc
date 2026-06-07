@@ -90,6 +90,12 @@ void NetworkServerApp::initialize(int stage)
         adrOptMaxNbTrans = par("adrOptMaxNbTrans");
         adrOptPayloadSizeBytes = par("adrOptPayloadSize").intValue();
 
+        // SNR-feedback calibration / diagnostics (FL-2 / FL-3).
+        adrOptTrueSnr = par("adrOptTrueSnr");
+        adrOptNoiseFloorDbm = par("adrOptNoiseFloorDbm");
+        adrOptWarmupFrames = par("adrOptWarmupFrames");
+        adrOptLogSnrFeed = par("adrOptLogSnrFeed");
+
         if (enableADRopt) {
             // Force ADRopt selection and override legacy ranges.
             adrMethod = "adropt";
@@ -444,12 +450,37 @@ void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
                 elem.firstSeqNoSeen = frame->getSequenceNumber();
             elem.totalReceivedPackets++;
 
+            // FL-2 steady-state warmup gate: ignore the first N received
+            // frames per node before feeding ADRopt's SNR/PER history.
+            if (elem.totalReceivedPackets <= adrOptWarmupFrames)
+                break;
+
+            // SNR calibration offset (FL-3 fix). frame->getSNIR() is the
+            // margin above the per-SF sensitivity, not a true SNR. Convert
+            // to a true SNR vs the thermal noise floor:
+            //   trueSNR = margin + sensitivity(SF) - noiseFloor
+            const int rxSf = frame->getLoRaSF();
+            const int sfIdx = std::min(std::max(rxSf - 7, 0), 5);
+            const double snrCalibOffset = adrOptTrueSnr
+                ? (snrCalibSensitivityDbm[sfIdx] - adrOptNoiseFloorDbm)
+                : 0.0;
+
             // Record each (GW, SNR) pair for this uplink.
             for(const auto &gwObs : receivedPackets[packetNumber].possibleGateways)
             {
                 const L3Address &gwAddr = std::get<0>(gwObs);
                 double snrLin = std::get<1>(gwObs);
-                double snrDb = math::fraction2dB(snrLin);
+                double snrDbRaw = math::fraction2dB(snrLin);
+                double snrDb = snrDbRaw + snrCalibOffset;
+                if (adrOptLogSnrFeed) {
+                    std::cout << "[ADRopt-SNRfeed] t=" << simTime()
+                       << " node=" << frame->getTransmitterAddress().getInt()
+                       << " seq=" << frame->getSequenceNumber()
+                       << " SF=" << rxSf
+                       << " reportedSNIR_dB=" << snrDbRaw
+                       << " calibOffset_dB=" << snrCalibOffset
+                       << " fedToADRopt_dB=" << snrDb << std::endl;
+                }
                 auto &hist = elem.perGwSnrHistory[gwAddr];
                 hist.push_back(snrDb);
                 while((int)hist.size() > adroptHistoryRange)

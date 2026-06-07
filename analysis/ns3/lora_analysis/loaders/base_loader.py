@@ -114,18 +114,31 @@ class BaseLoader:
         df['tp'] = df['tp'].apply(safe_int)
         df['mac_ed_ul_tx_req_total'] = df['mac_ed_ul_tx_req_total'].apply(safe_int)
         df['mac_gw_ul_rx_ok_total'] = df['mac_gw_ul_rx_ok_total'].apply(safe_int)
-        
-        # Compute derived metrics if missing
-        if 'plr' not in df.columns or df['plr'].isna().all():
-            df['plr'] = ((df['mac_ed_ul_tx_req_total'] - df['mac_gw_ul_rx_ok_total']) / df['mac_ed_ul_tx_req_total'] * 100).fillna(0)
+
+        # Prefer NS-level received count (deduplicated) when available;
+        # fall back to GW MAC level.
+        if 'ns_ul_rx_ok_total' in df.columns:
+            received = df['ns_ul_rx_ok_total'].apply(safe_int)
         else:
-            df['plr'] = df['plr'].apply(safe_float)
-        
-        if 'der' not in df.columns or df['der'].isna().all():
-            df['der'] = (df['mac_gw_ul_rx_ok_total'] / df['mac_ed_ul_tx_req_total']).fillna(0)
-        else:
-            df['der'] = df['der'].apply(safe_float)
-        
+            received = df['mac_gw_ul_rx_ok_total']
+
+        sent = df['mac_ed_ul_tx_req_total']
+
+        # With NbTrans > 1, received (physical) can exceed sent.
+        # Cap for metric computation.
+        received_capped = received.clip(upper=sent)
+
+        # Always recompute DER/PLR from consistent counters — do NOT use
+        # pre-computed plr/der columns from CSV (those may use MAC-level
+        # ratios where GW counts NbTrans duplicates).
+        sent_safe = sent.replace(0, 1)
+        df['plr'] = ((sent - received_capped) / sent_safe * 100).clip(0, 100).fillna(0)
+        df['der'] = (received_capped / sent_safe).clip(0, 1).fillna(0)
+
+        # Add standard aliases used by report generation and markdown export
+        df['sent'] = sent
+        df['received'] = received_capped
+
         # Add model
         df['model'] = model
         

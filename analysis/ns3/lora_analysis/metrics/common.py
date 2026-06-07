@@ -12,25 +12,25 @@ from ..config import TOA_MS, SENSITIVITY
 def compute_der(sent: int, received: int) -> float:
     """
     Compute Delivery Rate (DER).
-    
+
     DER = received / sent
-    Range: [0, 1]
+    Range: [0, 1] (clamped — received > sent can occur with NbTrans duplicates)
     """
     if sent <= 0:
         return 0.0
-    return received / sent
+    return min(1.0, max(0.0, received / sent))
 
 
 def compute_plr(sent: int, received: int) -> float:
     """
     Compute Packet Loss Rate (PLR) in percent.
-    
+
     PLR = (sent - received) / sent * 100
-    Range: [0, 100]
+    Range: [0, 100] (clamped — received > sent can occur with NbTrans duplicates)
     """
     if sent <= 0:
         return 0.0
-    return (sent - received) / sent * 100
+    return min(100.0, max(0.0, (sent - received) / sent * 100))
 
 
 def compute_throughput(der: float, payload_bytes: int, sf: int, 

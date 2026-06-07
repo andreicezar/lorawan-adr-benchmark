@@ -287,16 +287,26 @@ class CollisionLoader:
 
         result['collisions_no_rx'] = df['phy_gw_loss_no_more_receivers_total'].apply(safe_int) if 'phy_gw_loss_no_more_receivers_total' in df.columns else 0
         
-        # Rates
-        if 'drv_mac_plr_percent' in df.columns:
-            result['plr'] = df['drv_mac_plr_percent'].apply(safe_float)
-        else:
-            result['plr'] = ((result['sent'] - result['received']) / result['sent'] * 100).fillna(0)
-        
-        if 'drv_mac_der' in df.columns:
-            result['der'] = df['drv_mac_der'].apply(safe_float)
-        else:
-            result['der'] = (result['received'] / result['sent']).fillna(0)
+        # Preserve raw physical reception count for audit
+        result['received_physical'] = result['received'].copy()
+
+        # With NbTrans>1, received (physical) can exceed sent (unique logical).
+        # Cap for DER/PLR computation; keep raw value in received_physical.
+        nbtrans_rows = result['received'] > result['sent']
+        if nbtrans_rows.any():
+            import warnings
+            warnings.warn(
+                f"received > sent in {nbtrans_rows.sum()}/{len(result)} rows "
+                f"(NbTrans duplicates). Capping received=sent for DER/PLR."
+            )
+            result.loc[nbtrans_rows, 'received'] = result.loc[nbtrans_rows, 'sent']
+
+        # Rates — always recompute from capped sent/received counters.
+        # Do NOT use drv_mac_der or drv_mac_plr_percent: those are MAC-level
+        # ratios where GW counts NbTrans duplicates, giving DER > 1.0.
+        sent_safe = result['sent'].replace(0, 1)
+        result['plr'] = ((result['sent'] - result['received']) / sent_safe * 100).clip(lower=0, upper=100).fillna(0)
+        result['der'] = (result['received'] / sent_safe).clip(lower=0, upper=1).fillna(0)
         
         return result
     
@@ -361,7 +371,7 @@ class CollisionLoader:
         df['capture_rate'] = np.where(
             df['total_collisions'] > 0,
             (df['capture_losses'] / df['total_collisions'] * 100),
-            100.0  # No interference = 100% "survival"
+            np.nan  # No interference = capture_rate undefined
         )
         
         # Distance ratio (key metric for collision analysis)

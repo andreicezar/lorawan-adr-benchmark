@@ -252,7 +252,12 @@ class CollisionLoader:
 
             sent_total = int(sent1 + sent2)
             recv_total = int(recv1 + recv2)
-            der = (recv_total / sent_total) if sent_total > 0 else 0.0
+
+            # With NbTrans/FEC, numReceivedFromNode counts physical receptions
+            # (including retransmissions and coded frames) → can exceed sent.
+            # Clamp DER to [0,1] for consistency with ns3 analysis.
+            recv_for_der = min(recv_total, sent_total)
+            der = (recv_for_der / sent_total) if sent_total > 0 else 0.0
 
             # Layered PHY/MAC counters (best effort)
             phy_num_collisions = _pick_first_present(scalars, PHY_COLLISION_NAMES, _PHY_MODULE_HINTS)

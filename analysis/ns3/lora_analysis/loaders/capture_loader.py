@@ -278,17 +278,27 @@ class CaptureLoader:
         
         # Interference losses
         result['interfered'] = df['phy_gw_loss_interfered_total'].apply(safe_int) if 'phy_gw_loss_interfered_total' in df.columns else 0
-        
-        # Rates
-        if 'drv_mac_plr_percent' in df.columns:
-            result['plr'] = df['drv_mac_plr_percent'].apply(safe_float)
-        else:
-            result['plr'] = ((result['sent'] - result['received']) / result['sent'] * 100).fillna(0)
-        
-        if 'drv_mac_der' in df.columns:
-            result['der'] = df['drv_mac_der'].apply(safe_float)
-        else:
-            result['der'] = (result['received'] / result['sent']).fillna(0)
+
+        # Preserve raw received for audit (before capping)
+        result['received_physical'] = result['received'].copy()
+
+        # With NbTrans > 1 or FEC, received (physical) can exceed sent
+        # (unique logical). Cap for DER/PLR; keep raw value in received_physical.
+        nbtrans_rows = result['received'] > result['sent']
+        if nbtrans_rows.any():
+            import warnings
+            warnings.warn(
+                f"[capture] received > sent in {nbtrans_rows.sum()}/{len(result)} rows "
+                f"(NbTrans/FEC duplicates). Capping received=sent for DER/PLR."
+            )
+            result.loc[nbtrans_rows, 'received'] = result.loc[nbtrans_rows, 'sent']
+
+        # Rates — always recompute from consistent sent/received counters.
+        # Do NOT use drv_mac_der or drv_mac_plr_percent: those are MAC-level
+        # ratios where GW counts NbTrans duplicates, giving DER > 1.0.
+        sent_safe = result['sent'].replace(0, 1)
+        result['der'] = (result['received'] / sent_safe).clip(0, 1).fillna(0)
+        result['plr'] = ((result['sent'] - result['received']) / sent_safe * 100).clip(0, 100).fillna(0)
 
         # Pass through per-node data for outcome classification
         if 'ns_ul_rx_ok_by_nwkaddr' in df.columns:
@@ -329,14 +339,13 @@ class CaptureLoader:
         
         df = self._df
         
-        # RSSI calculations
-        # RSSI = TP - PathLoss(d)
-        # PathLoss(d) = 103.139 + 20.8 * log10(d/100)
+        # RSSI calculations using parameterized path loss from config
+        from ..config import compute_path_loss
+
         def compute_rssi(tp, d):
             if d <= 0:
                 return -np.inf
-            path_loss = 103.139 + 20.8 * np.log10(d / 100)
-            return tp - path_loss
+            return tp - compute_path_loss(d)
         
         df['rssi1'] = df.apply(lambda r: compute_rssi(r['tp1'], r['d1']), axis=1)
         df['rssi2'] = df.apply(lambda r: compute_rssi(r['tp2'], r['d2']), axis=1)
@@ -388,13 +397,26 @@ class CaptureLoader:
             df['recv1'] = df['received'] // 2
             df['recv2'] = df['received'] - df['recv1']
 
+        # Estimate unique source packets per ED for outcome classification.
+        # mac_sent_total (= 'sent') includes NbTrans retransmissions and FEC
+        # coded frames, but ns_ul_rx_ok_by_nwkaddr is deduplicated at NS level.
+        # Using sent//2 would give ~501 while actual unique sources ≈ 288,
+        # making the 90% threshold unreachable.  Instead, use the maximum
+        # observed per-node reception as a proxy for unique sent per ED (at
+        # close range with 0% loss, recv == unique_sent).
+        if 'recv1' in df.columns and 'recv2' in df.columns:
+            max_recv = max(df['recv1'].max(), df['recv2'].max(), 1)
+            expected_sent_per_ed = int(max_recv)
+        else:
+            expected_sent_per_ed = max(int(df['sent'].max()) // 2, 1)
+
         # Outcome classification (aligned with FLoRa capture_loader)
         df['outcome'] = df.apply(
             lambda r: _classify_outcome(
                 same_sf=r['same_sf'],
                 delta_rssi=r['delta_rssi'],
-                sent1=r['sent'] // 2,
-                sent2=r['sent'] // 2,
+                sent1=expected_sent_per_ed,
+                sent2=expected_sent_per_ed,
                 recv1=r['recv1'],
                 recv2=r['recv2'],
             ),
@@ -458,17 +480,17 @@ class CaptureLoader:
         tp2 = ed2_config.get('tp', 14)
         
         # For varying TP1, the boundary changes
-        # ΔRSSI = (TP1 - TP2) + 20.8 * log10(d2/d1)
+        # ΔRSSI = (TP1 - TP2) + 10*n*log10(d2/d1)
         # ED1 wins when ΔRSSI >= threshold
-        # (TP1 - TP2) + 20.8 * log10(d2/d1) >= threshold
-        # log10(d2/d1) >= (threshold - TP1 + TP2) / 20.8
-        # d2/d1 >= 10^((threshold - TP1 + TP2) / 20.8)
-        
+        from ..config import get_path_loss_params
+        _pl = get_path_loss_params()
+        _10n = 10.0 * _pl['exponent']  # 10 * path_loss_exponent
+
         zones = {}
         for tp1 in sorted(self._df['tp1'].unique()):
             delta_tp = tp1 - tp2
-            ratio_ed1_wins = 10 ** ((threshold_db - delta_tp) / 20.8)
-            ratio_ed2_wins = 10 ** ((-threshold_db - delta_tp) / 20.8)
+            ratio_ed1_wins = 10 ** ((threshold_db - delta_tp) / _10n)
+            ratio_ed2_wins = 10 ** ((-threshold_db - delta_tp) / _10n)
             
             zones[f'tp1={tp1}'] = {
                 'ed1_wins_when_d1_less_than': d2 / ratio_ed1_wins,

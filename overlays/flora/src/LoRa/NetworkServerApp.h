@@ -165,6 +165,28 @@ class NetworkServerApp : public cSimpleModule, cListener
     int adrOptMaxNbTrans = 3;
     int adrOptPayloadSizeBytes = 20;
 
+    // --- SNR-feedback calibration (FL-3 fix) ---
+    // FLoRa's analog model sets the background-noise power equal to the
+    // per-SF receiver sensitivity, so frame->getSNIR() is the MARGIN ABOVE
+    // SENSITIVITY, not a true SNR referenced to a thermal noise floor.
+    // ADRopt's FER model expects a true SNR vs a fixed per-SF demod floor
+    // (paper §III). Left uncorrected, the SNR fed to ADRopt is too
+    // optimistic by sensitivity(SF)+thermalFloor ≈ +7 dB (SF7) … +20 dB
+    // (SF12). When adrOptTrueSnr=true we subtract that gap so the value
+    // ADRopt consumes matches ns-3's RxPowerToSnr (true SNR ≈ meanSnrDb).
+    bool adrOptTrueSnr = false;
+    // Thermal noise floor reference (dBm). Matches the value used by the
+    // fixed-SNR path-loss injection and by ns-3 (NF=6, BW=125 kHz →
+    // -174+10log10(125e3)+6 ≈ -117 dBm).
+    double adrOptNoiseFloorDbm = -117.0;
+    // 125 kHz sensitivity table (SF7..SF12), identical to LoRaReceiver.
+    double snrCalibSensitivityDbm[6] = {-124.0, -127.0, -130.0, -133.0, -135.0, -137.0};
+    // Optional steady-state warmup gate for ADRopt SNR feedback (FL-2):
+    // ignore the first N received frames per node before feeding ADRopt.
+    int adrOptWarmupFrames = 0;
+    // Verbose per-uplink SNR-feedback log (FL-3 probe).
+    bool adrOptLogSnrFeed = false;
+
     // GF(256) FEC decoder (used when fecMode == "gf256").
     std::unique_ptr<FecDecoder> fecDecoder;
     // Per-device counters updated by the GF(256) decoder callback.

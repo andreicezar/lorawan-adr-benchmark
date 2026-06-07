@@ -745,19 +745,20 @@ class ConfigExtractor:
         """Infer scenario type from data patterns and directory names."""
         dir_name = self.input_path.name.lower()
 
-        # 1) Directory-name heuristic. Order matters: adropt (and variants like
-        #    adropt_smoke, run_adropt_*) is the most specific keyword, so test
-        #    it before the shorter 'base' / '1ed' tokens which can co-occur in
-        #    composite names.
+        # 1) Directory-name heuristic. Order matters: collision/capture/base
+        #    are more specific than "adropt" which is a suffix modifier
+        #    (e.g., "run_capture_full_adropt_*"). Check them first so that
+        #    compound names are classified by their primary scenario, not by
+        #    the adropt suffix.
         if self.config.scenario == "unknown":
-            if 'adropt' in dir_name or 'adr_opt' in dir_name or 'adr-opt' in dir_name:
-                self.config.scenario = "adropt"
-            elif 'collision' in dir_name:
+            if 'collision' in dir_name:
                 self.config.scenario = "collision"
             elif 'capture' in dir_name:
                 self.config.scenario = "capture"
             elif 'base' in dir_name or '1ed' in dir_name:
                 self.config.scenario = "base"
+            elif 'adropt' in dir_name or 'adr_opt' in dir_name or 'adr-opt' in dir_name:
+                self.config.scenario = "adropt"
 
         # 2) CSV-filename heuristic. Covers cases where the results dir has a
         #    generic name (e.g., "results/") but the CSVs are named like

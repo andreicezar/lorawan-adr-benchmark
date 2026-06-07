@@ -155,10 +155,25 @@ def compute_loss_breakdown(df: pd.DataFrame) -> pd.DataFrame:
     # NS level (if available)
     if 'ns_ul_rx_ok_total' in df.columns:
         result['delivered_ns'] = result['ns_ul_rx_ok_total']
-        result['loss_gw_to_ns'] = (result['delivered_gw_mac'] - result['delivered_ns']).clip(lower=0)
     else:
         result['delivered_ns'] = result['delivered_gw_mac']
+
+    # GW→NS "loss" computation:
+    # With NbTrans>1 or FEC, mac_gw_ul_rx_ok_total counts physical receptions
+    # (including retransmission duplicates) while ns_ul_rx_ok_total counts unique
+    # logical packets (deduplicated by UID). The difference is NOT real loss —
+    # it's NbTrans deduplication at the NS. Detect this and set loss_gw_to_ns=0.
+    nbtrans_detected = (result['delivered_gw_mac'] > result['total_sent']).any()
+    if nbtrans_detected:
+        import warnings
+        warnings.warn(
+            "NbTrans/FEC detected (mac_gw_ul_rx_ok > mac_sent): "
+            "GW MAC counter includes retransmission duplicates. "
+            "Setting loss_gw_to_ns=0 (deduplication, not real loss)."
+        )
         result['loss_gw_to_ns'] = 0
+    else:
+        result['loss_gw_to_ns'] = (result['delivered_gw_mac'] - result['delivered_ns']).clip(lower=0)
 
     # Compute "other/unknown" losses
     total_tracked_losses = (
@@ -169,7 +184,15 @@ def compute_loss_breakdown(df: pd.DataFrame) -> pd.DataFrame:
         result['loss_gw_to_ns']
     )
 
-    result['loss_other'] = (result['total_sent'] - result['delivered_ns'] - total_tracked_losses).clip(lower=0)
+    loss_other_raw = result['total_sent'] - result['delivered_ns'] - total_tracked_losses
+    if (loss_other_raw < -1).any():
+        import warnings
+        warnings.warn(
+            f"Waterfall invariant violated: tracked losses + delivered > total_sent "
+            f"(max overshoot: {(-loss_other_raw).max():.0f} packets). "
+            f"Check counter semantics (physical vs logical level)."
+        )
+    result['loss_other'] = loss_other_raw.clip(lower=0)
 
     # Make sure no negative values sneak in (due to counter inconsistencies).
     for col in ['loss_under_sensitivity', 'loss_no_demodulators', 'loss_gw_transmitting',
@@ -532,21 +555,24 @@ def print_summary(df: pd.DataFrame):
     """Print a text summary of packet loss breakdown."""
     total_sent = df['total_sent'].sum()
     delivered = df['delivered_ns'].sum()
-    
+
+    def _pct(val):
+        return f"{val/total_sent*100:5.1f}%" if total_sent > 0 else "  N/A"
+
     print("\n" + "="*70)
     print("PACKET LOSS BREAKDOWN SUMMARY")
     print("="*70)
     print(f"Total Packets Sent:              {total_sent:>10,}")
-    print(f"Delivered to Network Server:     {delivered:>10,} ({delivered/total_sent*100:5.1f}%)")
+    print(f"Delivered to Network Server:     {delivered:>10,} ({_pct(delivered)})")
     print("-"*70)
     print("LOSSES BY CAUSE:")
-    print(f"  Under Sensitivity:             {df['loss_under_sensitivity'].sum():>10,} ({df['loss_under_sensitivity'].sum()/total_sent*100:5.1f}%)")
-    print(f"  Collision (Both Lost):         {df['loss_collision'].sum():>10,} ({df['loss_collision'].sum()/total_sent*100:5.1f}%)")
-    print(f"  Capture Effect (Weaker Lost):  {df['loss_capture'].sum():>10,} ({df['loss_capture'].sum()/total_sent*100:5.1f}%)")
-    print(f"  No Demodulators Available:     {df['loss_no_demodulators'].sum():>10,} ({df['loss_no_demodulators'].sum()/total_sent*100:5.1f}%)")
-    print(f"  Gateway Transmitting:          {df['loss_gw_transmitting'].sum():>10,} ({df['loss_gw_transmitting'].sum()/total_sent*100:5.1f}%)")
-    print(f"  GW→NS Link:                    {df['loss_gw_to_ns'].sum():>10,} ({df['loss_gw_to_ns'].sum()/total_sent*100:5.1f}%)")
-    print(f"  Other/Untracked:               {df['loss_other'].sum():>10,} ({df['loss_other'].sum()/total_sent*100:5.1f}%)")
+    print(f"  Under Sensitivity:             {df['loss_under_sensitivity'].sum():>10,} ({_pct(df['loss_under_sensitivity'].sum())})")
+    print(f"  Collision (Both Lost):         {df['loss_collision'].sum():>10,} ({_pct(df['loss_collision'].sum())})")
+    print(f"  Capture Effect (Weaker Lost):  {df['loss_capture'].sum():>10,} ({_pct(df['loss_capture'].sum())})")
+    print(f"  No Demodulators Available:     {df['loss_no_demodulators'].sum():>10,} ({_pct(df['loss_no_demodulators'].sum())})")
+    print(f"  Gateway Transmitting:          {df['loss_gw_transmitting'].sum():>10,} ({_pct(df['loss_gw_transmitting'].sum())})")
+    print(f"  GW→NS Link:                    {df['loss_gw_to_ns'].sum():>10,} ({_pct(df['loss_gw_to_ns'].sum())})")
+    print(f"  Other/Untracked:               {df['loss_other'].sum():>10,} ({_pct(df['loss_other'].sum())})")
     print("="*70)
 
 

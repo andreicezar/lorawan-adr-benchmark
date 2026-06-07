@@ -120,6 +120,9 @@ scenario_to_ini() {
     base) echo "omnetpp-scenario-base.ini";;
     collision) echo "omnetpp-scenario-collision.ini";;
     capture) echo "omnetpp-scenario-capture.ini";;
+    base-adropt) echo "omnetpp-scenario-base-adropt.ini";;
+    collision-adropt) echo "omnetpp-scenario-collision-adropt.ini";;
+    capture-adropt) echo "omnetpp-scenario-capture-adropt.ini";;
     *) return 1;;
   esac
 }
@@ -343,6 +346,27 @@ clean_results() {
   rm -f "$ALT_RESULTS_DIR"/*.sca "$ALT_RESULTS_DIR"/*.vec "$ALT_RESULTS_DIR"/*.vci 2>/dev/null || true
 }
 
+# Derive a glob pattern from an INI's output-scalar-file line.
+# Replaces ${...} iteration variables with * to produce a find-compatible glob.
+# Example: "../results/${pathLossType}-n1-gw1-d${dist}m-sf${sf}-tp${tp}-adropt.sca"
+#        → "*-n1-gw1-d*m-sf*-tp*-adropt.sca"
+derive_export_pattern() {
+  local ini_path="$1"
+  local line
+  line=$(grep -m1 -E '^\s*output-scalar-file\s*=' "$ini_path" || true)
+  if [[ -z "$line" ]]; then
+    echo ""
+    return 1
+  fi
+  local path
+  path=$(echo "$line" | sed -E 's/^[[:space:]]*output-scalar-file[[:space:]]*=[[:space:]]*//' | sed 's/[[:space:]]*$//')
+  local base
+  base=$(basename "$path")
+  # Replace ${...} with *
+  base=$(echo "$base" | sed -E 's/\$\{[^}]+\}/*/g')
+  echo "$base"
+}
+
 build_flora() {
   local jobs="$1"
   local log_file="$2"
@@ -382,6 +406,7 @@ run_one() {
   local log_dir="$3"
   local total_runs="$4"
   local label="$5"
+  local global_ordinal="${6:-$((run_num + 1))}"
 
   local ini_rel
   ini_rel=$(realpath --relative-to="$EXAMPLES_DIR" "$ini_full")
@@ -392,7 +417,7 @@ run_one() {
     log_file="$log_dir/run_${run_num}.log"
   fi
 
-  local ordinal=$((run_num + 1))
+  local ordinal="$global_ordinal"
   local percent=0
   if [[ "${total_runs:-0}" -gt 0 ]]; then
     percent=$(( (100 * ordinal) / total_runs ))
@@ -428,11 +453,13 @@ export EXAMPLES_DIR NED_PATH FLORA_SRC INET_SRC KEEP_OMNET_LOGS
 
 export_json_for_run() {
   local json_dir="$1"
+  local pattern="${2:-}"
   mkdir -p "$json_dir"
   RESULTS_DIR_OVERRIDE="$RESULTS_DIR" \
   ALT_RESULTS_DIR_OVERRIDE="$ALT_RESULTS_DIR" \
   OUTPUT_DIR="$json_dir" \
-    "$EXPORTER" >/dev/null
+  EXPORT_PATTERN="$pattern" \
+    bash "$EXPORTER" >/dev/null
 }
 
 analyze_one() {
@@ -608,7 +635,16 @@ echo "profile        : $PROFILE"
 echo "manifest       : $MANIFEST"
 echo ""
 
-# --- Run each INI (sequential), export after each ---
+# --- Prepare all scenarios ---
+declare -a INI_FULLS=()
+declare -a INI_STEMS=()
+declare -a INI_SCENARIOS=()
+declare -a INI_JSON_DIRS=()
+declare -a INI_PATTERNS=()
+declare -a INI_TOTAL_RUNS=()
+
+GRAND_TOTAL=0
+
 for ini in "${INIS[@]}"; do
   ini_full="$ini"
   if [[ ! -f "$ini_full" ]]; then
@@ -618,70 +654,92 @@ for ini in "${INIS[@]}"; do
 
   stem="$(basename "$ini_full" .ini)"
   scenario="$(deduce_analysis_scenario "$stem")"
-
-  echo "============================================================"
-  echo "INI       : $ini_full"
-  echo "Scenario  : $scenario"
-
-  clean_results
-
   total_runs="$(calc_total_runs_from_ini "$ini_full")"
-  echo "Runs      : $total_runs"
+  pattern="$(derive_export_pattern "$ini_full")"
+
+  rand_suffix=$(printf '%04d' $((RANDOM % 10000)))
+  run_id="$(date +"%Y%m%d_%H%M%S")_${stem}_${rand_suffix}"
+  json_dir="$JSON_BASE/json_$run_id"
+  mkdir -p "$json_dir"
+  cp "$ini_full" "$json_dir/scenario.ini"
+
+  INI_FULLS+=("$ini_full")
+  INI_STEMS+=("$stem")
+  INI_SCENARIOS+=("$scenario")
+  INI_JSON_DIRS+=("$json_dir")
+  INI_PATTERNS+=("$pattern")
+  INI_TOTAL_RUNS+=("$total_runs")
+  GRAND_TOTAL=$((GRAND_TOTAL + total_runs))
+
+  echo "  $stem: $total_runs runs (pattern: $pattern)"
+done
+
+echo "============================================================"
+echo "Total runs across all scenarios: $GRAND_TOTAL"
+echo "Parallel jobs: $SIM_JOBS"
+echo "============================================================"
+echo ""
+
+# --- Clean results once, then run ALL scenarios in one parallel pool ---
+clean_results
+
+# Build merged job list
+if [[ "$KEEP_OMNET_LOGS" == "1" ]]; then
+  log_dir="$LOG_BASE/batch_${BATCH_ID}"
+else
+  log_dir="$(mktemp -d "${TMPDIR:-/tmp}/flora_batch_${BATCH_ID}.XXXXXX")"
+fi
+mkdir -p "$log_dir"
+
+merged_job_list="$log_dir/jobs_merged.txt"
+: > "$merged_job_list"
+
+global_ord=0
+for ((i=0; i<${#INI_FULLS[@]}; i++)); do
+  ini_full="${INI_FULLS[$i]}"
+  total_runs="${INI_TOTAL_RUNS[$i]}"
 
   repeat_runs="$(ini_get_repeat "$ini_full")"
   parse_ini_sweep_vars "$ini_full"
 
-  rand_suffix=$(printf '%04d' $((RANDOM % 10000)))
-  run_id="$(date +"%Y%m%d_%H%M%S")_${stem}_${rand_suffix}"
-  if [[ "$KEEP_OMNET_LOGS" == "1" ]]; then
-    log_dir="$LOG_BASE/$run_id"
-  else
-    log_dir="$(mktemp -d "${TMPDIR:-/tmp}/flora_batch_${run_id}.XXXXXX")"
-  fi
-  json_dir="$JSON_BASE/json_$run_id"
-  mkdir -p "$log_dir" "$json_dir"
-
-  # Copy INI next to JSON so the analyzer can read d0/gamma/sigma/PL_d0_db.
-  cp "$ini_full" "$json_dir/scenario.ini"
-
-
-# Run numbers 0..total_runs-1 (precompute labels so per-run status can show SF/TP/Dist/Model)
-job_list="$log_dir/jobs.txt"
-: > "$job_list"
-for ((r=0; r<total_runs; r++)); do
-  label="$(label_for_run "$r" "$repeat_runs")"
-  printf "%s	%s	%s	%s	%s
-" "$r" "$ini_full" "$log_dir" "$total_runs" "$label" >> "$job_list"
+  for ((r=0; r<total_runs; r++)); do
+    global_ord=$((global_ord + 1))
+    label="$(label_for_run "$r" "$repeat_runs")"
+    printf "%s\t%s\t%s\t%s\t%s\t%s\n" "$r" "$ini_full" "$log_dir" "$GRAND_TOTAL" "$label" "$global_ord" >> "$merged_job_list"
+  done
 done
-
 
 start_ts=$(date +%s)
 if command -v parallel >/dev/null 2>&1; then
-  # Each job prints an ns-3-like status line
-  # --silent suppresses parallel's own progress output
-  # --lb ensures atomic line output per job
-  cat "$job_list" | parallel -j "$SIM_JOBS" --silent --lb --colsep '	' 'run_one "{1}" "{2}" "{3}" "{4}" "{5}"'
+  cat "$merged_job_list" | parallel -j "$SIM_JOBS" --silent --lb --colsep '	' 'run_one "{1}" "{2}" "{3}" "{4}" "{5}" "{6}"'
 else
-  # Fallback: run sequentially with status lines (keeps labeling intact without GNU parallel)
-  while IFS=$'	' read -r r ini_full log_dir total_runs label; do
-    run_one "$r" "$ini_full" "$log_dir" "$total_runs" "$label"
-  done < "$job_list"
+  while IFS=$'\t' read -r r ini_full_j log_dir_j total_runs_j label g_ord; do
+    run_one "$r" "$ini_full_j" "$log_dir_j" "$total_runs_j" "$label" "$g_ord"
+  done < "$merged_job_list"
 fi
-  end_ts=$(date +%s)
-  if [[ "$KEEP_OMNET_LOGS" != "1" ]]; then
-    rm -rf "$log_dir"
-  fi
-  echo "Sim time  : $((end_ts - start_ts))s"
+end_ts=$(date +%s)
+echo ""
+echo "Sim time (all scenarios): $((end_ts - start_ts))s"
 
-  echo "Exporting : $json_dir"
-  export_json_for_run "$json_dir"
+if [[ "$KEEP_OMNET_LOGS" != "1" ]]; then
+  rm -rf "$log_dir"
+fi
+
+# --- Export each scenario's results by pattern ---
+for ((i=0; i<${#INI_FULLS[@]}; i++)); do
+  json_dir="${INI_JSON_DIRS[$i]}"
+  pattern="${INI_PATTERNS[$i]}"
+  scenario="${INI_SCENARIOS[$i]}"
+  ini_full="${INI_FULLS[$i]}"
+  total_runs="${INI_TOTAL_RUNS[$i]}"
+
+  echo "Exporting : ${INI_STEMS[$i]} (pattern: $pattern)"
+  export_json_for_run "$json_dir" "$pattern"
 
   json_count=$(find "$json_dir" -maxdepth 1 -type f -name "*.json" 2>/dev/null | wc -l)
   echo "JSON files: $json_count"
 
   printf "%s\t%s\t%s\t%s\n" "$json_dir" "$scenario" "$ini_full" "$total_runs" >> "$MANIFEST"
-  echo "Manifest+ : $json_dir"
-
   echo ""
 done
 

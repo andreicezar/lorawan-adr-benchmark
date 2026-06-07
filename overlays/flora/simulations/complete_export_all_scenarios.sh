@@ -129,11 +129,18 @@ export_for_basepath() {
 
 export_all_recursive() {
   local root="$1"
+  local pattern="${2:-}"
   [[ -d "$root" ]] || return 0
   declare -A SEEN=()
-  while IFS= read -r -d '' f; do
-    SEEN["${f%.*}"]=1
-  done < <(find "$root" -type f \( -iname '*.sca' -o -iname '*.vec' \) -print0 2>/dev/null)
+  if [[ -n "$pattern" ]]; then
+    while IFS= read -r -d '' f; do
+      SEEN["${f%.*}"]=1
+    done < <(find "$root" -type f -name "$pattern" -print0 2>/dev/null)
+  else
+    while IFS= read -r -d '' f; do
+      SEEN["${f%.*}"]=1
+    done < <(find "$root" -type f \( -iname '*.sca' -o -iname '*.vec' \) -print0 2>/dev/null)
+  fi
   for b in "${!SEEN[@]}"; do export_for_basepath "$b"; done
 }
 
@@ -167,11 +174,15 @@ export_recent() {
 # -------- modes --------
 ARG="${1:-}"
 
-# Mode 1: No args - export ALL recursively
+# Mode 1: No args - export ALL recursively (optionally filtered by EXPORT_PATTERN)
 if [[ -z "$ARG" ]]; then
-  echo "Mode: export ALL (recursive)"
-  export_all_recursive "$RESULTS_DIR"
-  export_all_recursive "$ALT_RESULTS_DIR"
+  if [[ -n "${EXPORT_PATTERN:-}" ]]; then
+    echo "Mode: export ALL matching pattern '$EXPORT_PATTERN'"
+  else
+    echo "Mode: export ALL (recursive)"
+  fi
+  export_all_recursive "$RESULTS_DIR" "${EXPORT_PATTERN:-}"
+  export_all_recursive "$ALT_RESULTS_DIR" "${EXPORT_PATTERN:-}"
   echo "✅ done."
   exit 0
 fi
