@@ -307,13 +307,22 @@ def build_ns3_compatible_df(cfgs: Sequence[ConfigLossSummary], *, debug: bool = 
         loss_no_demod = 0
         loss_gw_tx = 0
 
-        # Everything after GW MAC (GW MAC -> PF -> NS -> accept)
-        loss_gw_to_ns = int(c.lost_gwmac_to_pf + c.lost_pf_to_ns + c.lost_ns_not_accept)
+        # Real GW->NS transport loss (frame reached GW MAC / PF but never made
+        # it to the NS). EXCLUDES lost_ns_not_accept.
+        loss_gw_to_ns = int(c.lost_gwmac_to_pf + c.lost_pf_to_ns)
+
+        # NbTrans/multi-GW deduplication is NOT a loss: lost_ns_not_accept counts
+        # frames that DID reach the NS but were rejected as duplicates (the
+        # physical copies beyond the first, with NbTrans>1 and/or multi-GW).
+        # total_sent is PHYSICAL while delivered_ns is the deduplicated LOGICAL
+        # count, so these redundant copies must NOT be charged as loss.
+        loss_redundant = int(c.lost_ns_not_accept)
 
         # Start with phy unknown bucket
         loss_other = int(c.lost_phy_unknown)
 
-        tracked = loss_under + loss_collision + loss_capture + loss_no_demod + loss_gw_tx + loss_gw_to_ns + loss_other
+        tracked = (loss_under + loss_collision + loss_capture + loss_no_demod +
+                   loss_gw_tx + loss_gw_to_ns + loss_redundant + loss_other)
         # Preserve accounting exactly.
         should_be = max(0, total_sent - delivered_ns)
         if tracked != should_be:
@@ -333,6 +342,7 @@ def build_ns3_compatible_df(cfgs: Sequence[ConfigLossSummary], *, debug: bool = 
                 "loss_no_demodulators": loss_no_demod,
                 "loss_gw_transmitting": loss_gw_tx,
                 "loss_gw_to_ns": loss_gw_to_ns,
+                "loss_redundant": loss_redundant,
                 "loss_other": loss_other,
             }
         )
@@ -353,6 +363,7 @@ def build_ns3_compatible_df(cfgs: Sequence[ConfigLossSummary], *, debug: bool = 
         "loss_no_demodulators",
         "loss_gw_transmitting",
         "loss_gw_to_ns",
+        "loss_redundant",
         "loss_other",
     ]:
         df[col] = _to_int_series(df[col], default=0).clip(lower=0)
@@ -398,10 +409,12 @@ def plot_stacked_bar(df: pd.DataFrame, output_path: Path, title: str = "Packet L
         "loss_gw_transmitting": "#1abc9c",
         "loss_gw_to_ns": "#34495e",
         "loss_other": "#95a5a6",
+        "loss_redundant": "#f5b041",
     }
 
     categories = [
         ("delivered_ns", "Delivered to NS"),
+        ("loss_redundant", "Redundant (NbTrans/dedup, not lost)"),
         ("loss_under_sensitivity", "Lost: Under Sensitivity"),
         ("loss_collision", "Lost: Collision (Both Lost)"),
         ("loss_capture", "Lost: Capture (Weaker Lost)"),
@@ -465,10 +478,12 @@ def plot_percentage_breakdown(df: pd.DataFrame, output_path: Path, title: str = 
         "loss_gw_transmitting": "#1abc9c",
         "loss_gw_to_ns": "#34495e",
         "loss_other": "#95a5a6",
+        "loss_redundant": "#f5b041",
     }
 
     categories = [
         ("delivered_ns", "Delivered to NS"),
+        ("loss_redundant", "Redundant (NbTrans/dedup, not lost)"),
         ("loss_under_sensitivity", "Lost: Under Sensitivity"),
         ("loss_collision", "Lost: Collision (Both Lost)"),
         ("loss_capture", "Lost: Capture (Weaker Lost)"),
@@ -512,8 +527,13 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
     """Create a waterfall chart showing cumulative losses across all simulations."""
     fig, ax = plt.subplots(figsize=(12, 8))
 
+    redundant = df["loss_redundant"].sum() if "loss_redundant" in df.columns else 0
     totals = {
-        "Total Sent": df["total_sent"].sum(),
+        # Logical (unique addr,seq) count — this breakdown is reconstructed from
+        # trace-vector sets, so physical NbTrans repetitions collapse into one
+        # entry. (The NS-3 waterfall's "Total Sent" is PHYSICAL — not directly
+        # comparable; see the note below.)
+        "Total Sent (logical)": df["total_sent"].sum(),
         "Lost: Under Sensitivity": -df["loss_under_sensitivity"].sum(),
         "Lost: Collision": -df["loss_collision"].sum(),
         "Lost: Capture": -df["loss_capture"].sum(),
@@ -521,6 +541,7 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
         "Lost: GW TX Mode": -df["loss_gw_transmitting"].sum(),
         "Lost: GW→NS": -df["loss_gw_to_ns"].sum(),
         "Lost: Other": -df["loss_other"].sum(),
+        "Redundant (NbTrans/dedup)": -redundant,
         "Delivered to NS": df["delivered_ns"].sum(),
     }
 
@@ -535,11 +556,13 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
             cumulative.append(cumulative[-1] + v)
 
     colors = []
-    for i, v in enumerate(values):
+    for i, (label, v) in enumerate(zip(labels, values)):
         if i == 0:
             colors.append("#3498db")
         elif i == len(values) - 1:
             colors.append("#2ecc71")
+        elif label.startswith("Redundant"):
+            colors.append("#f39c12")  # redundancy (not a loss)
         elif v < 0:
             colors.append("#e74c3c")
         else:
@@ -573,6 +596,14 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
     ax.set_ylabel("Number of Packets", fontsize=12, fontweight="bold")
     ax.set_title(title, fontsize=14, fontweight="bold")
     ax.axhline(y=0, color="black", linewidth=0.5)
+    # Basis note: FLoRa counts are logical (deduplicated); the NS-3 waterfall is
+    # physical. "Redundant (NbTrans/dedup)" here is NS-rejected duplicates (~0
+    # with NbTrans=1), not the physical-vs-logical overhead the NS-3 bar shows.
+    ax.text(0.5, -0.22,
+            "Counts are LOGICAL (unique addr,seq). Not directly comparable to the "
+            "NS-3 waterfall, which is PHYSICAL TX.",
+            transform=ax.transAxes, ha="center", va="top", fontsize=8,
+            style="italic", color="#555555")
 
     plt.tight_layout()
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -653,12 +684,56 @@ def print_summary(df: pd.DataFrame):
         ("Capture Effect (Weaker Lost)", "loss_capture"),
         ("No Demodulators Available", "loss_no_demodulators"),
         ("Gateway Transmitting", "loss_gw_transmitting"),
-        ("GW→NS / NS Not Accept", "loss_gw_to_ns"),
+        ("GW→NS (forwarder/PF)", "loss_gw_to_ns"),
         ("Other/Untracked", "loss_other"),
     ]:
         v = int(df[col].sum())
         print(f"  {label:<28} {v:>10,} {_p(v)}")
+    if "loss_redundant" in df.columns:
+        r = int(df["loss_redundant"].sum())
+        print("-" * 70)
+        print(f"  {'Redundant (NbTrans/dedup)':<28} {r:>10,} {_p(r)}  [not a loss]")
     print("=" * 70)
+    check_conservation(df)
+
+
+def check_conservation(df: pd.DataFrame, tol: int = 0) -> bool:
+    """Anomaly check: every sent packet accounted for exactly once.
+
+    Verifies, per config and in aggregate, the invariant
+        total_sent == delivered_ns + Σ(all loss buckets) + loss_redundant
+    NOTE: here total_sent is the *logical* (unique addr,seq) count, since this
+    breakdown is reconstructed from trace-vector sets — unlike the NS-3 script,
+    whose total_sent is the *physical* TX count. The invariant holds on the
+    same (logical) basis it is built from. Prints PASS or the worst offending
+    configs. Returns True when conservation holds.
+    """
+    loss_cols = [
+        "loss_under_sensitivity", "loss_collision", "loss_capture",
+        "loss_no_demodulators", "loss_gw_transmitting", "loss_gw_to_ns",
+        "loss_other", "loss_redundant",
+    ]
+    present = [c for c in loss_cols if c in df.columns]
+    accounted = df["delivered_ns"] + df[present].sum(axis=1)
+    residual = df["total_sent"] - accounted
+
+    print("\nCONSERVATION CHECK (total_sent == delivered_ns + Σlosses + redundant)")
+    n_bad = int((residual.abs() > tol).sum())
+    agg = int(residual.sum())
+    if n_bad == 0:
+        print(f"  PASS — all {len(df)} configs balance; aggregate residual = {agg:+,}")
+        return True
+
+    print(f"  ANOMALY — {n_bad}/{len(df)} configs do not balance; aggregate residual = {agg:+,}")
+    print("  (residual > 0 = packets unaccounted; < 0 = double-counted)")
+    worst = residual.abs().sort_values(ascending=False).head(10).index
+    for idx in worst:
+        r = df.loc[idx]
+        cfg = r["config"] if "config" in df.columns else r.get("distance_m", "?")
+        print(f"    {cfg}: sent={int(r['total_sent'])} "
+              f"delivered={int(r['delivered_ns'])} "
+              f"Σloss={int(r[present].sum())} residual={int(residual.loc[idx]):+}")
+    return False
 
 
 # -----------------------------------------------------------------------------

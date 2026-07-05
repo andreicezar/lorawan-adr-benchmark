@@ -27,6 +27,7 @@ class Scenario(Enum):
     CAPTURE = auto()    # 2 EDs, different SF/TP (capture effect exploitation)
     ADROPT = auto()     # N EDs → K GWs, ADRopt + optional inter-packet FEC
     ADRTTN = auto()     # N EDs → K GWs, legacy TTN ADR baseline (no FEC)
+    NED = auto()        # multi-ED scaling sweep: DER / extraction vs nED (per SNR)
 
 
 class Profile(Enum):

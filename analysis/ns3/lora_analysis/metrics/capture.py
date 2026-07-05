@@ -18,15 +18,23 @@ def compute_capture_metrics(df: pd.DataFrame) -> pd.DataFrame:
         - orthogonal: whether SFs are different
     """
     df = df.copy()
-    
-    # Compute RSSI for each ED
+
+    # RSSI / ΔRSSI are computed by the loader using the *configured* path-loss
+    # model (config.compute_path_loss), and that ΔRSSI already drives the
+    # `outcome` classification. Do NOT recompute it here with a hardcoded
+    # formula — that previously OVERWROTE the loader's values, so the ΔRSSI
+    # histogram and the outcome labels were derived from two different path-loss
+    # models. Only fill these columns when the loader did not provide them, and
+    # then use the same configured model for consistency. (Mirrors FLoRa's
+    # metrics/capture.py, which never overwrites delta_rssi.)
+    from ..config import compute_path_loss
+
     def rssi(tp, d):
         if d <= 0:
             return -np.inf
-        path_loss = 103.139 + 20.8 * np.log10(d / 100)
-        return tp - path_loss
-    
-    if all(c in df.columns for c in ['tp1', 'd1', 'tp2', 'd2']):
+        return tp - compute_path_loss(d)
+
+    if 'delta_rssi' not in df.columns and all(c in df.columns for c in ['tp1', 'd1', 'tp2', 'd2']):
         df['rssi1'] = df.apply(lambda r: rssi(r['tp1'], r['d1']), axis=1)
         df['rssi2'] = df.apply(lambda r: rssi(r['tp2'], r['d2']), axis=1)
         df['delta_rssi'] = df['rssi1'] - df['rssi2']

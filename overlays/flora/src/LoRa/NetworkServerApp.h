@@ -52,12 +52,22 @@ public:
     cOutVector *calculatedSNRmargin;
 
     // --- ADRopt (Coutaud 2020) additional state ---
-    // Per-gateway history of SNR (dB) observed for this node, keyed by GW
-    // IP. Each deque holds at most HistoryRange samples (oldest popped).
-    std::map<L3Address, std::deque<double>> perGwSnrHistory;
-    // Rolling log of (seqNo, gwSet) for the last HistoryRange packets; used
-    // to compute per-GW max SNR over exactly the same window the paper uses.
+    // Paper §IV: a SINGLE shared channel history of the last HistoryRange
+    // frames received by the NS. Each entry holds the per-gateway SNR (dB)
+    // for that one network-received frame. Per-GW max SNR is then taken over
+    // this shared window, so it spans the SAME set of transmissions as the
+    // network-PER-based sizeS censoring correction (consistent statistics).
+    // (Previously this was an independent HistoryRange-deep buffer PER gateway,
+    //  which at multi-GW spanned more transmissions than sizeS accounted for
+    //  and so over-estimated the SNR — see ADROPT_REPLICATION_HANDOFF §9.)
+    std::deque<std::map<L3Address, double>> adroptChHistory;
+    // Rolling log of seqNo for the last HistoryRange network frames; used to
+    // compute the network PER over the same window.
     std::deque<int> adroptSeqWindow;
+    // ADR-TTN: rolling window of received uplink sequence numbers (last 20),
+    // populated for every method in evaluateADR; used for the paper's NbTrans
+    // adaptation rule (increase if PER>0.3, decrease if PER<0.05).
+    std::deque<int> ttnRxSeqWindow;
     int firstSeqNoSeen = -1;
     int totalReceivedPackets = 0;     // for PER estimation
     // Last LinkADR command values issued by the NS (they may not have been
@@ -116,6 +126,11 @@ class NetworkServerApp : public cSimpleModule, cListener
     cOutVector trace_adropt_tp;
     cOutVector trace_adropt_predPER;
     cOutVector trace_adropt_perCurrent;
+    // Diagnostic (Phase 1): estimated mean SNR fed to the FER model, the
+    // best-GW snrHat, and the effective perTarget at the decision.
+    cOutVector trace_adropt_snrHatBest;
+    cOutVector trace_adropt_snrApproxMax;
+    cOutVector trace_adropt_perTarget;
 
     // FEC reconstruction trace: fires once per GF(256) decoder recovery
     // event (direct SOURCE ingestion or FEC reconstruction). Value of
@@ -143,6 +158,9 @@ class NetworkServerApp : public cSimpleModule, cListener
     bool evaluateADROpt(int nodeIndex,
                         const Ptr<const LoRaMacFrame>& frame,
                         LoRaOptions& outOptions);
+    // ADR-TTN network PER over the device's received-sequence window
+    // (1 - received/(maxSeq-minSeq+1)); used for the NbTrans adaptation rule.
+    double ttnCurrentPer(const knownNode& node) const;
 
     void receiveSignal(cComponent *source, simsignal_t signalID, intval_t value, cObject *details) override;
     bool evaluateADRinServer;

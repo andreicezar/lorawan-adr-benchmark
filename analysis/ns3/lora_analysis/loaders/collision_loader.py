@@ -366,8 +366,13 @@ class CollisionLoader:
         # True collision rate: % of sent packets where BOTH were lost
         df['true_collision_rate'] = (df['true_collision_losses'] / df['sent'] * 100).replace([np.inf, -np.inf], 0).fillna(0)
         
-        # Capture rate: % of interference events where one packet survived
-        # When total_collisions > 0, capture_rate = capture_losses / total_collisions
+        # capture_rate: share of interference events that were CAPTURES, i.e.
+        # where one frame survived and the weaker one was dropped. It is measured
+        # via the capture-LOSER count (drv_capture_loss_total): each capture
+        # event produces exactly one such loser, so capture_losses /
+        # total_collisions is the fraction of interference events that resolved
+        # as a capture (the rest being mutual collisions). It is NOT the count of
+        # surviving frames. Undefined (NaN) when there was no interference.
         df['capture_rate'] = np.where(
             df['total_collisions'] > 0,
             (df['capture_losses'] / df['total_collisions'] * 100),

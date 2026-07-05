@@ -266,13 +266,16 @@ class CaptureLoader:
             result['received'] = 0
         
         # Capture-specific columns
+        # NOTE: `delivered` = packets that reached the NS (or GW MAC if the NS
+        # counter is absent). This is NOT "capture wins" — it counts ALL
+        # deliveries, including uncontended ones. It was previously named
+        # `capture_wins`, which wrongly implied capture-contest wins.
         if has_capture:
-            # Wins are the packets that reached the Network Server (or GW, if NS counter absent).
-            result['capture_wins'] = result['received']
+            result['delivered'] = result['received']
             result['capture_losses'] = df['drv_capture_loss_total'].apply(safe_int) if 'drv_capture_loss_total' in df.columns else 0
             result['collision_losses'] = df['drv_collision_loss_total'].apply(safe_int) if 'drv_collision_loss_total' in df.columns else 0
         else:
-            result['capture_wins'] = result['received']
+            result['delivered'] = result['received']
             result['capture_losses'] = 0
             result['collision_losses'] = 0
         
@@ -320,8 +323,8 @@ class CaptureLoader:
         result['sent'] = df['sent'].apply(safe_int)
         result['received'] = df['received'].apply(safe_int)
         
-        # Capture columns
-        result['capture_wins'] = df['captured'].apply(safe_int) if 'captured' in df.columns else result['received']
+        # Capture columns (`delivered` = reached NS/GW; see _normalize_layered note)
+        result['delivered'] = df['captured'].apply(safe_int) if 'captured' in df.columns else result['received']
         result['capture_losses'] = df['capture_effect_losses'].apply(safe_int) if 'capture_effect_losses' in df.columns else 0
         result['collision_losses'] = df['collisions'].apply(safe_int) if 'collisions' in df.columns else 0
         result['interfered'] = df['interfered'].apply(safe_int) if 'interfered' in df.columns else 0
@@ -363,11 +366,14 @@ class CaptureLoader:
         # Distance ratio
         df['distance_ratio'] = df['d2'] / df['d1']
         
-        # Capture rate (when there's overlap)
-        # Packets that survived despite collision
+        # capture_rate: of the packets involved in this config's reception
+        # accounting (delivered + the two interference-loss buckets), the share
+        # that was actually delivered. When there is no interference at all it is
+        # defined as 100%. This is a delivery-share proxy, NOT the fraction of
+        # capture contests won (we lack per-contest data at the loader level).
         df['capture_rate'] = np.where(
             df['interfered'] > 0,
-            (df['capture_wins'] / (df['capture_wins'] + df['capture_losses'] + df['collision_losses'])) * 100,
+            (df['delivered'] / (df['delivered'] + df['capture_losses'] + df['collision_losses'])) * 100,
             100.0
         ).clip(0, 100)
         
@@ -453,8 +459,8 @@ class CaptureLoader:
         if df.empty:
             return {'estimated_threshold': 6.0, 'confidence': 'no_data'}
         
-        # Find minimum |ΔRSSI| where capture occurred
-        captured = df[df['capture_wins'] > 0]
+        # Find minimum |ΔRSSI| where a delivery occurred
+        captured = df[df['delivered'] > 0]
         if captured.empty:
             return {'estimated_threshold': 6.0, 'confidence': 'no_captures'}
         

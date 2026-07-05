@@ -25,16 +25,27 @@ echo "=== REBUILD FLORA ==="
 # exports JSON, then runs flora_analysis with the adropt profile so plots
 # and markdown land in analysis_results/json_<timestamp>_adropt_snr_sweep_*/
 # matching the file set produced on the ns-3 side.
+#
+# ANALYSIS PARITY (with the ns-3 fastrun scripts):
+#   The batch script already analyzes every scenario it is given — for each one
+#   it runs `flora_analysis` (with the per-scenario profile) AND
+#   `packet_loss_breakdown` (flora_analysis/tools/packet_loss_breakdown.py),
+#   base included, into analysis_results/<json_dir>/ and
+#   analysis_results/loss_breakdown/<json_dir>/. This happens automatically
+#   unless --no-analyze is passed, so — unlike the ns-3 fastruns — there are no
+#   separate per-scenario analyzer calls to add here.
 BATCH_SCRIPT="./run_flora_batch_export_and_analyze.sh"
 
-# ADRopt SNR sweep — already completed (May 30 with adrOptTrueSnr=true).
-# Uncomment to re-run if needed.
-# echo "=== RUN ADROPT SNR SWEEP ==="
-# bash "$BATCH_SCRIPT" --sim-jobs 8 --profile adropt snr
+# ADRopt SNR sweep (paper Coutaud et al. WiMob 2020, Figs 3 & 4).
+# Runs the sim, exports JSON, then flora_analysis (adropt profile) +
+# packet_loss_breakdown — same as the other scenarios below.
+echo "=== RUN ADROPT SNR SWEEP ==="
+bash "$BATCH_SCRIPT" --sim-jobs 12 --profile adropt snr
 
 # ADRopt base/collision/capture — all in one parallel pool for maximum throughput.
-echo "=== RUN BASE + COLLISION + CAPTURE (ADROPT) ==="
-bash "$BATCH_SCRIPT" --sim-jobs 11 --profile standard base-adropt collision-adropt capture-adropt
+# (Each scenario is analyzed + loss-broken-down by the batch script; see note above.)
+# echo "=== RUN BASE + COLLISION + CAPTURE (ADROPT) ==="
+# bash "$BATCH_SCRIPT" --sim-jobs 11 --profile standard base-adropt collision-adropt capture-adropt
 
 # Optional — other scenarios kept handy. Uncomment as needed.
 # bash "$BATCH_SCRIPT" --sim-jobs 11 --profile standard base collision capture  # PHY-only (no ADRopt)

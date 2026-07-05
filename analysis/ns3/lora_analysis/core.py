@@ -86,6 +86,8 @@ def run_analysis(config: Config) -> Dict:
         return _analyze_adropt(config)
     elif config.scenario == Scenario.ADRTTN:
         return _analyze_adropt(config)
+    elif config.scenario == Scenario.NED:
+        return _analyze_ned(config)
     else:
         raise ValueError(f"Unknown scenario: {config.scenario}")
 
@@ -264,12 +266,12 @@ def _generate_base_plots(df: pd.DataFrame, output_dir: Path,
     files = []
     
     # Minimal profile
-    f = heatmaps.plot_der_heatmap(df, output_dir / "der_heatmap.png", 
-                                   title=f"DER Heatmap - {model}")
+    f = heatmaps.plot_der_heatmap(df, output_dir / "der_heatmap.png",
+                                   title=f"DER_extr Heatmap - {model}")
     if f: files.append(str(f))
     
     f = lineplots.plot_der_vs_distance(df, output_dir / "der_vs_distance.png",
-                                        title=f"DER vs Distance - {model}")
+                                        title=f"DER_extr vs Distance - {model}")
     if f: files.append(str(f))
     
     if profile in [Profile.STANDARD, Profile.FULL]:
@@ -299,7 +301,7 @@ def _generate_base_plots(df: pd.DataFrame, output_dir: Path,
         if f: files.append(str(f))
         
         f = distributions.plot_der_distribution(df, output_dir / "der_distribution.png",
-                                                 title=f"DER Distribution - {model}")
+                                                 title=f"DER_extr Distribution - {model}")
         if f: files.append(str(f))
         
         # Per-TP plots
@@ -308,7 +310,7 @@ def _generate_base_plots(df: pd.DataFrame, output_dir: Path,
             tp_dir.mkdir(exist_ok=True)
             
             f = heatmaps.plot_der_heatmap(df, tp_dir / "der_heatmap.png",
-                                           title=f"DER - {model} TP={tp}dBm", tp_filter=tp)
+                                           title=f"DER_extr - {model} TP={tp}dBm", tp_filter=tp)
             if f: files.append(str(f))
     
     return files
@@ -353,6 +355,153 @@ def _generate_collision_plots(df: pd.DataFrame, output_dir: Path,
         if f: files.append(str(f))
     
     return files
+
+
+def _analyze_ned(config: Config) -> dict:
+    """Analyze the multi-ED scaling sweep: DER / extraction rate vs nED.
+
+    The ADROPT analyzer groups by (snr, nGateways, adr, fec) only, so on a sweep
+    that also varies the device count it BLENDS all nED values into one point.
+    This routine instead puts the number of end devices (nED = nDevices) on the
+    x-axis, so the scaling question — does adding contending EDs erode the
+    extraction rate? — is visible. One figure per metric per SNR; lines split by
+    (nGateways, adr_type, fec); means over repeats. Also writes ned_summary.csv.
+
+    Loader-agnostic: works for both simulators (ns-3 SNR column 'meanSnrDb',
+    FLoRa 'snrDb'); all other columns are already canonical (der_extr, der_err,
+    fec bool, adr_type, nDevices, nGateways).
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import FuncFormatter
+
+    def _plain_ticks(v, _pos):
+        # Plain decimal log-axis labels (0.0001, 0.001, 0.01, ...) not 10^-n.
+        if v <= 0:
+            return "0"
+        return f"{v:.10f}".rstrip("0").rstrip(".")
+
+    print("Loading NED (multi-ED scaling) scenario data...")
+    loader = AdroptLoader(config.input_path)
+    df = loader.load()
+    if df.empty:
+        print("[ERROR] No data loaded")
+        return {"error": "No data loaded"}
+
+    # Conditioning axis: SNR when populated (fixed-SNR sweeps), else physical
+    # distance (real-path-loss sweeps, where meanSnrDb/snrDb is empty). nED is
+    # always the x-axis; this only decides what each curve is conditioned on.
+    axis_col = axis_name = axis_unit = axis_tag = None
+    for c in ("snrDb", "meanSnrDb", "snr"):
+        if c in df.columns and pd.to_numeric(df[c], errors="coerce").notna().any():
+            axis_col, axis_name, axis_unit, axis_tag = c, "SNR", "dB", "snr"
+            break
+    if axis_col is None:
+        for c in ("distance_m", "distance", "dist"):
+            if c in df.columns and pd.to_numeric(df[c], errors="coerce").notna().any():
+                axis_col, axis_name, axis_unit, axis_tag = c, "distance", "m", "d"
+                break
+    if axis_col is None:
+        df["__cond"] = 0.0
+        axis_col, axis_name, axis_unit, axis_tag = "__cond", "condition", "", "c"
+    df[axis_col] = pd.to_numeric(df[axis_col], errors="coerce")
+    print(f"[ned] conditioning axis: {axis_name} ({axis_col})")
+
+    if "adr_type" not in df.columns:
+        df["adr_type"] = "adropt"
+    if "fec" not in df.columns:
+        df["fec"] = False
+    if "nDevices" not in df.columns or df["nDevices"].nunique() < 2:
+        print("[WARN] nDevices is missing or single-valued — this does not look "
+              "like a multi-ED (nED) sweep; the DER-vs-nED plots will be degenerate.")
+
+    ned_vals = sorted(df["nDevices"].dropna().unique().tolist()) if "nDevices" in df.columns else []
+    print(f"Loaded {len(df)} rows; nED values: {ned_vals}")
+    config.output_path.mkdir(parents=True, exist_ok=True)
+    files: List[str] = []
+
+    def savefig(fig, name: str) -> str:
+        path = config.output_path / name
+        fig.savefig(path, dpi=getattr(config, "dpi", 150), bbox_inches="tight")
+        plt.close(fig)
+        return str(path)
+
+    keys = [axis_col, "nGateways", "adr_type", "fec", "nDevices"]
+    metric_cols = [c for c in ("der_err", "der_extr") if c in df.columns]
+    if not metric_cols:
+        print("[ERROR] neither der_err nor der_extr present")
+        return {"error": "no DER columns"}
+    g = df.groupby(keys, as_index=False)[metric_cols].mean()
+
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    # Distinct color per (GW, algorithm, FEC) curve so every legend entry is
+    # separable even when only one GW is swept (color-by-GW alone collides when
+    # GW is fixed). Algorithm also maps to linestyle (adropt solid / adrttn
+    # dashed) and FEC to marker (^ on / o off) for redundancy. Stable across the
+    # per-SNR / per-distance subplots.
+    combos = sorted(
+        g[["nGateways", "adr_type", "fec"]]
+        .drop_duplicates().itertuples(index=False, name=None)
+    )
+    combo_color = {c: colors[i % len(colors)] for i, c in enumerate(combos)}
+
+    # (metric, y-label, file stem, log-y?)  DER_extr is the extraction rate target.
+    plot_specs = []
+    if "der_err" in metric_cols:
+        plot_specs.append(("der_err", "after-FEC DER_err", "der_err_vs_ned", True))
+    if "der_extr" in metric_cols:
+        plot_specs.append(("der_extr", "extraction rate (DER_extr)", "der_extr_vs_ned", False))
+
+    for metric, ylab, fname, logy in plot_specs:
+        for val in sorted(g[axis_col].dropna().unique()):
+            sub = g[g[axis_col] == val]
+            if sub.empty:
+                continue
+            fig, ax = plt.subplots(figsize=(8, 5))
+            for (gw, adr, fec), s in sub.groupby(["nGateways", "adr_type", "fec"]):
+                s = s.sort_values("nDevices")
+                ls = "-" if str(adr) == "adropt" else "--"   # algorithm
+                mk = "^" if fec else "o"                       # FEC on/off
+                lbl = f"{int(gw)}GW {adr}{'+FEC' if fec else ''}"
+                color = combo_color.get((gw, adr, fec), colors[0])
+                y = s[metric].clip(lower=1e-5) if logy else s[metric] * 100
+                ax.plot(s["nDevices"], y, marker=mk, linestyle=ls,
+                        color=color, label=lbl, markersize=5)
+            ax.set_xlabel("number of end devices (nED)")
+            if logy:
+                ax.axhline(0.01, ls=":", color="gray", alpha=0.6)
+                ax.set_yscale("log")
+                ax.set_ylim(1e-5, 1.2)
+                ax.yaxis.set_major_formatter(FuncFormatter(_plain_ticks))
+                ax.set_ylabel(ylab)
+            else:
+                ax.set_ylabel(ylab + " (%)")
+                # Auto-zoom: keep 100% as the ceiling and pull the floor up to
+                # just below the lowest curve, so sub-percent extraction deficits
+                # are visible (a fixed 0-100% axis hides them). The truncated
+                # axis is intentional here.
+                lo = float((sub[metric] * 100.0).min())
+                margin = max(0.05, (100.0 - lo) * 0.15)
+                ax.set_ylim(max(0.0, lo - margin), 100.0 + margin)
+            ax.set_title(f"{ylab} vs nED ({axis_name} {val:g} {axis_unit})".rstrip())
+            ax.legend(fontsize=8, ncol=2)
+            ax.grid(True, alpha=0.3, which="both")
+            files.append(savefig(fig, f"{fname}_{axis_tag}{val:g}.png"))
+
+    out = g.rename(columns={"nDevices": "nED", "adr_type": "adr"})
+    csv_path = config.output_path / "ned_summary.csv"
+    out.to_csv(csv_path, index=False)
+    files.append(str(csv_path))
+    print(f"[ned] {len(df)} rows -> {len(out)} grouped points; "
+          f"wrote {len(files)} files to {config.output_path}")
+
+    return {
+        "scenario": config.scenario.name,
+        "rows": len(df),
+        "models": sorted(df["adr_type"].dropna().unique().tolist()) if "adr_type" in df.columns else [],
+        "files": files,
+    }
 
 
 def _analyze_adropt(config: Config) -> dict:
@@ -441,9 +590,9 @@ def _analyze_adropt(config: Config) -> dict:
 
     # ------------------------------------------------------------------ Plot 2: DER_extr vs nGateways (FEC on vs off, or single line)
     if has_der_extr:
-        fig, ax = plt.subplots(figsize=(8, 5))
+        fig, ax = plt.subplots(figsize=(10, 6))
         if has_fec_col:
-            for fec_val, ls, label_suffix in [(False, "--", "no FEC"), (True, "-", "with FEC")]:
+            for fec_val, ls, mk, label_suffix in [(False, "--", "o", "no FEC"), (True, "-", "s", "with FEC")]:
                 sub_fec = df[df["fec"] == fec_val]
                 grp = (
                     sub_fec.groupby("nGateways")["der_extr"]
@@ -453,8 +602,8 @@ def _analyze_adropt(config: Config) -> dict:
                 )
                 if grp.empty:
                     continue
-                ax.plot(grp["nGateways"], grp["der_extr"] * 100, marker="s",
-                        linestyle=ls, label=label_suffix)
+                ax.plot(grp["nGateways"], grp["der_extr"] * 100, marker=mk,
+                        linestyle=ls, label=label_suffix, markersize=6)
         else:
             grp = (
                 df.groupby("nGateways")["der_extr"]
@@ -474,9 +623,9 @@ def _analyze_adropt(config: Config) -> dict:
 
     # ------------------------------------------------------------------ Plot 3: DER_err vs nGateways (FEC on vs off, or single line)
     if has_der_err:
-        fig, ax = plt.subplots(figsize=(8, 5))
+        fig, ax = plt.subplots(figsize=(10, 6))
         if has_fec_col:
-            for fec_val, ls, label_suffix in [(False, "--", "no FEC"), (True, "-", "with FEC")]:
+            for fec_val, ls, mk, label_suffix in [(False, "--", "o", "no FEC"), (True, "-", "^", "with FEC")]:
                 sub_fec = df[df["fec"] == fec_val]
                 grp = (
                     sub_fec.groupby("nGateways")["der_err"]
@@ -486,8 +635,8 @@ def _analyze_adropt(config: Config) -> dict:
                 )
                 if grp.empty:
                     continue
-                ax.plot(grp["nGateways"], grp["der_err"] * 100, marker="^",
-                        linestyle=ls, label=label_suffix)
+                ax.plot(grp["nGateways"], grp["der_err"] * 100, marker=mk,
+                        linestyle=ls, label=label_suffix, markersize=6)
         else:
             grp = (
                 df.groupby("nGateways")["der_err"]
@@ -623,7 +772,7 @@ def _analyze_adropt(config: Config) -> dict:
                         linestyle=ls, color=colors[i % len(colors)], label=lbl)
         ax.set_xlabel("Simulation Time (hours)")
         ax.set_ylabel("Data Delivery Rate (%)")
-        ax.set_title(f"DER vs Simulation Time ({scenario_label} convergence)")
+        ax.set_title(f"DER_extr vs Simulation Time ({scenario_label} convergence)")
         ax.legend(title="Gateways / FEC", fontsize=8)
         ax.grid(True, alpha=0.3)
         files.append(savefig(fig, "der_extr_vs_simtime.png"))
@@ -721,13 +870,40 @@ def _analyze_adropt(config: Config) -> dict:
     # ------------------------------------------------------------------ Plot 13: DER_err vs SNR (paper Fig 3)
     snr_col = "meanSnrDb" if "meanSnrDb" in df.columns else ("snrDb" if "snrDb" in df.columns else None)
     has_snr = snr_col is not None and df[snr_col].notna().any() and df[snr_col].nunique() > 1
+    # One plot per ADR algorithm: a dataset that sweeps adrType contains both
+    # AdrOptComponent and AdrComponent rows, and averaging them into one curve
+    # blends two different algorithms (mirrors flora_analysis core plots 12/13).
+    _adr_titles = {"adropt": "ADRopt", "adrttn": "ADR-TTN"}
+    if "adr_type" in df.columns and df["adr_type"].nunique() > 1:
+        adr_groups = [(a, df[df["adr_type"] == a]) for a in sorted(df["adr_type"].dropna().unique())]
+    else:
+        adr_groups = [(None, df)]
     if has_snr and has_der_err:
-        fig, ax = plt.subplots(figsize=(8, 5))
-        if has_fec_col:
-            for fec_val, ls, label_suffix in [(False, "--", "no FEC"), (True, "-", "with FEC")]:
-                sub_fec = df[df["fec"] == fec_val]
+        for adr_val, df_adr in adr_groups:
+            adr_label = _adr_titles.get(adr_val, adr_val) if adr_val else scenario_label
+            n_snr = df_adr[snr_col].nunique()
+            me = max(1, n_snr // 20)
+            fig, ax = plt.subplots(figsize=(14, 6))
+            if has_fec_col:
+                for fec_val, ls, mk, label_suffix in [(False, "--", "o", "no FEC"), (True, "-", "^", "with FEC")]:
+                    sub_fec = df_adr[df_adr["fec"] == fec_val]
+                    for i, ngw in enumerate(gateways):
+                        sub = sub_fec[sub_fec["nGateways"] == ngw]
+                        grp = (
+                            sub.groupby(snr_col)["der_err"]
+                            .mean()
+                            .reset_index()
+                            .sort_values(snr_col)
+                        )
+                        if grp.empty:
+                            continue
+                        lbl = f"{int(ngw)} GW ({label_suffix})"
+                        ax.plot(grp[snr_col], grp["der_err"] * 100, marker=mk,
+                                linestyle=ls, color=colors[i % len(colors)], label=lbl,
+                                markevery=me, markersize=5, linewidth=1.5)
+            else:
                 for i, ngw in enumerate(gateways):
-                    sub = sub_fec[sub_fec["nGateways"] == ngw]
+                    sub = df_adr[df_adr["nGateways"] == ngw]
                     grp = (
                         sub.groupby(snr_col)["der_err"]
                         .mean()
@@ -736,38 +912,44 @@ def _analyze_adropt(config: Config) -> dict:
                     )
                     if grp.empty:
                         continue
-                    lbl = f"{int(ngw)} GW ({label_suffix})"
                     ax.plot(grp[snr_col], grp["der_err"] * 100, marker="o",
-                            linestyle=ls, color=colors[i % len(colors)], label=lbl)
-        else:
-            for i, ngw in enumerate(gateways):
-                sub = df[df["nGateways"] == ngw]
-                grp = (
-                    sub.groupby(snr_col)["der_err"]
-                    .mean()
-                    .reset_index()
-                    .sort_values(snr_col)
-                )
-                if grp.empty:
-                    continue
-                ax.plot(grp[snr_col], grp["der_err"] * 100, marker="o",
-                        color=colors[i % len(colors)], label=f"{int(ngw)} GW")
-        ax.axhline(y=1, color="gray", linestyle=":", alpha=0.5, label="1% threshold")
-        ax.set_xlabel("Mean SNR (dB)")
-        ax.set_ylabel(r"$DER_{err}$ (%)")
-        ax.set_title(f"DER_err vs SNR — {scenario_label} (Paper Fig. 3)")
-        ax.legend(fontsize=8)
-        ax.grid(True, alpha=0.3)
-        files.append(savefig(fig, "der_err_vs_snr.png"))
+                            color=colors[i % len(colors)], label=f"{int(ngw)} GW",
+                            markevery=me, markersize=5, linewidth=1.5)
+            ax.axhline(y=1, color="gray", linestyle=":", alpha=0.5, label="1% threshold")
+            ax.set_xlabel("Mean SNR (dB)")
+            ax.set_ylabel(r"$DER_{err}$ (%)")
+            ax.set_title(f"DER_err vs SNR — {adr_label} (Paper Fig. 3)")
+            ax.legend(fontsize=8, ncol=2)
+            ax.grid(True, alpha=0.3)
+            files.append(savefig(fig, f"der_err_vs_snr_{adr_val}.png" if adr_val else "der_err_vs_snr.png"))
 
     # ------------------------------------------------------------------ Plot 14: PLR vs SNR (paper Fig 4)
     if has_snr and "plr" in df.columns:
-        fig, ax = plt.subplots(figsize=(8, 5))
-        if has_fec_col:
-            for fec_val, ls, label_suffix in [(False, "--", "no FEC"), (True, "-", "with FEC")]:
-                sub_fec = df[df["fec"] == fec_val]
+        for adr_val, df_adr in adr_groups:
+            adr_label = _adr_titles.get(adr_val, adr_val) if adr_val else scenario_label
+            n_snr_plr = df_adr[snr_col].nunique()
+            me_plr = max(1, n_snr_plr // 20)
+            fig, ax = plt.subplots(figsize=(14, 6))
+            if has_fec_col:
+                for fec_val, ls, mk, label_suffix in [(False, "--", "o", "no FEC"), (True, "-", "s", "with FEC")]:
+                    sub_fec = df_adr[df_adr["fec"] == fec_val]
+                    for i, ngw in enumerate(gateways):
+                        sub = sub_fec[sub_fec["nGateways"] == ngw]
+                        grp = (
+                            sub.groupby(snr_col)["plr"]
+                            .mean()
+                            .reset_index()
+                            .sort_values(snr_col)
+                        )
+                        if grp.empty:
+                            continue
+                        lbl = f"{int(ngw)} GW ({label_suffix})"
+                        ax.plot(grp[snr_col], grp["plr"] * 100, marker=mk,
+                                linestyle=ls, color=colors[i % len(colors)], label=lbl,
+                                markevery=me_plr, markersize=5, linewidth=1.5)
+            else:
                 for i, ngw in enumerate(gateways):
-                    sub = sub_fec[sub_fec["nGateways"] == ngw]
+                    sub = df_adr[df_adr["nGateways"] == ngw]
                     grp = (
                         sub.groupby(snr_col)["plr"]
                         .mean()
@@ -776,28 +958,15 @@ def _analyze_adropt(config: Config) -> dict:
                     )
                     if grp.empty:
                         continue
-                    lbl = f"{int(ngw)} GW ({label_suffix})"
-                    ax.plot(grp[snr_col], grp["plr"] * 100, marker="s",
-                            linestyle=ls, color=colors[i % len(colors)], label=lbl)
-        else:
-            for i, ngw in enumerate(gateways):
-                sub = df[df["nGateways"] == ngw]
-                grp = (
-                    sub.groupby(snr_col)["plr"]
-                    .mean()
-                    .reset_index()
-                    .sort_values(snr_col)
-                )
-                if grp.empty:
-                    continue
-                ax.plot(grp[snr_col], grp["plr"] * 100, marker="s",
-                        color=colors[i % len(colors)], label=f"{int(ngw)} GW")
-        ax.set_xlabel("Mean SNR (dB)")
-        ax.set_ylabel("Packet Loss Rate (%)")
-        ax.set_title(f"PLR vs SNR — {scenario_label} (Paper Fig. 4)")
-        ax.legend(fontsize=8)
-        ax.grid(True, alpha=0.3)
-        files.append(savefig(fig, "plr_vs_snr.png"))
+                    ax.plot(grp[snr_col], grp["plr"] * 100, marker="o",
+                            color=colors[i % len(colors)], label=f"{int(ngw)} GW",
+                            markevery=me_plr, markersize=5, linewidth=1.5)
+            ax.set_xlabel("Mean SNR (dB)")
+            ax.set_ylabel("Packet Loss Rate (%)")
+            ax.set_title(f"PLR vs SNR — {adr_label} (Paper Fig. 4)")
+            ax.legend(fontsize=8, ncol=2)
+            ax.grid(True, alpha=0.3)
+            files.append(savefig(fig, f"plr_vs_snr_{adr_val}.png" if adr_val else "plr_vs_snr.png"))
 
     # ------------------------------------------------------------------ Frame log analysis (Fig. 2: FER vs SF + burst lengths)
     if config.profile != Profile.ADROPT:
@@ -856,6 +1025,14 @@ def _analyze_adropt(config: Config) -> dict:
             ax.grid(True, alpha=0.3)
             files.append(savefig(fig, "burst_length_distribution.png"))
 
+    # ------------------------------------------------------------------ Paper figures (Fig 3 DER panels, 99% CI; Fig 4 ToA no-ops — ns-3 lacks final SF)
+    if has_snr:
+        try:
+            from . import paper_figures
+            files += paper_figures.generate_all(df, config.output_path, simname="ns-3")
+        except Exception as e:
+            print(f"[adropt] paper_figures skipped: {e}")
+
     # ------------------------------------------------------------------ CSV export
     csv_path = config.output_path / "adropt_analysis.csv"
     df.to_csv(csv_path, index=False)
@@ -900,7 +1077,7 @@ def _generate_capture_plots(df: pd.DataFrame, output_dir: Path,
     
     if profile == Profile.FULL:
         f = lineplots.plot_der_vs_distance(df, output_dir / "der_vs_distance.png",
-                                            title=f"DER vs Distance - {model}")
+                                            title=f"DER_extr vs Distance - {model}")
         if f: files.append(str(f))
     
     return files

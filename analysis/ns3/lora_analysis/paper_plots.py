@@ -60,15 +60,14 @@ except ImportError:
 # HELPERS
 # =============================================================================
 def _add_coutaud_overlay(ax, ref_keys):
-    """Add Coutaud reference lines to an axis."""
-    markers = ['^', 'v', 'D', 'P']
-    for i, (ref_key, ref_label) in enumerate(ref_keys):
-        ref = COUTAUD_REFERENCE.get(ref_key, {})
-        ref_gw = [k for k, v in sorted(ref.items()) if v is not None]
-        ref_vals = [ref[k] for k in ref_gw]
-        if ref_vals:
-            ax.plot(ref_gw, ref_vals, marker=markers[i % len(markers)],
-                    linestyle='--', alpha=0.7, label=ref_label, markersize=7)
+    """DISABLED (2026-06-12): COUTAUD_REFERENCE values are NOT from the paper —
+    they appear nowhere in the text and are contradicted by the paper's Fig 3
+    (ADRopt DER plunges to ~0, not ~0.05, at high SNR). The paper reports no
+    per-gateway DER/PLR plateau table; its only quantitative QoS benchmark is
+    the SNR where ADRopt+FEC reaches DER<0.01 (1 GW -21.5 dB, 8 GW -25 dB),
+    rendered by paper_figures.fig3_der_vs_snr_panels. No-op to avoid plotting
+    fabricated reference points."""
+    return
 
 
 def _adr_label(adr_type: str) -> str:
@@ -101,6 +100,14 @@ def plot_fig3_der_comparison(df, output_dir: Path):
     sub = df[(df["simTime_s"] == 86400) & (df["perMax"] == 0.3) & (df["fec"] == False)]
     if sub.empty:
         sub = df[(df["perMax"] == 0.3) & (df["fec"] == False)]
+    if sub.empty:
+        # SNR-sweep datasets: no-FEC rows carry perMax=0.01 (only FEC rows use
+        # 0.3), so the filters above match nothing. Use the high-SNR plateau
+        # (>= 0 dB, no FEC) — the asymptotic regime the paper's Fig. 3/4
+        # reference values describe.
+        snr_col = "meanSnrDb" if "meanSnrDb" in df.columns else ("snrDb" if "snrDb" in df.columns else None)
+        if snr_col is not None and df[snr_col].nunique() > 1:
+            sub = df[(df["fec"] == False) & (df[snr_col] >= 0)]
     if sub.empty:
         return
 
@@ -142,6 +149,12 @@ def plot_fig4_plr_comparison(df, output_dir: Path):
     sub = df[(df["simTime_s"] == 86400) & (df["perMax"] == 0.3) & (df["fec"] == False)]
     if sub.empty:
         sub = df[(df["perMax"] == 0.3) & (df["fec"] == False)]
+    if sub.empty:
+        # SNR-sweep datasets: see plot_fig3_der_comparison — use the high-SNR
+        # plateau (>= 0 dB, no FEC).
+        snr_col = "meanSnrDb" if "meanSnrDb" in df.columns else ("snrDb" if "snrDb" in df.columns else None)
+        if snr_col is not None and df[snr_col].nunique() > 1:
+            sub = df[(df["fec"] == False) & (df[snr_col] >= 0)]
     if sub.empty:
         return
 
@@ -241,7 +254,11 @@ def plot_plr_vs_gateways_fec(df, output_dir: Path):
 # PLOT: DER_err vs SNR (Paper Fig 3 — SNR sweep variant)
 # =============================================================================
 def plot_der_err_vs_snr(df, output_dir: Path):
-    """DER_err vs mean SNR, one curve per nGateways, FEC split."""
+    """DER_err vs mean SNR, one curve per nGateways, FEC split.
+
+    One plot per ADR algorithm — averaging adropt and adrttn rows together
+    would blend two different algorithms into one curve.
+    """
     if not _ensure_adr_type(df):
         return
     snr_col = "meanSnrDb" if "meanSnrDb" in df.columns else ("snrDb" if "snrDb" in df.columns else None)
@@ -252,39 +269,56 @@ def plot_der_err_vs_snr(df, output_dir: Path):
     gateways = sorted(df["nGateways"].unique())
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
-    fig, ax = plt.subplots()
-    fec_variants = [(False, "--", "no FEC"), (True, "-", "with FEC")] if has_fec else [(None, "-", "")]
-    for fec_val, ls, fec_label in fec_variants:
-        sub = df[df["fec"] == fec_val] if fec_val is not None else df
-        for i, ngw in enumerate(gateways):
-            grp = (
-                sub[sub["nGateways"] == ngw]
-                .groupby(snr_col)["der_err"]
-                .mean()
-                .reset_index()
-                .sort_values(snr_col)
-            )
-            if grp.empty:
-                continue
-            lbl = f"{int(ngw)} GW" + (f" ({fec_label})" if fec_label else "")
-            ax.plot(grp[snr_col], grp["der_err"], marker="o",
-                    linestyle=ls, color=colors[i % len(colors)], label=lbl)
+    if df["adr_type"].nunique() > 1:
+        adr_groups = [(a, df[df["adr_type"] == a]) for a in sorted(df["adr_type"].dropna().unique())]
+    else:
+        adr_groups = [(None, df)]
 
-    ax.axhline(0.01, color="gray", linestyle=":", alpha=0.5, label="1% threshold")
-    ax.set_xlabel("Mean SNR (dB)")
-    ax.set_ylabel(r"$DER_{err}$")
-    ax.set_title(r"$DER_{err}$ vs SNR (Paper Fig. 3)")
-    ax.legend(fontsize=8)
-    plt.tight_layout()
-    plt.savefig(output_dir / "der_err_vs_snr.png")
-    plt.close()
+    for adr_val, df_adr in adr_groups:
+        n_snr = df_adr[snr_col].nunique()
+        me = max(1, n_snr // 20)
+        fig, ax = plt.subplots(figsize=(14, 6))
+        fec_variants = [(False, "--", "o", "no FEC"), (True, "-", "^", "with FEC")] if has_fec else [(None, "-", "o", "")]
+        for fec_val, ls, mk, fec_label in fec_variants:
+            sub = df_adr[df_adr["fec"] == fec_val] if fec_val is not None else df_adr
+            for i, ngw in enumerate(gateways):
+                grp = (
+                    sub[sub["nGateways"] == ngw]
+                    .groupby(snr_col)["der_err"]
+                    .mean()
+                    .reset_index()
+                    .sort_values(snr_col)
+                )
+                if grp.empty:
+                    continue
+                lbl = f"{int(ngw)} GW" + (f" ({fec_label})" if fec_label else "")
+                ax.plot(grp[snr_col], grp["der_err"], marker=mk,
+                        linestyle=ls, color=colors[i % len(colors)], label=lbl,
+                        markevery=me, markersize=5, linewidth=1.5)
+
+        ax.axhline(0.01, color="gray", linestyle=":", alpha=0.5, label="1% threshold")
+        ax.set_xlabel("Mean SNR (dB)")
+        ax.set_ylabel(r"$DER_{err}$")
+        title_suffix = f" — {LABEL_ADR.get(adr_val, adr_val)}" if adr_val else ""
+        ax.set_title(r"$DER_{err}$ vs SNR (Paper Fig. 3)" + title_suffix)
+        ax.legend(fontsize=8, ncol=2)
+        plt.tight_layout()
+        fname = f"der_err_vs_snr_{adr_val}.png" if adr_val else "der_err_vs_snr.png"
+        plt.savefig(output_dir / fname)
+        plt.close()
 
 
 # =============================================================================
 # PLOT: PLR vs SNR (Paper Fig 4 — SNR sweep variant)
 # =============================================================================
 def plot_plr_vs_snr(df, output_dir: Path):
-    """PLR vs mean SNR, one curve per nGateways, FEC split."""
+    """PLR vs mean SNR, one curve per nGateways, FEC split.
+
+    One plot per ADR algorithm — averaging adropt and adrttn rows together
+    would blend two different algorithms into one curve.
+    """
+    if not _ensure_adr_type(df):
+        return
     snr_col = "meanSnrDb" if "meanSnrDb" in df.columns else ("snrDb" if "snrDb" in df.columns else None)
     if snr_col is None or df[snr_col].isna().all() or df[snr_col].nunique() < 2:
         return
@@ -293,31 +327,42 @@ def plot_plr_vs_snr(df, output_dir: Path):
     gateways = sorted(df["nGateways"].unique())
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
-    fig, ax = plt.subplots()
-    fec_variants = [(False, "--", "no FEC"), (True, "-", "with FEC")] if has_fec else [(None, "-", "")]
-    for fec_val, ls, fec_label in fec_variants:
-        sub = df[df["fec"] == fec_val] if fec_val is not None else df
-        for i, ngw in enumerate(gateways):
-            grp = (
-                sub[sub["nGateways"] == ngw]
-                .groupby(snr_col)["plr"]
-                .mean()
-                .reset_index()
-                .sort_values(snr_col)
-            )
-            if grp.empty:
-                continue
-            lbl = f"{int(ngw)} GW" + (f" ({fec_label})" if fec_label else "")
-            ax.plot(grp[snr_col], grp["plr"], marker="s",
-                    linestyle=ls, color=colors[i % len(colors)], label=lbl)
+    if df["adr_type"].nunique() > 1:
+        adr_groups = [(a, df[df["adr_type"] == a]) for a in sorted(df["adr_type"].dropna().unique())]
+    else:
+        adr_groups = [(None, df)]
 
-    ax.set_xlabel("Mean SNR (dB)")
-    ax.set_ylabel("PLR")
-    ax.set_title("PLR vs SNR (Paper Fig. 4)")
-    ax.legend(fontsize=8)
-    plt.tight_layout()
-    plt.savefig(output_dir / "plr_vs_snr.png")
-    plt.close()
+    for adr_val, df_adr in adr_groups:
+        n_snr = df_adr[snr_col].nunique()
+        me = max(1, n_snr // 20)
+        fig, ax = plt.subplots(figsize=(14, 6))
+        fec_variants = [(False, "--", "o", "no FEC"), (True, "-", "s", "with FEC")] if has_fec else [(None, "-", "o", "")]
+        for fec_val, ls, mk, fec_label in fec_variants:
+            sub = df_adr[df_adr["fec"] == fec_val] if fec_val is not None else df_adr
+            for i, ngw in enumerate(gateways):
+                grp = (
+                    sub[sub["nGateways"] == ngw]
+                    .groupby(snr_col)["plr"]
+                    .mean()
+                    .reset_index()
+                    .sort_values(snr_col)
+                )
+                if grp.empty:
+                    continue
+                lbl = f"{int(ngw)} GW" + (f" ({fec_label})" if fec_label else "")
+                ax.plot(grp[snr_col], grp["plr"], marker=mk,
+                        linestyle=ls, color=colors[i % len(colors)], label=lbl,
+                        markevery=me, markersize=5, linewidth=1.5)
+
+        ax.set_xlabel("Mean SNR (dB)")
+        ax.set_ylabel("PLR")
+        title_suffix = f" — {LABEL_ADR.get(adr_val, adr_val)}" if adr_val else ""
+        ax.set_title("PLR vs SNR (Paper Fig. 4)" + title_suffix)
+        ax.legend(fontsize=8, ncol=2)
+        plt.tight_layout()
+        fname = f"plr_vs_snr_{adr_val}.png" if adr_val else "plr_vs_snr.png"
+        plt.savefig(output_dir / fname)
+        plt.close()
 
 
 # =============================================================================

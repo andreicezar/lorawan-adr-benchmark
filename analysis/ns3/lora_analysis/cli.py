@@ -82,7 +82,7 @@ Configuration:
     parser.add_argument(
         "--scenario", "-s",
         type=str,
-        choices=["base", "collision", "capture", "adropt", "adrttn", "auto"],
+        choices=["base", "collision", "capture", "adropt", "adrttn", "ned", "auto"],
         default="auto",
         help="Simulation scenario type (default: auto-detect)"
     )

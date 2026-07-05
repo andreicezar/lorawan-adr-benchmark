@@ -288,7 +288,7 @@ def plot_collision_vs_distance(df: pd.DataFrame, output_path: Path,
             color='#2ca02c',
             linewidth=2,
             markersize=8,
-            label='DER (%)'
+            label='DER_extr (%)'
         )
     
     # Mark ED2 distance
@@ -404,7 +404,7 @@ def plot_capture_vs_delta_rssi(df: pd.DataFrame, output_path: Path,
     plt.grid(True, alpha=0.3)
     plt.ylim(0, 105)
     
-    plt.colorbar(label='DER')
+    plt.colorbar(label='DER_extr')
     
     _save_plot(output_path)
     return output_path
@@ -452,11 +452,11 @@ def plot_theoretical_vs_actual(df: pd.DataFrame, output_path: Path,
     
     predicted_der = [predict_der(d) * 100 for d in x_range]
     
-    plt.plot(x_range, predicted_der, 'k--', linewidth=2, alpha=0.7, label='Theoretical DER')
-    
-    # Plot actual measured DER
-    plt.plot(data['d1'], data['der'] * 100, 'o-', color='#2ca02c', 
-             linewidth=2, markersize=8, label='Actual DER')
+    plt.plot(x_range, predicted_der, 'k--', linewidth=2, alpha=0.7, label='Theoretical DER_extr')
+
+    # Plot actual measured DER_extr
+    plt.plot(data['d1'], data['der'] * 100, 'o-', color='#2ca02c',
+             linewidth=2, markersize=8, label='Actual DER_extr')
     
     # Mark zone boundaries
     plt.axvline(x=d1_ed1_capture, linestyle=':', color='green', linewidth=2, alpha=0.7,

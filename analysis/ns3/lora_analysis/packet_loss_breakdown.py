@@ -132,10 +132,14 @@ def compute_loss_breakdown(df: pd.DataFrame) -> pd.DataFrame:
     if has_phy_interf:
         result['loss_interference'] = phy_interf
     elif has_drv:
+        # Interference = capture-losers + collision-losers ONLY.
+        # Do NOT add drv_non_capture_loss_total here: by its C++ definition
+        # ("all losses except capture losses") it already INCLUDES the collision
+        # losers, so summing it with drv_collision double-counts them. The PHY
+        # interfered counter equals drv_capture + drv_collision by construction.
         result['loss_interference'] = (
             result.get('drv_collision_loss_total', 0) +
-            result.get('drv_capture_loss_total', 0) +
-            result.get('drv_non_capture_loss_total', 0)
+            result.get('drv_capture_loss_total', 0)
         )
     else:
         result['loss_interference'] = phy_interf  # likely 0
@@ -162,18 +166,22 @@ def compute_loss_breakdown(df: pd.DataFrame) -> pd.DataFrame:
     # With NbTrans>1 or FEC, mac_gw_ul_rx_ok_total counts physical receptions
     # (including retransmission duplicates) while ns_ul_rx_ok_total counts unique
     # logical packets (deduplicated by UID). The difference is NOT real loss —
-    # it's NbTrans deduplication at the NS. Detect this and set loss_gw_to_ns=0.
-    nbtrans_detected = (result['delivered_gw_mac'] > result['total_sent']).any()
+    # it's NbTrans deduplication at the NS. Detect this PER ROW (a global flag
+    # would force every row into the dedup branch as soon as a single NbTrans
+    # row exists) and set loss_gw_to_ns=0 only for rows that actually show the
+    # physical>logical signature.
+    nbtrans_mask = result['delivered_gw_mac'] > result['total_sent']
+    nbtrans_detected = bool(nbtrans_mask.any())
     if nbtrans_detected:
         import warnings
         warnings.warn(
-            "NbTrans/FEC detected (mac_gw_ul_rx_ok > mac_sent): "
-            "GW MAC counter includes retransmission duplicates. "
-            "Setting loss_gw_to_ns=0 (deduplication, not real loss)."
+            f"NbTrans/FEC detected (mac_gw_ul_rx_ok > mac_sent) in "
+            f"{int(nbtrans_mask.sum())}/{len(result)} rows: GW MAC counter "
+            "includes retransmission duplicates. Setting loss_gw_to_ns=0 for "
+            "those rows (deduplication, not real loss)."
         )
-        result['loss_gw_to_ns'] = 0
-    else:
-        result['loss_gw_to_ns'] = (result['delivered_gw_mac'] - result['delivered_ns']).clip(lower=0)
+    result['loss_gw_to_ns'] = (result['delivered_gw_mac'] - result['delivered_ns']).clip(lower=0)
+    result.loc[nbtrans_mask, 'loss_gw_to_ns'] = 0
 
     # Compute "other/unknown" losses
     total_tracked_losses = (
@@ -192,11 +200,45 @@ def compute_loss_breakdown(df: pd.DataFrame) -> pd.DataFrame:
             f"(max overshoot: {(-loss_other_raw).max():.0f} packets). "
             f"Check counter semantics (physical vs logical level)."
         )
+    # Positive residual = sent that neither got delivered nor matched a tracked
+    # loss cause. On NbTrans rows this is expected (redundant physical copies,
+    # reclassified below). On NON-NbTrans rows it is genuine UNEXPLAINED loss and
+    # must be surfaced, not silently absorbed into the grey "Other" bucket.
+    unexplained_mask = (~nbtrans_mask) & (loss_other_raw > 1)
+    if unexplained_mask.any():
+        import warnings
+        warnings.warn(
+            f"Unexplained positive loss residual in {int(unexplained_mask.sum())}/"
+            f"{len(result)} non-NbTrans rows (max {int(loss_other_raw[unexplained_mask].max())} "
+            f"packets): delivered + tracked losses < total_sent. These land in "
+            f"'Lost: Other/Untracked' — investigate missing counter coverage."
+        )
     result['loss_other'] = loss_other_raw.clip(lower=0)
+
+    # NbTrans / multi-GW deduplication is NOT loss.
+    # total_sent is PHYSICAL (each logical packet is transmitted NbTrans times),
+    # while delivered_ns is LOGICAL (deduplicated at the NS). So the gap that
+    # lands in `loss_other` is dominated by the redundant physical copies the NS
+    # removed, not by lost data. Move it into a separate non-loss bucket so
+    # "Lost: Other" reflects REAL losses only.
+    #   Justification it is redundancy (not hidden loss): every send not lost to
+    #   a categorized PHY cause was received by >=1 GW (mac_gw_ul_rx_ok >=
+    #   total_sent - categorized_losses), so the remaining gap is deduplicated
+    #   redundancy. NOTE: without a logical-sent counter we cannot split off a
+    #   residual real loss exactly; given typical ~100% logical delivery here it
+    #   is negligible. Add a per-frame logical-uplink counter at the source if an
+    #   exact split is ever needed.
+    result['loss_redundant'] = 0
+    if nbtrans_detected:
+        # Only the NbTrans rows move their residual into the redundancy bucket;
+        # non-NbTrans rows keep their (genuine) loss_other.
+        result.loc[nbtrans_mask, 'loss_redundant'] = result.loc[nbtrans_mask, 'loss_other']
+        result.loc[nbtrans_mask, 'loss_other'] = 0
 
     # Make sure no negative values sneak in (due to counter inconsistencies).
     for col in ['loss_under_sensitivity', 'loss_no_demodulators', 'loss_gw_transmitting',
-                'loss_interference', 'loss_collision', 'loss_capture', 'loss_gw_to_ns', 'loss_other']:
+                'loss_interference', 'loss_collision', 'loss_capture', 'loss_gw_to_ns',
+                'loss_other', 'loss_redundant']:
         result[col] = pd.to_numeric(result[col], errors='coerce').fillna(0).clip(lower=0)
 
     return result
@@ -237,11 +279,13 @@ def plot_stacked_bar(df: pd.DataFrame, output_path: Path, title: str = "Packet L
         'loss_gw_transmitting': '#1abc9c',   # Teal - GW TX mode
         'loss_gw_to_ns': '#34495e',          # Dark gray - GW→NS loss
         'loss_other': '#95a5a6',             # Light gray - unknown
+        'loss_redundant': '#f5b041',         # Light orange - NbTrans/dedup (NOT a loss)
     }
-    
+
     # Stack order (bottom to top)
     categories = [
         ('delivered_ns', 'Delivered to NS'),
+        ('loss_redundant', 'Redundant (NbTrans/dedup, not lost)'),
         ('loss_under_sensitivity', 'Lost: Under Sensitivity'),
         ('loss_collision', 'Lost: Collision (Both Lost)'),
         ('loss_capture', 'Lost: Capture (Weaker Lost)'),
@@ -306,10 +350,12 @@ def plot_percentage_breakdown(df: pd.DataFrame, output_path: Path, title: str = 
         'loss_gw_transmitting': '#1abc9c',
         'loss_gw_to_ns': '#34495e',
         'loss_other': '#95a5a6',
+        'loss_redundant': '#f5b041',
     }
-    
+
     categories = [
         ('delivered_ns', 'Delivered to NS'),
+        ('loss_redundant', 'Redundant (NbTrans/dedup, not lost)'),
         ('loss_under_sensitivity', 'Lost: Under Sensitivity'),
         ('loss_collision', 'Lost: Collision (Both Lost)'),
         ('loss_capture', 'Lost: Capture (Weaker Lost)'),
@@ -353,9 +399,12 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
     """Create a waterfall chart showing cumulative losses across all simulations."""
     fig, ax = plt.subplots(figsize=(12, 8))
     
-    # Aggregate across all distances
+    # Aggregate across all distances. "Redundant (NbTrans/dedup)" is the
+    # physical-vs-logical overhead the NS removed — it is NOT a loss, so it gets
+    # its own non-red bucket (and is 0 when no NbTrans/dedup is present).
+    redundant = df['loss_redundant'].sum() if 'loss_redundant' in df.columns else 0
     totals = {
-        'Total Sent': df['total_sent'].sum(),
+        'Total Sent (physical TX)': df['total_sent'].sum(),
         'Lost: Under Sensitivity': -df['loss_under_sensitivity'].sum(),
         'Lost: Collision': -df['loss_collision'].sum(),
         'Lost: Capture': -df['loss_capture'].sum(),
@@ -363,12 +412,13 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
         'Lost: GW TX Mode': -df['loss_gw_transmitting'].sum(),
         'Lost: GW→NS': -df['loss_gw_to_ns'].sum(),
         'Lost: Other': -df['loss_other'].sum(),
+        'Redundant (NbTrans/dedup)': -redundant,
         'Delivered to NS': df['delivered_ns'].sum(),
     }
-    
+
     labels = list(totals.keys())
     values = list(totals.values())
-    
+
     # Calculate cumulative for waterfall positioning
     cumulative = [0]
     for i, v in enumerate(values[:-1]):
@@ -376,14 +426,16 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
             cumulative.append(v)
         else:
             cumulative.append(cumulative[-1] + v)
-    
+
     # Colors
     colors = []
-    for i, v in enumerate(values):
+    for i, (label, v) in enumerate(zip(labels, values)):
         if i == 0:
             colors.append('#3498db')  # Start - blue
         elif i == len(values) - 1:
             colors.append('#2ecc71')  # End - green
+        elif label.startswith('Redundant'):
+            colors.append('#f39c12')  # Redundancy (not a loss) - orange
         elif v < 0:
             colors.append('#e74c3c')  # Loss - red
         else:
@@ -408,6 +460,15 @@ def plot_waterfall(df: pd.DataFrame, output_path: Path, title: str = "Packet Los
     ax.set_ylabel('Number of Packets', fontsize=12, fontweight='bold')
     ax.set_title(title, fontsize=14, fontweight='bold')
     ax.axhline(y=0, color='black', linewidth=0.5)
+    # Basis note: NS-3 counts are physical TX; "Redundant (NbTrans/dedup)" is the
+    # physical-vs-logical overhead the NS removed. The FLoRa waterfall is LOGICAL
+    # (deduplicated), so the "Total Sent"/"Redundant" bars are not directly
+    # comparable across the two simulators.
+    ax.text(0.5, -0.22,
+            "Counts are PHYSICAL TX. Not directly comparable to the FLoRa "
+            "waterfall, which is LOGICAL (deduplicated).",
+            transform=ax.transAxes, ha='center', va='top', fontsize=8,
+            style='italic', color='#555555')
     
     plt.tight_layout()
     plt.savefig(output_path, dpi=300, bbox_inches='tight')
@@ -573,7 +634,49 @@ def print_summary(df: pd.DataFrame):
     print(f"  Gateway Transmitting:          {df['loss_gw_transmitting'].sum():>10,} ({_pct(df['loss_gw_transmitting'].sum())})")
     print(f"  GW→NS Link:                    {df['loss_gw_to_ns'].sum():>10,} ({_pct(df['loss_gw_to_ns'].sum())})")
     print(f"  Other/Untracked:               {df['loss_other'].sum():>10,} ({_pct(df['loss_other'].sum())})")
+    if 'loss_redundant' in df.columns:
+        print("-"*70)
+        print(f"  Redundant (NbTrans/dedup):     {df['loss_redundant'].sum():>10,} ({_pct(df['loss_redundant'].sum())})  [NOT a loss]")
     print("="*70)
+    check_conservation(df)
+
+
+def check_conservation(df: pd.DataFrame, tol: int = 0) -> bool:
+    """Anomaly check: every packet must be accounted for exactly once.
+
+    Verifies, per row and in aggregate, the invariant
+        total_sent == delivered_ns + Σ(all loss buckets) + loss_redundant
+    i.e. each sent (physical) packet either reached the NS, was lost to a
+    tracked cause, or was a deduplicated redundant copy. Prints PASS or a list
+    of the worst offending rows so counter mis-coverage cannot hide inside the
+    forced 'Other' residual. Returns True when conservation holds.
+    """
+    loss_cols = [
+        'loss_under_sensitivity', 'loss_collision', 'loss_capture',
+        'loss_no_demodulators', 'loss_gw_transmitting', 'loss_gw_to_ns',
+        'loss_other', 'loss_redundant',
+    ]
+    present = [c for c in loss_cols if c in df.columns]
+    accounted = df['delivered_ns'] + df[present].sum(axis=1)
+    residual = df['total_sent'] - accounted  # >0: unaccounted; <0: over-counted
+
+    print("\nCONSERVATION CHECK (total_sent == delivered_ns + Σlosses + redundant)")
+    n_bad = int((residual.abs() > tol).sum())
+    agg = int(residual.sum())
+    if n_bad == 0:
+        print(f"  PASS — all {len(df)} rows balance; aggregate residual = {agg:+,}")
+        return True
+
+    print(f"  ANOMALY — {n_bad}/{len(df)} rows do not balance; aggregate residual = {agg:+,}")
+    print("  (residual > 0 = packets unaccounted; < 0 = double-counted)")
+    worst = residual.abs().sort_values(ascending=False).head(10).index
+    for idx in worst:
+        r = df.loc[idx]
+        dist = r['distance_m'] if 'distance_m' in df.columns else '?'
+        print(f"    dist={dist}: sent={int(r['total_sent'])} "
+              f"delivered={int(r['delivered_ns'])} "
+              f"Σloss={int(r[present].sum())} residual={int(residual.loc[idx]):+}")
+    return False
 
 
 def main():

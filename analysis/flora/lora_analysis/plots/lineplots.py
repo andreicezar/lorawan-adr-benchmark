@@ -439,7 +439,7 @@ def plot_capture_vs_delta_rssi(df: pd.DataFrame, output_path: Path,
     plt.grid(True, alpha=0.3)
     plt.ylim(0, 105)
     
-    plt.colorbar(label='DER')
+    plt.colorbar(label='DER_extr')
     
     _save_plot(output_path)
     return output_path
@@ -495,7 +495,7 @@ def plot_theoretical_vs_actual(df: pd.DataFrame, output_path: Path,
     
     predicted_der = [predict_der(d) * 100 for d in x_range]
     
-    plt.plot(x_range, predicted_der, 'k--', linewidth=2, alpha=0.7, label='Theoretical DER')
+    plt.plot(x_range, predicted_der, 'k--', linewidth=2, alpha=0.7, label='Theoretical DER_extr')
     
     # Plot actual measured DER
     # The raw data often contains multiple configs (SF/TP) per distance.
@@ -519,7 +519,7 @@ def plot_theoretical_vs_actual(df: pd.DataFrame, output_path: Path,
             linewidth=2,
             markersize=8,
             capsize=3,
-            label='Actual DER (mean ± min/max)'
+            label='Actual DER_extr (mean ± min/max)'
         )
     
     # Mark zone boundaries

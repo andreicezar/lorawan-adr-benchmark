@@ -195,11 +195,25 @@ def plot_outcome_distribution(df: pd.DataFrame, output_path: Path,
         plt.title('Collision Outcome Distribution', fontsize=13, fontweight='bold')
     
     plt.grid(True, alpha=0.3, axis='y')
-    
+
     # Add percentage labels on bars
     for i, (pct, count) in enumerate(zip(percentages, outcome_counts.values)):
         plt.text(i, pct + 1.5, f'{pct:.1f}%\n(n={count})', ha='center', fontsize=9)
-    
+
+    # Glossary explaining each outcome label (capture/collision scenarios).
+    # Definitions mirror loaders/capture_loader.py:_classify_outcome
+    # ("delivered" = the ED received >= 90% of the frames it sent).
+    glossary = (
+        "Outcome key (per config; 'delivered' = ED received ≥ 90% of its sent frames):\n"
+        "BOTH_OK = both EDs delivered      ED1_WIN / ED2_WIN = one ED captured the channel, the other lost (~0 delivered)\n"
+        "BOTH_LOST = neither delivered      COLLISION = same-SF mutual loss, power gap (ΔRSSI) below the capture threshold\n"
+        "PARTIAL = mixed/inconclusive — some frames got through but no clean winner (typically near the capture threshold)"
+    )
+    plt.figtext(0.5, -0.04, glossary, ha='center', va='top', fontsize=8,
+                family='monospace',
+                bbox=dict(boxstyle='round', facecolor='#f7f7f7',
+                          edgecolor='#bbbbbb', alpha=0.95))
+
     _save_plot(output_path)
     return output_path
 

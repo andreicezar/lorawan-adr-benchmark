@@ -156,7 +156,7 @@ add_ini_arg() {
 ini_get_repeat() {
   local ini_path="$1"
   local repeat
-  repeat=$(grep -E "^\s*repeat\s*=" "$ini_path" | head -1 | sed 's/.*=\s*//' | sed 's/\s*#.*//' | sed 's/\s*$//' || true)
+  repeat=$(flatten_ini "$ini_path" | grep -E "^\s*repeat\s*=" | head -1 | sed 's/.*=\s*//' | sed 's/\s*#.*//' | sed 's/\s*$//' || true)
   if [[ -z "${repeat:-}" ]] || [[ "$repeat" == "0" ]]; then
     repeat=1
   fi
@@ -171,6 +171,31 @@ ini_get_repeat() {
 declare -a SWEEP_VARS=()
 declare -A SWEEP_VALUES=()
 declare -A SWEEP_COUNTS=()
+
+# Resolve `include <file>` directives (paths relative to the including ini's
+# directory) so the text-parsing helpers below (repeat=, ${var=...} itervars)
+# see the FULL effective config. Without this, an ini that keeps its axes in a
+# shared include (e.g. adropt_ned_chan_*.ini -> adropt_ned_channel_base.ini.inc)
+# is counted as "1 run" and the sweep silently runs only run 0.
+flatten_ini() {
+  local ini_path="$1" depth="${2:-0}"
+  if [[ "$depth" -ge 5 ]]; then cat "$ini_path"; return; fi
+  local dir line inc
+  dir="$(cd "$(dirname "$ini_path")" && pwd)"
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^[[:space:]]*include[[:space:]]+([^[:space:]].*[^[:space:]]|[^[:space:]])[[:space:]]*$ ]]; then
+      inc="${BASH_REMATCH[1]}"
+      [[ "$inc" = /* ]] || inc="$dir/$inc"
+      if [[ -f "$inc" ]]; then
+        flatten_ini "$inc" $((depth + 1))
+      else
+        echo "$line"
+      fi
+    else
+      echo "$line"
+    fi
+  done < "$ini_path"
+}
 
 parse_ini_sweep_vars() {
   local ini_path="$1"
@@ -195,7 +220,7 @@ parse_ini_sweep_vars() {
       count=$(echo "$values" | tr ',' '\n' | grep -v '^\s*$' | wc -l)
       SWEEP_COUNTS["$var"]="$count"
     fi
-  done < <(grep -oP '\$\{[A-Za-z_][A-Za-z0-9_]*=[^}]+\}' "$ini_path" 2>/dev/null || true)
+  done < <(flatten_ini "$ini_path" | grep -oP '\$\{[A-Za-z_][A-Za-z0-9_]*=[^}]+\}' 2>/dev/null || true)
 }
 
 sweep_value_at() {
@@ -310,7 +335,7 @@ count_sweep_values() {
 calc_total_runs_from_ini() {
   local ini_path="$1"
   local repeat
-  repeat=$(grep -E "^\s*repeat\s*=" "$ini_path" | head -1 | sed 's/.*=\s*//' | sed 's/\s*#.*//' | sed 's/\s*$//' || true)
+  repeat=$(flatten_ini "$ini_path" | grep -E "^\s*repeat\s*=" | head -1 | sed 's/.*=\s*//' | sed 's/\s*#.*//' | sed 's/\s*$//' || true)
   if [[ -z "$repeat" ]] || [[ "$repeat" == "0" ]]; then
     repeat=1
   fi
@@ -332,6 +357,10 @@ deduce_analysis_scenario() {
     echo "collision"
   elif [[ "$stem" == *"capture"* ]]; then
     echo "capture"
+  elif [[ "$stem" == *"ned"* ]]; then
+    # multi-ED scaling scenarios (adropt_ned_*) — must precede the adropt
+    # branch since their stem also contains "adropt".
+    echo "ned"
   elif [[ "$stem" == *"adropt"* ]]; then
     echo "adropt"
   elif [[ "$stem" == *"adrttn"* ]] || [[ "$stem" == *"adr_ttn"* ]] || [[ "$stem" == *"adr-ttn"* ]]; then
@@ -339,6 +368,25 @@ deduce_analysis_scenario() {
   else
     echo "base"
   fi
+}
+
+# Pick the right analysis profile for a scenario.
+# If the user gave --profile explicitly, honour that; otherwise auto-detect
+# (adropt/adrttn → "adropt" profile which skips vectors; everything else → "full").
+deduce_default_profile() {
+  local scenario="$1"
+  local cli_profile="$2"
+  local explicit="${3:-0}"
+
+  if [[ "$explicit" == "1" ]]; then
+    echo "$cli_profile"
+    return
+  fi
+
+  case "$scenario" in
+    adropt|adrttn|ned) echo "adropt";;
+    *)                 echo "$cli_profile";;
+  esac
 }
 
 clean_results() {
@@ -411,11 +459,11 @@ run_one() {
   local ini_rel
   ini_rel=$(realpath --relative-to="$EXAMPLES_DIR" "$ini_full")
 
-  local log_file="/dev/null"
-  if [[ "${KEEP_OMNET_LOGS:-0}" == "1" ]]; then
-    mkdir -p "$log_dir"
-    log_file="$log_dir/run_${run_num}.log"
-  fi
+  # Always capture the run log to a temp file. On success it is discarded
+  # (unless KEEP_OMNET_LOGS=1); on failure it is preserved under failed_runs/
+  # so silent mid-sweep crashes stay diagnosable (runs 2331/2334-style losses).
+  mkdir -p "$log_dir"
+  local log_file="$log_dir/run_${run_num}.log"
 
   local ordinal="$global_ordinal"
   local percent=0
@@ -423,21 +471,32 @@ run_one() {
     percent=$(( (100 * ordinal) / total_runs ))
   fi
 
-  set +e
-  ( cd "$EXAMPLES_DIR" && \
-    opp_run -u Cmdenv -c General \
-      -r "$run_num" \
-      -f "$ini_rel" \
-      -n "$NED_PATH" \
-      -l "$FLORA_SRC/flora" \
-      -l "$INET_SRC/INET" \
-      > "$log_file" 2>&1 )
-  local rc=$?
-  set -e
+  local rc=1
+  local attempt
+  for attempt in 1 2; do
+    set +e
+    ( cd "$EXAMPLES_DIR" && \
+      opp_run -u Cmdenv -c General \
+        -r "$run_num" \
+        -f "$ini_rel" \
+        -n "$NED_PATH" \
+        -l "$FLORA_SRC/flora" \
+        -l "$INET_SRC/INET" \
+        > "$log_file" 2>&1 )
+    rc=$?
+    set -e
+    [[ $rc -eq 0 ]] && break
+    # Failed: preserve this attempt's log, then retry once.
+    mkdir -p "$EXAMPLES_DIR/../failed_runs"
+    cp "$log_file" "$EXAMPLES_DIR/../failed_runs/run_${run_num}_attempt${attempt}.log" 2>/dev/null || true
+  done
 
   local mark="✔"
   if [[ $rc -ne 0 ]]; then
-    mark="✘"
+    mark="✘ (rc=$rc, log: failed_runs/run_${run_num}_attempt2.log)"
+  fi
+  if [[ "${KEEP_OMNET_LOGS:-0}" != "1" ]]; then
+    rm -f "$log_file"
   fi
 
   # ns-3 like status line
@@ -492,7 +551,7 @@ export -f analyze_one
 analyze_manifest() {
   local manifest="$1"
   local jobs="$2"
-  local profile="$3"
+  local default_profile="$3"
   local flora_analysis_root="$4"
   local analysis_base="$5"
 
@@ -501,11 +560,24 @@ analyze_manifest() {
     exit 2
   fi
 
-  # Extract (json_dir, scenario) pairs and run the analyzer in parallel.
-  # Note: we assume json_dir and scenario contain no whitespace.
-  cut -f1,2 "$manifest" | tr '\t' ' ' | \
-    xargs -P "$jobs" -n 2 bash -c \
-      "analyze_one \"\$1\" \"\$2\" \"$profile\" \"$flora_analysis_root\" \"$analysis_base\"" _
+  # Manifest cols: json_dir(1) scenario(2) ini(3) total(4) [profile(5)]
+  # If 5th col is absent (old manifest), fall back to default_profile.
+  local tmplist
+  tmplist=$(mktemp)
+  awk -F'\t' -v dp="$default_profile" '{
+    p = (NF >= 5 && $5 != "") ? $5 : dp
+    print $1 "\t" $2 "\t" p
+  }' "$manifest" > "$tmplist"
+
+  if command -v parallel >/dev/null 2>&1; then
+    cat "$tmplist" | parallel -j "$jobs" --colsep '\t' \
+      'analyze_one "{1}" "{2}" "{3}" "'"$flora_analysis_root"'" "'"$analysis_base"'"'
+  else
+    while IFS=$'\t' read -r jd sc pr; do
+      analyze_one "$jd" "$sc" "$pr" "$flora_analysis_root" "$analysis_base"
+    done < "$tmplist"
+  fi
+  rm -f "$tmplist"
 }
 
 loss_breakdown_one() {
@@ -555,6 +627,7 @@ SIM_JOBS="${SIM_JOBS:-${NUM_JOBS:-15}}"
 ANALYSIS_JOBS="${ANALYSIS_JOBS:-${NUM_JOBS:-15}}"
 BUILD_JOBS="${BUILD_JOBS:-$(nproc 2>/dev/null || echo 1)}"
 PROFILE="full"
+PROFILE_EXPLICIT=0
 DO_ANALYZE=1
 ANALYZE_ONLY=""
 FLORA_ANALYSIS_DIR="$FLORA_ANALYSIS_DIR_DEFAULT"
@@ -568,7 +641,7 @@ while [[ $# -gt 0 ]]; do
     --sim-jobs) SIM_JOBS="${2:-15}"; shift 2;;
     --analysis-jobs) ANALYSIS_JOBS="${2:-15}"; shift 2;;
     --build-jobs) BUILD_JOBS="${2:-$BUILD_JOBS}"; shift 2;;
-    --profile) PROFILE="${2:-full}"; shift 2;;
+    --profile) PROFILE="${2:-full}"; PROFILE_EXPLICIT=1; shift 2;;
     --skip-build) SKIP_BUILD=1; shift;;
     --keep-omnet-logs) KEEP_OMNET_LOGS=1; shift;;
     --no-analyze) DO_ANALYZE=0; shift;;
@@ -631,7 +704,7 @@ echo "build jobs     : $BUILD_JOBS"
 echo "sim jobs       : $SIM_JOBS"
 echo "analysis jobs  : $ANALYSIS_JOBS"
 echo "keep logs      : $KEEP_OMNET_LOGS"
-echo "profile        : $PROFILE"
+echo "profile        : $PROFILE ($(if [[ "$PROFILE_EXPLICIT" == "1" ]]; then echo "explicit"; else echo "auto-detect per scenario"; fi))"
 echo "manifest       : $MANIFEST"
 echo ""
 
@@ -671,7 +744,8 @@ for ini in "${INIS[@]}"; do
   INI_TOTAL_RUNS+=("$total_runs")
   GRAND_TOTAL=$((GRAND_TOTAL + total_runs))
 
-  echo "  $stem: $total_runs runs (pattern: $pattern)"
+  auto_prof="$(deduce_default_profile "$scenario" "$PROFILE" "$PROFILE_EXPLICIT")"
+  echo "  $stem: $total_runs runs (pattern: $pattern, profile: $auto_prof)"
 done
 
 echo "============================================================"
@@ -739,7 +813,9 @@ for ((i=0; i<${#INI_FULLS[@]}; i++)); do
   json_count=$(find "$json_dir" -maxdepth 1 -type f -name "*.json" 2>/dev/null | wc -l)
   echo "JSON files: $json_count"
 
-  printf "%s\t%s\t%s\t%s\n" "$json_dir" "$scenario" "$ini_full" "$total_runs" >> "$MANIFEST"
+  per_profile="$(deduce_default_profile "$scenario" "$PROFILE" "$PROFILE_EXPLICIT")"
+  printf "%s\t%s\t%s\t%s\t%s\n" "$json_dir" "$scenario" "$ini_full" "$total_runs" "$per_profile" >> "$MANIFEST"
+  echo "  → profile: $per_profile"
   echo ""
 done
 

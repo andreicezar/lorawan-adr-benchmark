@@ -18,6 +18,7 @@ ALT_RESULTS_DIR="$SIM_DIR/examples/results"
 if [[ -n "${ALT_RESULTS_DIR_OVERRIDE:-}" ]]; then ALT_RESULTS_DIR="${ALT_RESULTS_DIR_OVERRIDE}"; fi
 OUTPUT_DIR="${OUTPUT_DIR:-$SIM_DIR/json_exports}"
 mkdir -p "$OUTPUT_DIR"
+EXPORT_JOBS="${EXPORT_JOBS:-$(nproc 2>/dev/null || echo 4)}"
 
 echo "=== JSON Export ==="
 echo "SIM_DIR     : $SIM_DIR"
@@ -127,6 +128,15 @@ export_for_basepath() {
   echo ""
 }
 
+export -f export_one export_for_basepath
+export OUTPUT_DIR
+
+# Run export_for_basepath for many basepaths in parallel.
+# Reads NUL-separated basepaths on stdin.
+export_basepaths_parallel() {
+  xargs -0 -r -P "$EXPORT_JOBS" -n 1 bash -c 'export_for_basepath "$1"' _
+}
+
 export_all_recursive() {
   local root="$1"
   local pattern="${2:-}"
@@ -141,7 +151,9 @@ export_all_recursive() {
       SEEN["${f%.*}"]=1
     done < <(find "$root" -type f \( -iname '*.sca' -o -iname '*.vec' \) -print0 2>/dev/null)
   fi
-  for b in "${!SEEN[@]}"; do export_for_basepath "$b"; done
+  [[ ${#SEEN[@]} -eq 0 ]] && return 0
+  echo "Exporting ${#SEEN[@]} result set(s) with $EXPORT_JOBS parallel jobs"
+  printf '%s\0' "${!SEEN[@]}" | export_basepaths_parallel
 }
 
 # Export only recent results (modified in last N minutes)
@@ -164,8 +176,8 @@ export_recent() {
     export_all_recursive "$RESULTS_DIR"
     export_all_recursive "$ALT_RESULTS_DIR"
   else
-    echo "Found ${#SEEN[@]} recent result set(s)"
-    for b in "${!SEEN[@]}"; do export_for_basepath "$b"; done
+    echo "Found ${#SEEN[@]} recent result set(s) (exporting with $EXPORT_JOBS parallel jobs)"
+    printf '%s\0' "${!SEEN[@]}" | export_basepaths_parallel
   fi
   
   echo "✅ done."

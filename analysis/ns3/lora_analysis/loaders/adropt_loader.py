@@ -8,6 +8,7 @@ Expected CSV columns (written by scratch/adropt/adropt.cc):
   mac_sent, mac_received, plr, der_extr, der_err, fec_recovered
 """
 
+import re
 from pathlib import Path
 from typing import List, Optional
 import pandas as pd
@@ -34,37 +35,73 @@ class AdroptLoader:
     def load(self) -> pd.DataFrame:
         frames: List[pd.DataFrame] = []
 
-        # 1. Merged aggregate file (preferred when present)
-        for agg_name in ("adropt_summary.csv", "ttn_sweep.csv"):
-            agg = self.input_path / agg_name
-            if agg.exists():
-                try:
-                    df = pd.read_csv(agg)
-                    if not df.empty:
-                        frames.append(df)
-                except Exception as e:
-                    print(f"[adropt_loader] Could not read {agg.name}: {e}")
-
-        # 2. Individual per-run CSVs under summaries/
+        # 1. Per-run CSVs under summaries/ (preferred source: the repeat index
+        #    is encoded in the filename suffix "_rN", e.g. adr_snr0p0_gw1_fec_r3.csv;
+        #    no suffix means repeat 0). The CSV rows themselves carry no repeat
+        #    column, so loading any other source alongside these would make
+        #    independent repeats indistinguishable from double-loaded rows.
         summaries_dir = self.input_path / "summaries"
         if summaries_dir.is_dir():
             for f in sorted(summaries_dir.glob("*.csv")):
                 try:
                     df = pd.read_csv(f)
-                    if df.empty:
-                        continue
-                    frames.append(df)
                 except Exception as e:
                     print(f"[adropt_loader] Could not read {f.name}: {e}")
+                    continue
+                if df.empty:
+                    continue
+                m = re.search(r"_r(\d+)$", f.stem)
+                df["rep"] = int(m.group(1)) if m else 0
+                frames.append(df)
 
-        if not frames:
-            print("[adropt_loader] No data files found.")
-            return pd.DataFrame()
+        if frames:
+            combined = pd.concat(frames, ignore_index=True)
+            # Pre-fix sweep runs (e.g. run_snr_20260608_163622) had an rngRun
+            # off-by-one that made repeat 1 re-run repeat 0's RNG stream, so a
+            # rep-1 row identical to its config's rep-0 row is a re-run, not an
+            # independent sample. Drop only those; never collapse repeats that
+            # merely coincide (saturated SNR zones produce legitimately
+            # identical rows across independent repeats).
+            data_cols = [c for c in combined.columns if c != "rep"]
+            keys = combined[data_cols].astype(str).agg("|".join, axis=1)
+            rep0_keys = set(keys[combined["rep"] == 0])
+            rng_bug_mask = combined["rep"].eq(1) & keys.isin(rep0_keys)
+            if rng_bug_mask.any():
+                print(
+                    f"[adropt_loader] Dropped {int(rng_bug_mask.sum())} rep-1 rows "
+                    "identical to their rep-0 row (known rngRun off-by-one in "
+                    "pre-fix sweep runs; such repeats are re-runs, not samples)"
+                )
+                combined = combined[~rng_bug_mask].reset_index(drop=True)
+        else:
+            # 2. Fallback: merged aggregate files (no repeat info available).
+            for agg_name in ("adropt_summary.csv", "snr_sweep.csv", "ttn_sweep.csv"):
+                agg = self.input_path / agg_name
+                if agg.exists():
+                    try:
+                        df = pd.read_csv(agg)
+                        if not df.empty:
+                            frames.append(df)
+                    except Exception as e:
+                        print(f"[adropt_loader] Could not read {agg.name}: {e}")
 
-        combined = pd.concat(frames, ignore_index=True)
+            if not frames:
+                print("[adropt_loader] No data files found.")
+                return pd.DataFrame()
 
-        # Drop duplicates that may arise when both aggregate + per-run exist
-        combined = combined.drop_duplicates()
+            combined = pd.concat(frames, ignore_index=True)
+            # Multiple aggregate files may contain overlapping rows; without a
+            # repeat column exact-duplicate rows are indistinguishable from
+            # double-loads, so dedupe (this can also collapse identical
+            # independent repeats — per-run summaries/ avoid that).
+            n_before = len(combined)
+            combined = combined.drop_duplicates()
+            if len(combined) < n_before:
+                print(
+                    f"[adropt_loader] WARNING: dropped {n_before - len(combined)} "
+                    "duplicate rows from aggregate files (no repeat column; may "
+                    "include identical independent repeats)"
+                )
 
         # Backward compatibility: older ADRopt runs used a single ambiguous "der" column.
         if "der_extr" not in combined.columns and "der" in combined.columns:

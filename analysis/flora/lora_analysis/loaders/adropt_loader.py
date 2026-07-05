@@ -176,6 +176,9 @@ class AdroptLoader:
             sim_hours = _safe_float(itervars.get("simHours"))
             per_max = _safe_float(itervars.get("perMax"))
             snr_db = _safe_float(itervars.get("snrDb"))
+            # Real-distance sweeps condition on the ED-GW distance instead of a
+            # dialed SNR; capture the 'dist' itervar (m) when present.
+            dist_m = _safe_float(itervars.get("dist"))
             fec_str = itervars.get("fec", "false").lower()
             fec = fec_str in ("true", "1")
             adr_method = str(itervars.get("adrMethod", "ADRopt")).strip()
@@ -207,15 +210,23 @@ class AdroptLoader:
             der_after_fec_gf256 = _find_scalar(ns_scalars, "LoRa_NS_DER_after_FEC_gf256")
             fec_gf256_source_sent = _find_scalar(ns_scalars, "FEC_gf256_source_sent")
 
-            # Sum sentPackets across all loRaNodes[*].app[0]
+            # Sum sentPackets across all loRaNodes[*].app[0]; also grab the
+            # final ADR config (SF/NbTrans) used for Time-on-Air computation.
             mac_sent = 0
             n_devices = 0
+            final_sf = None
+            final_nbtrans = None
             for s in scalars:
                 mod = s.get("module", "")
                 name = s.get("name", "")
-                if "loRaNodes[" in mod and "app[0]" in mod and name == "sentPackets":
-                    mac_sent += int(s.get("value", 0))
-                    n_devices += 1
+                if "loRaNodes[" in mod and "app[0]" in mod:
+                    if name == "sentPackets":
+                        mac_sent += int(s.get("value", 0))
+                        n_devices += 1
+                    elif name == "finalSF":
+                        final_sf = int(s.get("value", 0))
+                    elif name == "finalNbTrans":
+                        final_nbtrans = int(s.get("value", 0))
 
             # mac_received: unique packets at networkServer (before FEC recovery).
             # Use uniqueReceivedPackets scalar (deduped at NS); fall back to
@@ -238,6 +249,7 @@ class AdroptLoader:
                 "simHours": sim_hours,
                 "perMax": per_max,
                 "snrDb": snr_db,
+                "distance_m": dist_m,
                 "fec": fec,
                 "adrMethod": adr_method,
                 "mac_sent": mac_sent,
@@ -248,6 +260,8 @@ class AdroptLoader:
                 "der_after_fec_gf256": der_after_fec_gf256,
                 "fec_gf256_source_sent": fec_gf256_source_sent,
                 "ns_der": ns_der,
+                "finalSF": final_sf,
+                "finalNbTrans": final_nbtrans,
                 "source_file": path.name,
             }
 

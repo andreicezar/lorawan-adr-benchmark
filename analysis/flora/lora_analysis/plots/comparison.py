@@ -208,7 +208,7 @@ def plot_max_range_comparison(df: pd.DataFrame, output_path: Path,
     if title:
         plt.title(title, fontsize=13, fontweight='bold')
     else:
-        plt.title(f'Maximum Range (DER ≥ {der_threshold*100:.0f}%)', fontsize=13, fontweight='bold')
+        plt.title(f'Maximum Range (DER_extr ≥ {der_threshold*100:.0f}%)', fontsize=13, fontweight='bold')
     
     plt.legend(loc='best', fontsize=10)
     plt.grid(True, alpha=0.3)

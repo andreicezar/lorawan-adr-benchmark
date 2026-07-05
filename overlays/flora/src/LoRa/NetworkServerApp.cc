@@ -60,6 +60,9 @@ void NetworkServerApp::initialize(int stage)
         trace_adropt_tp.setName("trace_adropt_tp");
         trace_adropt_predPER.setName("trace_adropt_predPER");
         trace_adropt_perCurrent.setName("trace_adropt_perCurrent");
+        trace_adropt_snrHatBest.setName("trace_adropt_snrHatBest");
+        trace_adropt_snrApproxMax.setName("trace_adropt_snrApproxMax");
+        trace_adropt_perTarget.setName("trace_adropt_perTarget");
 
         // FEC trace
         trace_fec_recovered_addr.setName("trace_fec_recovered_addr");
@@ -178,7 +181,6 @@ void NetworkServerApp::handleMessage(cMessage *msg)
         {
             totalReceivedPackets++;
         }
-        updateKnownNodes(pkt);
         processLoraMACPacket(pkt);
     }
     else if(msg->isSelfMessage()) {
@@ -197,6 +199,10 @@ void NetworkServerApp::processLoraMACPacket(Packet *pk)
         delete pk;
         return;
     }
+    // Only accepted frames update per-node state (seq watermark, SNIR/RSSI
+    // history): NbTrans repetitions rejected above must not feed ADR history
+    // or the unique-packet counter a second time.
+    updateKnownNodes(pk);
     addPktToProcessingTable(pk);
 }
 
@@ -303,9 +309,24 @@ void NetworkServerApp::finish()
 
 bool NetworkServerApp::isPacketProcessed(const Ptr<const LoRaMacFrame> &pkt)
 {
+    // A copy of this (node, seq) still waiting in the processing table is NOT
+    // "processed": addPktToProcessingTable() must merge it (multi-gateway copy
+    // arriving within the 1.2 s wait window).
+    for(const auto & elem : receivedPackets) {
+        const auto &pending = elem.rcvdPacket->peekAtFront<LoRaMacFrame>();
+        if(pending->getTransmitterAddress() == pkt->getTransmitterAddress()
+           && pending->getSequenceNumber() == pkt->getSequenceNumber())
+            return false;
+    }
+    // Watermark check must be >=, not >: LoRaWAN NbTrans repetitions reuse the
+    // SAME sequence number and arrive after RX2 (~2 s), i.e. after the wait
+    // window already closed. With the old strict '>' every repetition was
+    // counted as a new unique packet (LoRa_NS_DER up to NbTrans× inflated, and
+    // ADR saw duplicate history entries). updateKnownNodes() is only called
+    // for accepted frames, so the first copy is not self-rejected here.
     for(const auto & elem : knownNodes) {
         if(elem.srcAddr == pkt->getTransmitterAddress()) {
-            if(elem.lastSeqNoProcessed > pkt->getSequenceNumber()) return true;
+            if(elem.lastSeqNoProcessed >= pkt->getSequenceNumber()) return true;
         }
     }
     return false;
@@ -465,7 +486,9 @@ void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
                 ? (snrCalibSensitivityDbm[sfIdx] - adrOptNoiseFloorDbm)
                 : 0.0;
 
-            // Record each (GW, SNR) pair for this uplink.
+            // Paper §IV: append ONE shared-history entry for this network
+            // uplink, holding the per-gateway SNR of every GW that heard it.
+            std::map<L3Address, double> frameSnrs;
             for(const auto &gwObs : receivedPackets[packetNumber].possibleGateways)
             {
                 const L3Address &gwAddr = std::get<0>(gwObs);
@@ -481,13 +504,15 @@ void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
                        << " calibOffset_dB=" << snrCalibOffset
                        << " fedToADRopt_dB=" << snrDb << std::endl;
                 }
-                auto &hist = elem.perGwSnrHistory[gwAddr];
-                hist.push_back(snrDb);
-                while((int)hist.size() > adroptHistoryRange)
-                    hist.pop_front();
+                // Keep the best SNR if the same GW appears twice for one frame.
+                auto it = frameSnrs.find(gwAddr);
+                if (it == frameSnrs.end() || snrDb > it->second)
+                    frameSnrs[gwAddr] = snrDb;
             }
-            // Rolling log of sequence numbers — identifies the window we
-            // should honour when computing per-GW max SNR (paper §IV).
+            elem.adroptChHistory.push_back(std::move(frameSnrs));
+            while((int)elem.adroptChHistory.size() > adroptHistoryRange)
+                elem.adroptChHistory.pop_front();
+            // Rolling log of sequence numbers — same window, for network PER.
             elem.adroptSeqWindow.push_back(frame->getSequenceNumber());
             while((int)elem.adroptSeqWindow.size() > adroptHistoryRange)
                 elem.adroptSeqWindow.pop_front();
@@ -540,7 +565,23 @@ void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
 
     if(evaluateADRinServer)
     {
-        evaluateADR(pkt, pickedGateway, SNIRinGW, RSSIinGW);
+        // Feed the max/avg/TTN ADR the same calibrated true-SNR (dB) the
+        // ADRopt path uses, NOT the raw linear margin-above-sensitivity SNIR.
+        // `SNIRinGW` is a linear power ratio (frame->getSNIR()); the TTN margin
+        // formula (SNRmargin = SNR - SFfloorDb - marginDb) is in dB, so feeding
+        // the linear ratio was a unit error. Convert to dB and apply the same
+        // FL-3 thermal-floor calibration (so TTN, ADRopt and ns-3's
+        // AdrComponent all reason about the same true SNR).
+        double snrFedToAdr = SNIRinGW;
+        if (SNIRinGW > 0.0)
+        {
+            const int rxSf = frame->getLoRaSF();
+            const int sfIdx = std::min(std::max(rxSf - 7, 0), 5);
+            const double calOff = adrOptTrueSnr
+                ? (snrCalibSensitivityDbm[sfIdx] - adrOptNoiseFloorDbm) : 0.0;
+            snrFedToAdr = math::fraction2dB(SNIRinGW) + calOff;
+        }
+        evaluateADR(pkt, pickedGateway, snrFedToAdr, RSSIinGW);
     }
     delete receivedPackets[packetNumber].rcvdPacket;
     delete selfMsg;
@@ -552,7 +593,7 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
     bool sendADR = false;
     bool sendADRAckRep = false;
     bool sendAck = false;
-    double SNRm; //needed for ADR
+    double SNRm = 0.0; //needed for ADR (defensive init; set per adrMethod below)
     int nodeIndex;
 
     pkt->trimFront();
@@ -580,7 +621,18 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
             knownNodes[i].historyAllSNIR->record(SNIRinGW);
             knownNodes[i].historyAllRSSI->record(RSSIinGW);
             knownNodes[i].receivedSeqNumber->record(frame->getSequenceNumber());
-            if(knownNodes[i].adrListSNIR.size() == 20) knownNodes[i].adrListSNIR.pop_front();
+            // ADR-TTN SNR window: keep the last 20 received frames (paper §II,
+            // "maximal SNR ... for the last twenty received packets"). The stock
+            // FLoRa idiom `if(size==20) pop_front()` runs after the push, so it
+            // capped the window at 19 — an off-by-one vs the paper and vs ns-3's
+            // AdrComponent::GetMaxSNR (which loops a full historyRange). Use the
+            // same `while size > 20` trim as the ADRopt/ttnRxSeqWindow buffers.
+            while((int) knownNodes[i].adrListSNIR.size() > 20)
+                knownNodes[i].adrListSNIR.pop_front();
+            // ADR-TTN PER window (last 20 received seq numbers).
+            knownNodes[i].ttnRxSeqWindow.push_back(frame->getSequenceNumber());
+            while((int) knownNodes[i].ttnRxSeqWindow.size() > 20)
+                knownNodes[i].ttnRxSeqWindow.pop_front();
             knownNodes[i].framesFromLastADRCommand++;
 
             // ADRopt (Coutaud et al., WiMob 2020, Algo. 1) is evaluated on
@@ -597,7 +649,10 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
                 nodeIndex = i;
                 knownNodes[i].framesFromLastADRCommand = 0;
                 sendADR = true;
-                if(adrMethod == "max")
+                // Paper §II: ADR-TTN estimates link quality as "the maximal
+                // SNR value witnessed for the last twenty received packets".
+                // The sweep's adrMethod="adrttn" maps to this max-SNR rule.
+                if(adrMethod == "max" || adrMethod == "adrttn")
                 {
                     SNRm = *max_element(knownNodes[i].adrListSNIR.begin(), knownNodes[i].adrListSNIR.end());
                 }
@@ -656,7 +711,9 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
 
                 SNRmargin = SNRm - requiredSNR - adrDeviceMargin;
                 knownNodes[nodeIndex].calculatedSNRmargin->record(SNRmargin);
-                int Nstep = round(SNRmargin/3);
+                // floor() to match the canonical LoRaWAN/TTN ADR and ns-3's
+                // AdrComponent (was round(), which over-stepped by half a step).
+                int Nstep = (int) std::floor(SNRmargin/3.0);
 
                 // Increase the data rate with each step
                 int calculatedSF = frame->getLoRaSF();
@@ -666,25 +723,38 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
                     Nstep--;
                 }
 
-                // Decrease the Tx power by 3 for each step, until min reached
+                // Decrease the Tx power by 2 dB per step (EU868 TXPower index
+                // step; matches ns-3 AdrComponent) until min reached.
                 double calculatedPowerdBm = math::mW2dBmW(frame->getLoRaTP()) + 30;
                 while(Nstep > 0 && calculatedPowerdBm > 2)
                 {
-                    calculatedPowerdBm-=3;
+                    calculatedPowerdBm-=2;
                     Nstep--;
                 }
                 if(calculatedPowerdBm < 2) calculatedPowerdBm = 2;
 
-                // Increase the Tx power by 3 for each step, until max reached
+                // Increase the Tx power by 2 dB per step, until max reached
                 while(Nstep < 0 && calculatedPowerdBm < 14)
                 {
-                    calculatedPowerdBm+=3;
+                    calculatedPowerdBm+=2;
                     Nstep++;
                 }
                 if(calculatedPowerdBm > 14) calculatedPowerdBm = 14;
 
+                // Paper §II: ADR-TTN adapts NbTrans in [1,3] — increase if the
+                // current PER > 0.3, decrease if PER < 0.05. PER is the network
+                // loss over the device's received-sequence window.
+                int curNbTrans = knownNodes[nodeIndex].lastIssuedNbTrans > 0
+                                     ? knownNodes[nodeIndex].lastIssuedNbTrans : 1;
+                double ttnPer = ttnCurrentPer(knownNodes[nodeIndex]);
+                int newNbTrans = curNbTrans;
+                if(ttnPer > 0.3 && curNbTrans < 3) newNbTrans++;
+                else if(ttnPer < 0.05 && curNbTrans > 1) newNbTrans--;
+                knownNodes[nodeIndex].lastIssuedNbTrans = newNbTrans;
+
                 newOptions.setLoRaSF(calculatedSF);
                 newOptions.setLoRaTP(calculatedPowerdBm);
+                newOptions.setLoRaNbTrans(newNbTrans);
                 EV << calculatedSF << endl;
                 EV << calculatedPowerdBm << endl;
                 optionsReady = true;
@@ -754,6 +824,24 @@ void NetworkServerApp::receiveSignal(cComponent *source, simsignal_t signalID, i
     counterOfSentPacketsFromNodesPerSF[value-7]++;
 }
 
+// ADR-TTN network PER over the device's received-sequence window: the
+// fraction of the (minSeq..maxSeq) span that did NOT arrive. Same definition
+// ADRopt uses (paper §III: PER = loss ratio ED↔NS). Returns 0 if too few
+// samples to estimate.
+double NetworkServerApp::ttnCurrentPer(const knownNode& node) const
+{
+    const auto& w = node.ttnRxSeqWindow;
+    if(w.size() < 2) return 0.0;
+    int minSeq = w.front(), maxSeq = w.front();
+    for(int s : w) { if(s < minSeq) minSeq = s; if(s > maxSeq) maxSeq = s; }
+    int span = maxSeq - minSeq + 1;
+    if(span <= 0) return 0.0;
+    double per = 1.0 - (double) w.size() / (double) span;
+    if(per < 0.0) per = 0.0;
+    if(per > 0.99) per = 0.99;
+    return per;
+}
+
 // =====================================================================
 // ADRopt (Coutaud, Heusse, Tourancheau — WiMob 2020) controller.
 // Ported from the ns-3 AdrOptComponent implementation. The algorithm:
@@ -814,18 +902,26 @@ bool NetworkServerApp::evaluateADROpt(int nodeIndex,
     double snrApproxMax = (10.0 * std::log10(lo) + 10.0 * std::log10(hi)) / 2.0;
 
     // --- Step 3. Per-gateway mean SNR estimate: max - snrApproxMax ---
-    if (node.perGwSnrHistory.empty())
+    // Paper §IV: ChHistoryGW(SNRmax) — each gateway's max SNR taken over the
+    // SHARED last-HistoryRange network-frame window, so it spans the same
+    // transmissions as the network-PER-based sizeS correction above.
+    if (node.adroptChHistory.empty())
         return false;
+
+    std::map<L3Address, double> perGwMax;
+    for (const auto &frameSnrs : node.adroptChHistory) {
+        for (const auto &kv : frameSnrs) {
+            auto it = perGwMax.find(kv.first);
+            if (it == perGwMax.end() || kv.second > it->second)
+                perGwMax[kv.first] = kv.second;
+        }
+    }
 
     struct GwEst { double snrHat; };
     std::vector<GwEst> gwEstimates;
-    gwEstimates.reserve(node.perGwSnrHistory.size());
-    for (auto &kv : node.perGwSnrHistory) {
-        if (kv.second.empty()) continue;
-        double maxSnr = -std::numeric_limits<double>::infinity();
-        for (double v : kv.second)
-            if (v > maxSnr) maxSnr = v;
-        gwEstimates.push_back({maxSnr - snrApproxMax});
+    gwEstimates.reserve(perGwMax.size());
+    for (auto &kv : perGwMax) {
+        gwEstimates.push_back({kv.second - snrApproxMax});
     }
     if (gwEstimates.empty())
         return false;
@@ -917,6 +1013,18 @@ bool NetworkServerApp::evaluateADROpt(int nodeIndex,
         } else {
             selectedTp = currentTpDbm;
         }
+    }
+
+    // --- Diagnostic (Phase 1): record SNR estimate + target on EVERY decision
+    // (not just config changes) so the overshoot can be localized. snrHatBest
+    // = most optimistic per-GW mean-SNR estimate driving the aggregate PER.
+    if (simTime() >= getSimulation()->getWarmupPeriod()) {
+        double snrHatBest = -std::numeric_limits<double>::infinity();
+        for (auto &g : gwEstimates)
+            if (g.snrHat > snrHatBest) snrHatBest = g.snrHat;
+        trace_adropt_snrHatBest.record(snrHatBest);
+        trace_adropt_snrApproxMax.record(snrApproxMax);
+        trace_adropt_perTarget.record(perTarget);
     }
 
     // --- Emit only if something changed vs. last-issued config ---
