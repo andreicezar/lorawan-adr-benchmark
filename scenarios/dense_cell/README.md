@@ -67,15 +67,14 @@ showed that it keeps 13 of the 17 verdicts of the 1000-device cell.
 [`tools/ruleaza_analizoarele.sh`](../../tools/ruleaza_analizoarele.sh) `PARTI="densa_n500 densa_n1000"`
 runs all of these:
 
-- [`tools/p2_steps.py`](../../tools/p2_steps.py): steps, power, PERmax.
-- [`tools/eta_sweep.py`](../../tools/eta_sweep.py).
-- [`tools/verifica_garda_inerta.py`](../../tools/verifica_garda_inerta.py).
-- ns-3, [`python3 -m lora_analysis`](../../lora_analysis/README.md):
+- Both simulators, [`python3 -m lora_analysis`](../../lora_analysis/README.md): `pasi` (steps, power,
+  PERmax), `eta`, `garda`.
+- ns-3:
   - `celula`: each set;
   - `cauze`: every set except the guard;
   - `putere`: the power set;
   - `campanii`: the exact-energy reruns against the original runs.
-- FLoRa `flora_analysis`: `analyze_dense1k`, `check_nbtrans_tx`.
+- FLoRa: `celula --sim flora --etichete-ns3` (each set, the same figures as ns-3) and `repetitii`.
 - Loaders: [`tools/data/date_ue.py`](../../tools/data/date_ue.py) (P1, P2) and
   [`date_n100.py`](../../tools/data/date_n100.py).
 
@@ -102,13 +101,14 @@ generates the η-plan configurations of the full cell.
 - [`flora/simulations/redus/verificare_putere/control/control.sh`](../../flora/simulations/redus/verificare_putere/control/control.sh):
   its reverse control, with the rule switched off.
 
-**Frames:** [`tools/flora_radio_frames.py`](../../tools/flora_radio_frames.py) counts the frames
-actually transmitted by each FLoRa variant.
+**Frames:** [`istoric/tools/flora_radio_frames.py`](../../istoric/tools/flora_radio_frames.py) counted
+the frames actually transmitted by each FLoRa variant of the August archive; the frames of every run are
+now in `lora_analysis.flora.run` (`tx`).
 
 **ADRopt without coding, cross-simulator diagnostic:**
 [`ns3/scratch/adropt_compare/`](../../ns3/scratch/adropt_compare/)
 ([`run_adropt_compare.sh`](../../ns3/scratch/adropt_compare/run_adropt_compare.sh)) and
-[`tools/compare_adropt.py`](../../tools/compare_adropt.py).
+[`istoric/tools/compare_adropt.py`](../../istoric/tools/compare_adropt.py) (its outputs no longer exist).
 
 **100-device analyzers:**
 [`tools/ruleaza_analizoarele_n100.sh`](../../tools/ruleaza_analizoarele_n100.sh).

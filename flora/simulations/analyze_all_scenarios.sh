@@ -9,28 +9,28 @@
 # arms it emits only meaningless gateway-comparison plots (2 png), and for
 # nED x initSF scenarios it emits nothing at all (0 png).
 #
-# Mapping by scope:
-#   SCOPE                              TOOL                          -s / -p
-#   SNR sweep (1 ED; SNR x GW x FEC)   flora_analysis                adropt / full
-#   multi-ED scaling (nED axis)        flora_analysis                ned / full
-#   downlink starvation (nED x initSF) downlink_starvation/analyze.py  (dedicated)
-#   dense 1-GW arms + held-out         analyze_dense1k.py (per family) --scenario
-#   real-world (GW axis)               analyze_dense1k.py + flora_analysis adropt/full
+# Mapping by scope (python3 -m lora_analysis <analysis> --sim flora, from simulations/,
+# where lora_analysis is a link to ~/dev/lora_analysis):
+#   SCOPE                              ANALYSIS                      -s / -p
+#   SNR sweep (1 ED; SNR x GW x FEC)   snr                           adropt / full
+#   multi-ED scaling (nED axis)        ned                           full
+#   downlink starvation (nED x initSF) downlink                      (dedicated)
+#   dense 1-GW arms + held-out         celula (per family)           --scenario
+#   real-world (GW axis)               celula --scenario rw + snr    full
 #
 # Usage:
 #   bash analyze_all_scenarios.sh              # everything
 #   bash analyze_all_scenarios.sh --families   # only the fast dedicated analyzers
-#   bash analyze_all_scenarios.sh --generic    # only the flora_analysis re-profiling
+#   bash analyze_all_scenarios.sh --generic    # only the snr / ned re-profiling
 # =============================================================================
 set -uo pipefail
 SIM=/home/andrei/dev/omnet/flora/simulations
 JE="$SIM/json_exports"
 AR="$SIM/analysis_results"
 RES="$SIM/results"
-AN_DENSE="$SIM/flora_analysis/analyze_dense1k.py"
-AN_DLSTARV=/home/andrei/dev/downlink_starvation/analyze.py
+LA="python3 -m lora_analysis"
 LOG="$SIM/analyze_all.log"
-JOBS="${JOBS:-3}"           # parallel flora_analysis jobs (each is RAM-hungry)
+JOBS="${JOBS:-3}"           # parallel analysis jobs (each is RAM-hungry)
 PROFILE="${PROFILE:-full}"  # profile for the generic (light) scenarios
 
 DO_FAM=1; DO_GEN=1
@@ -51,21 +51,17 @@ echo "===== analyze_all $(date) (profile=$PROFILE jobs=$JOBS) =====" | tee -a "$
 if [[ "$DO_FAM" == "1" ]]; then
   echo "[$(ts)] --- dense1k / holdout / real-world arm-comparison plots ---" | tee -a "$LOG"
   for scen in dense1k holdout rw; do
-    if python3 "$AN_DENSE" --results "$RES" --scenario "$scen" >>"$LOG" 2>&1; then
-      echo "[$(ts)]   analyze_dense1k --scenario $scen  OK" | tee -a "$LOG"
+    if (cd "$SIM" && $LA celula --sim flora --results "$RES" --scenario "$scen") >>"$LOG" 2>&1; then
+      echo "[$(ts)]   celula --scenario $scen  OK" | tee -a "$LOG"
     else
-      echo "[$(ts)]   analyze_dense1k --scenario $scen  FAILED" | tee -a "$LOG"
+      echo "[$(ts)]   celula --scenario $scen  FAILED" | tee -a "$LOG"
     fi
   done
 
   echo "[$(ts)] --- downlink starvation (dedicated; nED x initSF) ---" | tee -a "$LOG"
-  if [[ -f "$AN_DLSTARV" ]]; then
-    python3 "$AN_DLSTARV" > "$SIM/downlink_starvation_table.txt" 2>>"$LOG" \
-      && echo "[$(ts)]   -> downlink_starvation_table.txt" | tee -a "$LOG" \
-      || echo "[$(ts)]   dlstarv analyzer FAILED" | tee -a "$LOG"
-  else
-    echo "[$(ts)]   $AN_DLSTARV not found" | tee -a "$LOG"
-  fi
+  (cd "$SIM" && $LA downlink) > "$SIM/downlink_starvation_table.txt" 2>>"$LOG" \
+    && echo "[$(ts)]   -> downlink_starvation_table.txt" | tee -a "$LOG" \
+    || echo "[$(ts)]   downlink analysis FAILED" | tee -a "$LOG"
 fi
 
 # --------------------------------------------------------------------------
@@ -95,9 +91,9 @@ if [[ "$DO_GEN" == "1" ]]; then
     [[ -z "$jdir" ]] && { echo "[$(ts)]   $stem: no export found" | tee -a "$LOG"; return; }
     local out="$AR/$(basename "$jdir")"
     local t0=$(date +%s)
-    ( cd "$SIM" && PYTHONPATH=. python3 -m flora_analysis \
-        --input "$jdir" --output "$out" \
-        --scenario "$scen" --profile "$PROFILE" >>"$LOG" 2>&1 )
+    local cmd=(snr --scenario "$scen"); [[ "$scen" == ned ]] && cmd=(ned)
+    ( cd "$SIM" && $LA "${cmd[@]}" --sim flora \
+        --input "$jdir" --output "$out" --profile "$PROFILE" >>"$LOG" 2>&1 )
     local n=$(find "$out" -name '*.png' 2>/dev/null | wc -l)
     local t1=$(date +%s)
     printf "[%s]   %-28s -s %-6s -p %-8s %3d png  %dm%ds\n" \

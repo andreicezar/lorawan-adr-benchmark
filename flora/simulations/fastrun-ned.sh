@@ -19,14 +19,16 @@ echo "=== RUN multi-ED fixed-SNR sweep (--sim-jobs ${SIM_JOBS:-12}) ==="
 bash ./run_flora_batch_export_and_analyze.sh --sim-jobs "${SIM_JOBS:-12}" \
      examples/adropt_ned_fixedsnr.ini
 
-echo "=== ANALYZE (DER vs nED; + overlay vs latest ns-3) ==="
+echo "=== ANALYSIS (DER vs nED) ==="
+# The batch runner above already ran python3 -m lora_analysis ned --sim flora on the export, into
+# analysis_results/<export>/ (der_*_vs_ned_*.png, ned_summary.csv); the ns-3 side is
+# python3 -m lora_analysis ned --input <run_ned_*>. The former ns-3 / FLoRa overlay
+# (ned_topology/analyze_ned.py) is in ~/dev/istoric/ (2026-10-13).
 ED=$(ls -dt json_exports/json_*adropt_ned_fixedsnr*/ 2>/dev/null | head -1)
-RD=$(ls -dt ~/dev/ns3/ns-3-dev/results/run_ned_*/ 2>/dev/null | head -1)
-ARGS=(); [[ -n "${RD}" ]] && ARGS+=(--ns3 "${RD}"); [[ -n "${ED}" ]] && ARGS+=(--flora "${ED}")
-if [[ ${#ARGS[@]} -gt 0 ]]; then
-  python3 ~/dev/ned_topology/analyze_ned.py "${ARGS[@]}" -o ~/dev/ned_topology/ned_plots
+if [[ -n "${ED}" ]]; then
+  echo "FLoRa: analysis_results/$(basename "${ED%/}")/"
 else
-  echo "[warn] no FLoRa export / ns-3 run found — skipping analysis"
+  echo "[warn] no FLoRa export found"
 fi
 
 echo "=== ALL DONE ==="

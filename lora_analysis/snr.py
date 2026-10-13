@@ -2,6 +2,7 @@
 """Baleiajul SNR (ADRopt sau ADR standard, cu si fara codare), un dispozitiv, 1 / 2 / 4 / 8 porti.
 
   python3 -m lora_analysis snr --input <folder run_snr_*> [--output <folder>] [--profile ...]
+  python3 -m lora_analysis snr --sim flora --input <export JSON json_*> [--output <folder>] ...
 
 Scrie, dupa profil (standard implicit):
   der_err_vs_snr_<alg>.png, plr_vs_snr_<alg>.png   eroarea si pierderea pe SNR, pe porti, cu / fara codare,
@@ -10,22 +11,27 @@ Scrie, dupa profil (standard implicit):
                                                    cu codare, un panou pe numar de porti, IC 99 %, pragul
                                                    lucrarii (linia punctata)
   fig3_der_vs_snr_all.png                          aceeasi, cu toate cele patru combinatii algoritm x codare
+  fig4_toa_overhead_vs_snr[_all].png               figura 4 (timpul de emisie), numai FLoRa (mai jos)
   plr_vs_gateways.png, der_*_vs_gateways_fec_comparison.png, fec_recovery_vs_plr.png
-  fer_vs_sf.png, burst_length_distribution.png     din jurnalele pe cadre (frame_logs/), profil standard / full
-  adropt_analysis.csv                              tabelul rularilor
-Figura 4 a lucrarii (timpul de emisie) cere SF-ul final pe rulare; rezumatele SNR ns-3 nu il au, deci
-lipseste aici (costul in timp de emisie se calculeaza din _nodes.csv in articol_2/date_ue.snr_cost).
+  fer_vs_sf.png, burst_length_distribution.png     FER pe SF si rafalele de cadre pierdute, profil standard /
+                                                   full: ns-3 din jurnalele pe cadre (frame_logs/), FLoRa din
+                                                   vectorii aplicatiei (*_app_vectors.json), cand exista
+  <scenariu>_analysis.csv, <scenariu>_report.md    tabelul rularilor si rezumatul (scenariul adropt sau adrttn)
+Figura 4 a lucrarii cere SF-ul final pe rulare; rezumatele SNR ns-3 nu il au, deci lipseste in ns-3
+(costul in timp de emisie se calculeaza din _nodes.csv in articol_2/date_ue.snr_cost).
 
-report() primeste tabelul gata citit, deci aceleasi figuri se pot face si din rezultatele FLoRa.
+Tabelul vine din lora_analysis.ns3.table sau lora_analysis.flora.table (aceleasi coloane); report()
+face aceleasi figuri pentru ambele simulatoare.
 """
 from pathlib import Path
 from typing import List
 
 import pandas as pd
 
-from . import lora, ns3, stats
+from . import flora, lora, ns3, stats
 from .config import Profile, Scenario
 
+SIMNAME = {"ns3": "ns-3", "flora": "FLoRa"}
 GATEWAYS = [1, 2, 4, 8]
 DER_FLOOR = 1e-4  # podeaua axei logaritmice pentru punctele fara erori
 ALG_TITLE = {"adropt": "ADRopt", "adrttn": "ADR-TTN"}
@@ -46,32 +52,51 @@ _ALL_STYLE = {
 }
 
 
-def analyze(config) -> dict:
-    """Citeste baleiajul ns-3 din config.input_path si scrie figurile si tabelul."""
+def analyze(config, sim="ns3") -> dict:
+    """Citeste baleiajul din config.input_path (ns-3: folderul run_snr_*; FLoRa: exportul JSON) si scrie
+    figurile, tabelul si rezumatul."""
     print("Loading ADROPT scenario data...")
-    df = ns3.table(config.input_path)
+    src = flora if sim == "flora" else ns3
+    df = src.table(config.input_path)
     if df.empty:
         print("[ERROR] No data loaded")
         return {"error": "No data loaded"}
-    return report(df, config, frames=ns3.frame_log(config.input_path)
-                  if config.profile != Profile.ADROPT else pd.DataFrame())
+    fer, bursts = src.fer_bursts(config.input_path) if config.profile != Profile.ADROPT else (None, [])
+    return report(df, config, fer=fer, bursts=bursts, simname=SIMNAME[sim])
 
 
-def report(df, config, frames=None, simname="ns-3") -> dict:
+def summary(df) -> dict:
+    """Rularile, dispozitivele, portile, duratele (ore), tintele PERmax si modurile de codare ale tabelului."""
+    col = lambda c: sorted(df[c].dropna().unique().tolist()) if c in df.columns else []  # noqa: E731
+    if "simHours" in df.columns:
+        hours = col("simHours")
+    elif "simTime_s" in df.columns:
+        hours = sorted((df["simTime_s"].dropna() / 3600.0).unique().tolist())
+    else:
+        hours = []
+    return {"rows": len(df), "devices": col("nDevices"), "gateways": col("nGateways"), "simHours": hours,
+            "perMax": col("perMax"), "fec_modes": df["fec"].unique().tolist() if "fec" in df.columns else []}
+
+
+def report(df, config, fer=None, bursts=None, simname="ns-3") -> dict:
+    """Figurile, tabelul si rezumatul baleiajului. fer: DataFrame cu coloanele sf, tp, fer (%), un rand pe
+    (SF, putere); bursts: lungimile rafalelor de cadre pierdute (ns3.fer_bursts / flora.fer_bursts)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import numpy as np
 
     print(f"Loaded {len(df)} rows")
+    summ = summary(df)
+    print(f"Summary: {summ}")
     config.output_path.mkdir(parents=True, exist_ok=True)
 
+    # durata simularii: ns-3 simTime_s (secunde), FLoRa simHours (ore)
+    tcol, tdiv = ("simTime_s", 3600.0) if "simTime_s" in df.columns else ("simHours", 1.0)
     # simulari de cel mult o ora: ADR are nevoie de ~1 h ca sa convearga
-    if "simTime_s" in df.columns:
-        short_runs = df[df["simTime_s"] <= 3600]
-        if not short_runs.empty:
-            print("[WARN] Dataset includes simTime_s <= 3600 (≤1h). "
-                  "ADR convergence typically needs ~1h warm-up; these results may be unreliable.")
+    if tcol in df.columns and (df[tcol] / tdiv <= 1.0).any():
+        print(f"[WARN] Dataset includes runs of at most 1 h ({tcol}). "
+              "ADR convergence typically needs ~1h warm-up; these results may be unreliable.")
 
     files: List[str] = []
 
@@ -94,9 +119,10 @@ def report(df, config, frames=None, simname="ns-3") -> dict:
     gateways = sorted(df["nGateways"].dropna().unique()) if "nGateways" in df.columns else []
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
-    # ------------------------------------------------------------ PLR pe porti (fara codare)
+    # ------------------------------------------------------------ PLR pe porti (fara codare); fara numarul
+    # de porti (exporturile FLoRa fara itervar-ul ngw) figurile pe porti ar iesi goale
     df_nofec = df[~df["fec"]] if has_fec_col else df
-    if not df_nofec.empty and "plr" in df_nofec.columns:
+    if gateways and not df_nofec.empty and "plr" in df_nofec.columns:
         fig, ax = plt.subplots(figsize=(8, 5))
         if len(devices) > 1:
             for i, ndev in enumerate(devices):
@@ -125,7 +151,7 @@ def report(df, config, frames=None, simname="ns-3") -> dict:
              "Data Delivery Rate (%)", "s", "DER_extr"),
             ("der_err", has_der_err, "der_err_vs_gateways_fec_comparison.png",
              "Data Error Rate (%)", "^", "DER_err")):
-        if not has:
+        if not has or not gateways:
             continue
         fig, ax = plt.subplots(figsize=(10, 6))
         if has_fec_col:
@@ -209,7 +235,7 @@ def report(df, config, frames=None, simname="ns-3") -> dict:
         files.append(savefig(fig, "fec_recovery_vs_plr.png"))
 
     # ------------------------------------------------------------ convergenta pe durata simularii (fig. 4 a lucrarii)
-    has_simtime = "simTime_s" in df.columns and df["simTime_s"].nunique() > 1
+    has_simtime = tcol in df.columns and df[tcol].nunique() > 1
     for metric, has, mk, ylab, title, name in (
             ("der_extr", has_der_extr, "o", "Data Delivery Rate (%)", "DER_extr", "der_extr_vs_simtime.png"),
             ("plr", "plr" in df.columns, "s", "Packet Loss Rate (%)", "PLR", "plr_vs_simtime.png")):
@@ -220,12 +246,12 @@ def report(df, config, frames=None, simname="ns-3") -> dict:
         for fec_val, ls, fec_label in fec_variants:
             df_sub = df[df["fec"] == fec_val] if fec_val is not None else df
             for i, ngw in enumerate(gateways):
-                grp = (df_sub[df_sub["nGateways"] == ngw].groupby("simTime_s")[metric]
-                       .mean().reset_index().sort_values("simTime_s"))
+                grp = (df_sub[df_sub["nGateways"] == ngw].groupby(tcol)[metric]
+                       .mean().reset_index().sort_values(tcol))
                 if grp.empty:
                     continue
                 lbl = f"{int(ngw)} GW" + (f" ({fec_label})" if fec_label else "")
-                ax.plot(grp["simTime_s"] / 3600.0, grp[metric] * 100, marker=mk,
+                ax.plot(grp[tcol] / tdiv, grp[metric] * 100, marker=mk,
                         linestyle=ls, color=colors[i % len(colors)], label=lbl)
         ax.set_xlabel("Simulation Time (hours)")
         ax.set_ylabel(ylab)
@@ -299,49 +325,28 @@ def report(df, config, frames=None, simname="ns-3") -> dict:
             ax.grid(True, alpha=0.3)
             files.append(savefig(fig, f"{stem}_{adr_val}.png" if adr_val else f"{stem}.png"))
 
-    # ------------------------------------------------------------ jurnalele pe cadre (fig. 2: FER pe SF, rafale)
-    fl_df = frames if frames is not None else pd.DataFrame()
-    if not fl_df.empty and "sf" in fl_df.columns and "received" in fl_df.columns:
-        n_dev = int(fl_df["deviceId"].nunique()) if "deviceId" in fl_df.columns else 0
-        print(f"Frame log: {len(fl_df)} frames from {n_dev} devices")
-        fer_data = fl_df.groupby(["sf", "txPower_dBm"]).agg(
-            total=("received", "count"), lost=("received", lambda x: (x == 0).sum())).reset_index()
-        fer_data["fer"] = fer_data["lost"] / fer_data["total"] * 100
-        if not fer_data.empty:
-            fig, ax = plt.subplots(figsize=(8, 5))
-            for i, tp in enumerate(sorted(fer_data["txPower_dBm"].dropna().unique())):
-                sub = fer_data[fer_data["txPower_dBm"] == tp].sort_values("sf")
-                ax.plot(sub["sf"], sub["fer"], marker="o", color=colors[i % len(colors)],
-                        label=f"PTx={int(tp)} dBm")
-            ax.set_xlabel("Spreading Factor")
-            ax.set_ylabel("Frame Error Rate (%)")
-            ax.set_title("FER vs SF (per TX power)")
-            ax.legend()
-            ax.grid(True, alpha=0.3)
-            ax.set_xticks(sorted(fer_data["sf"].dropna().unique()))
-            files.append(savefig(fig, "fer_vs_sf.png"))
-        # lungimea rafalelor: cadre pierdute consecutiv, pe dispozitiv
-        burst_lengths = []
-        for _, grp in fl_df.sort_values("time_s").groupby("deviceId"):
-            lost_streak = 0
-            for received in grp["received"].values:
-                if received == 0:
-                    lost_streak += 1
-                else:
-                    if lost_streak > 0:
-                        burst_lengths.append(lost_streak)
-                    lost_streak = 0
-            if lost_streak > 0:
-                burst_lengths.append(lost_streak)
-        if burst_lengths:
-            fig, ax = plt.subplots(figsize=(8, 5))
-            ax.hist(burst_lengths, bins=range(1, min(max(burst_lengths), 30) + 2), edgecolor="black",
-                    alpha=0.7, density=True)
-            ax.set_xlabel("Burst Length (consecutive lost frames)")
-            ax.set_ylabel("Probability")
-            ax.set_title("Error Burst Length Distribution")
-            ax.grid(True, alpha=0.3)
-            files.append(savefig(fig, "burst_length_distribution.png"))
+    # ------------------------------------------------------------ FER pe SF si rafalele de cadre pierdute
+    if fer is not None and not fer.empty:
+        fig, ax = plt.subplots(figsize=(8, 5))
+        for i, tp in enumerate(sorted(fer["tp"].dropna().unique())):
+            sub = fer[fer["tp"] == tp].sort_values("sf")
+            ax.plot(sub["sf"], sub["fer"], marker="o", color=colors[i % len(colors)],
+                    label=f"PTx={int(tp)} dBm")
+        ax.set_xlabel("Spreading Factor")
+        ax.set_ylabel("Frame Error Rate (%)")
+        ax.set_title("FER vs SF (per TX power)")
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+        ax.set_xticks(sorted(fer["sf"].dropna().unique()))
+        files.append(savefig(fig, "fer_vs_sf.png"))
+    if bursts:
+        fig, ax = plt.subplots(figsize=(8, 5))
+        ax.hist(bursts, bins=range(1, min(max(bursts), 30) + 2), edgecolor="black", alpha=0.7, density=True)
+        ax.set_xlabel("Burst Length (consecutive lost frames)")
+        ax.set_ylabel("Probability")
+        ax.set_title("Error Burst Length Distribution")
+        ax.grid(True, alpha=0.3)
+        files.append(savefig(fig, "burst_length_distribution.png"))
 
     # ------------------------------------------------------------ figurile lucrarii (IC 99 %)
     if has_snr:
@@ -350,17 +355,51 @@ def report(df, config, frames=None, simname="ns-3") -> dict:
         except Exception as e:
             print(f"[adropt] paper_figures skipped: {e}")
 
-    csv_path = config.output_path / "adropt_analysis.csv"
+    name = config.scenario.name.lower()           # adropt sau adrttn
+    csv_path = config.output_path / f"{name}_analysis.csv"
     df.to_csv(csv_path, index=False)
     files.append(str(csv_path))
+    md_path = config.output_path / f"{name}_report.md"
+    write_report(df, md_path, summ, name)
+    files.append(str(md_path))
 
     print(f"\n{'='*60}")
-    print(f"ADRopt analysis complete! Generated {len(files)} files")
+    print(f"{name.upper()} analysis complete! Generated {len(files)} files")
     print(f"Output directory: {config.output_path}")
     print(f"{'='*60}")
-    return {"scenario": "adropt", "rows": len(df),
-            "models": list(df["adrType"].unique()) if "adrType" in df.columns else ["ADRopt"],
-            "files": files}
+    return {"scenario": name, "rows": len(df), "models": sorted(df["adr_type"].dropna().unique().tolist()),
+            "summary": summ, "files": files}
+
+
+def write_report(df, path, summ, scenario_label="adropt"):
+    """Rezumatul in markdown: parametrii tabelului, PLR pe porti fara codare, DER_extr pe porti si codare."""
+    title = "ADRopt" if scenario_label == "adropt" else "ADR-TTN"
+    lines = [f"# {title} Analysis Report", "", "## Summary", "",
+             f"- **Rows**: {summ.get('rows', len(df))}",
+             f"- **Gateways**: {summ.get('gateways', [])}",
+             f"- **Sim Hours**: {summ.get('simHours', [])}",
+             f"- **PER Targets**: {summ.get('perMax', [])}",
+             f"- **FEC Modes**: {summ.get('fec_modes', [])}",
+             "", "## PLR Summary (by nGateways, no FEC)", ""]
+    df_nofec = df[~df["fec"]] if "fec" in df.columns else df
+    if not df_nofec.empty and {"nGateways", "plr", "mac_sent", "mac_received"}.issubset(df_nofec.columns):
+        grp = df_nofec.groupby("nGateways").agg(
+            plr_mean=("plr", "mean"), plr_std=("plr", "std"),
+            mac_sent=("mac_sent", "sum"), mac_received=("mac_received", "sum")).reset_index()
+        lines.append("| nGateways | PLR Mean (%) | PLR Std (%) | Total Sent | Total Received |")
+        lines.append("|-----------|-------------|------------|-----------|---------------|")
+        for _, row in grp.iterrows():
+            lines.append(f"| {int(row['nGateways'])} | {row['plr_mean']*100:.2f} | "
+                         f"{row['plr_std']*100:.2f} | {int(row['mac_sent'])} | {int(row['mac_received'])} |")
+        lines.append("")
+    if "fec" in df.columns and "der_extr" in df.columns:
+        lines += ["## DER_extr Summary (FEC on vs off)", "", "| FEC | nGateways | DER_extr Mean (%) |",
+                  "|-----|-----------|------------------|"]
+        grp = df.groupby(["fec", "nGateways"])["der_extr"].mean().reset_index()
+        for _, row in grp.iterrows():
+            lines.append(f"| {row['fec']} | {int(row['nGateways'])} | {row['der_extr']*100:.2f} |")
+        lines.append("")
+    Path(path).write_text("\n".join(lines), encoding="utf-8")
 
 
 # ======================================================================== figurile lucrarii

@@ -58,16 +58,16 @@ wait "$NS3"
 log "comparatiile -> redus/comparatie_ue_*.md"
 cd /home/andrei/dev
 P4NS=ns3/ns-3-dev/results_redus/run_snr_20261002_185713      # ADR standard + FEC, ns-3 (P4)
-python3 tools/compare_snr_prag.py --metoda adropt \
+python3 -m lora_analysis prag --metoda adropt \
   --ref-ns3 ns3/ns-3-dev/results_redus/run_snr_20261001_005126 --ref-flora "$R/snr_prag" \
   --ns3-nou ns3/ns-3-dev/results_redus/snr_ue/run_snr_* --flora-nou "$R/snr_prag_ue" \
   > "$R/comparatie_ue_snr_adropt.md" 2>&1
-python3 tools/compare_snr_prag.py --metoda adrttn \
+python3 -m lora_analysis prag --metoda adrttn \
   --ref-ns3 $P4NS --ref-flora "$R/snr_prag_adrttn" --ns3-nou $P4NS --flora-nou "$R/snr_prag_adrttn_ue" \
   > "$R/comparatie_ue_snr_adrttn.md" 2>&1
-python3 tools/eta_sweep.py --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n500_ue_plflora_eta_* \
+python3 -m lora_analysis eta --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n500_ue_plflora_eta_* \
   --flora "$R/n500_ue" > "$R/comparatie_ue_p1.md" 2>&1
-python3 tools/p2_steps.py --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_final_* \
+python3 -m lora_analysis pasi --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_final_* \
   --flora "$R/n1000_ue" > "$R/comparatie_ue_p2.md" 2>&1
 for f in "$R"/comparatie_ue_*.md; do echo; echo "=== $(basename "$f")"; cat "$f"; done
 log "gata"

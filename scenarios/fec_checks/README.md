@@ -39,8 +39,9 @@ same way in both simulators?
 
 ## Analysis
 
-[`tools/verify_fec_correctness.py`](../../tools/verify_fec_correctness.py) reads both fec_check outputs
-and compares them.
+[`istoric/tools/verify_fec_correctness.py`](../../istoric/tools/verify_fec_correctness.py) read both
+fec_check outputs and compared them; the outputs no longer exist, so it is in `istoric/`, unchanged.
+`fec128.py` reads the `.sca` files through `lora_analysis.flora.values`.
 
 ## Cost
 

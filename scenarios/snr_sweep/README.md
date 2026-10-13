@@ -46,12 +46,12 @@ These results feed the replication figure and table of article 2 and the replica
 
 ## Analysis
 
-- [`tools/compare_snr_prag.py`](../../tools/compare_snr_prag.py): threshold per gateway count, both simulators.
-- [`tools/snr_fara_fec.py`](../../tools/snr_fara_fec.py): the rows without coding.
-- ns-3: `python3 -m lora_analysis snr --input <run_snr_*>`: curves per gateway count and the paper's
-  figures 3–4 with 99 % CI ([lora_analysis/README.md](../../lora_analysis/README.md)).
-- FLoRa: `flora_analysis --scenario adropt`, after the JSON export from
-  [`tools/exporta_json_flora.sh`](../../tools/exporta_json_flora.sh).
+With [`python3 -m lora_analysis`](../../lora_analysis/README.md):
+- `prag`: threshold per gateway count, both simulators.
+- `prag_fara_codare`: the rows without coding.
+- `snr --input <run_snr_*>` (ns-3) and `snr --sim flora --input <JSON export>` (FLoRa, after the export
+  from [`tools/exporta_json_flora.sh`](../../tools/exporta_json_flora.sh)): curves per gateway count and
+  the paper's figures 3–4 with 99 % CI, the same code for both simulators.
 - The loaders in [`tools/data/date_ue.py`](../../tools/data/date_ue.py) (`threshold`, `snr_curve`).
 - All of them at once: `tools/ruleaza_analizoarele.sh PARTI="snr_cu_codare snr_fara_codare"`.
 
@@ -63,8 +63,8 @@ These results feed the replication figure and table of article 2 and the replica
   [FLoRa](../../flora/simulations/fastrun-adropt.sh)): build, sweep, analysis.
 - [`flora/simulations/verify_adropt_vectors.sh`](../../flora/simulations/verify_adropt_vectors.sh):
   one SNR point with vector recording.
-- [`flora/simulations/paper_plots.py`](../../flora/simulations/paper_plots.py): replication figures
-  from the FLoRa JSON exports.
+- The early replication-figure scripts (`paper_plots.py` of each analyzer) are in
+  [`istoric/`](../../istoric/README.md), replaced by `snr`.
 - [`ns3/scratch/adr-ttn/run_ttn_sweep.sh`](../../ns3/scratch/adr-ttn/run_ttn_sweep.sh): standard ADR
   on the paper's topology.
 - [`ns3/scratch/adropt/run_poc_parallel-adropt.sh`](../../ns3/scratch/adropt/run_poc_parallel-adropt.sh):

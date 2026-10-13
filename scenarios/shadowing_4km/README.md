@@ -40,8 +40,8 @@ Used in article 2 Fig. 3 and on the shadowing slide.
 - The loader in [`tools/data/date_ue.py`](../../tools/data/date_ue.py) (`ned4km`, `ned4km_stat`): delivery
   after decoding and loss before decoding per number of devices, both simulators. These are the numbers of
   article 2 Fig. 3 and of `tools/ruleaza_analizoarele.sh` `PARTI=4km`.
-- `python3 -m lora_analysis ned` draws delivery against the number of devices for any multi-device run;
-  here it is a single distance and channel.
+- `python3 -m lora_analysis ned` (FLoRa: `--sim flora`) draws delivery against the number of devices for
+  any multi-device run; here it is a single distance and channel.
 - The July diagnostic of the same effect, with the channels separated:
   [`istoric/lora_analysis/diag_undershoot.py`](../../istoric/lora_analysis/diag_undershoot.py).
 

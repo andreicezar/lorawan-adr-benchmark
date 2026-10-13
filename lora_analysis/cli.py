@@ -1,41 +1,60 @@
 #!/usr/bin/env python3
-"""python3 -m lora_analysis <analiza> [optiuni]        (python3 -m lora_analysis <analiza> --help)
+"""python3 -m lora_analysis <analiza> [--sim ns3|flora] [optiuni]   (python3 -m lora_analysis <analiza> --help)
 
-Analizele (scenarios/<scenariu>/README.md si tools/ruleaza_analizoarele.sh arata ce ruleaza fiecare
-scenariu):
-  snr       baleiajul SNR: livrarea si eroarea pe SNR si porti, figurile 3-4 ale lucrarii, FER pe SF
-  ned       baleiajele multi-dispozitiv: livrarea in functie de numarul de dispozitive
-  phy       scenariile PHY ale articolului 1: --scenario base | collision | capture
-  pierderi  descompunerea pierderilor PHY / MAC a unui scenariu PHY (<scenariu>_summary.csv)
-  celula    bratele unei rulari (celula densa, topologia de verificare, pornirea flotei): livrare, SF,
-            NbTrans, comenzi ADR
-  cauze     cauza pierderilor la poarta, contabilitatea cadrelor, efectul puterii
-  putere    cum ajung dispozitivele la 14 dBm (jurnalul edcfg)
-  campanii  aceleasi brate in doua campanii: livrare, energie, putere, identitate bit cu bit
+Analizele unei rulari (scenarios/<scenariu>/README.md si tools/ruleaza_analizoarele.sh arata ce ruleaza
+fiecare scenariu); --sim flora citeste rezultatele FLoRa (implicit ns-3), cu acelasi cod si aceleasi figuri:
+  snr        baleiajul SNR: livrarea si eroarea pe SNR si porti, figurile 3-4 ale lucrarii, FER pe SF
+             (FLoRa: exportul JSON al baleiajului)
+  ned        baleiajele multi-dispozitiv: livrarea in functie de numarul de dispozitive (FLoRa: exportul JSON)
+  phy        scenariile PHY ale articolului 1: --scenario base | collision | capture (FLoRa: exportul JSON,
+             cu optiunile analizorului FLoRa: --ini, --ed2-*, filtrele)
+  pierderi   descompunerea pierderilor PHY / MAC a unui scenariu PHY (ns-3: <scenariu>_summary.csv;
+             FLoRa: exportul JSON cu vectorii trace)
+  celula     bratele unei rulari (celula densa, topologia de verificare, pornirea flotei): livrare, SF,
+             NbTrans, comenzi ADR (FLoRa: folderul cu .sca)
+  cauze      cauza pierderilor la poarta, contabilitatea cadrelor, efectul puterii (ns-3)
+  putere     cum ajung dispozitivele la 14 dBm, din jurnalul edcfg (ns-3)
+  campanii   aceleasi brate in doua campanii: livrare, energie, putere, identitate bit cu bit (ns-3)
+  repetitii  repetitiile NbTrans chiar se transmit? transmisii fizice / pachete pe brat (FLoRa, .sca)
+Comparatiile celor doua simulatoare (sigma, verdictul: lora_analysis.stats):
+  pasi       lantul de corectii al ADRopt, pas cu pas (P2 / P3 / P5 / putere / PERmax)
+  eta        baleiajul marjei eta: castigul fata de eta = 0
+  prag       pragul SNR de livrare 0,99 (figura 2), referinta fata de rularea noua
+  prag_fara_codare   Tabelul I fara codare: pragul SNR si eroarea medie la SNR >= 0 dB
+  garda      garda e inerta cu pragul activ: doua brate identice bit cu bit
+  downlink   blocarea downlink-ului: SF final, livrare si comenzi pierdute, pe SF initial
+  phy_compara    scenariile PHY, celula cu celula (DER, PLR, RSSI, SNR)
+  phy_rezultate  distributia rezultatelor coliziunii / capturii, figurile pereche ale articolului 1
 
-Forma veche, a rulatoarelor din scratch/ si din fastrun-*.sh, ramane valabila:
+Forma veche, a rulatoarelor ns-3 din scratch/ si din fastrun-*.sh, ramane valabila:
   python3 -m lora_analysis --input <folder> --scenario base|collision|capture|adropt|adrttn|ned|auto
                            [--output <folder>] [--profile minimal|standard|full|adropt] ...
   adropt / adrttn = snr, ned = ned, base / collision / capture = phy, auto ghiceste scenariul.
 
 Iesirea implicita a analizelor de dupa rulare (snr, ned, phy) e plots/<numele folderului de intrare>.
-Numai scenariile PHY citesc (si, daca lipseste, scriu) simulation_config.json in folderul rularii.
+Numai scenariile PHY ns-3 citesc (si, daca lipseste, scriu) simulation_config.json in folderul rularii.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-SCENARIOS = ["base", "collision", "capture", "adropt", "adrttn", "ned", "auto"]
+from . import __version__
+
+SCENARIOS =["base", "collision", "capture", "adropt", "adrttn", "ned", "auto"]
 PHY = ("base", "collision", "capture")
+SIMS = ("ns3", "flora")
 
 
-def analyze(input_path, scenario="auto", output="plots", profile="standard", **kwargs):
+def analyze(input_path, scenario="auto", output="plots", profile="standard", sim="ns3", **kwargs):
     """Analiza de dupa o rulare: base / collision / capture (articolul 1), adropt / adrttn (baleiajul
     SNR), ned (multi-dispozitiv) sau auto. Intoarce {"scenario", "rows", "models", "files"} sau
-    {"error"}."""
+    {"error"}. Cu sim="flora", numai baleiajele (adropt / adrttn / ned); scenariile PHY FLoRa au
+    analizorul lor (lora_analysis.phy.flora.analyze)."""
     from .config import Config, Profile, Scenario
 
+    if sim == "flora" and scenario not in ("adropt", "adrttn", "ned"):
+        return {"error": "FLoRa PHY: python3 -m lora_analysis phy --sim flora (or lora_analysis.phy.flora.analyze)"}
     input_p = Path(input_path)
     if scenario == "auto":
         from .phy.loaders.common import detect_scenario
@@ -56,6 +75,7 @@ def analyze(input_path, scenario="auto", output="plots", profile="standard", **k
     print(f"\n{'='*60}")
     print("LoRa Analysis Framework")
     print(f"{'='*60}")
+    print(f"Simulator: {sim}")
     print(f"Scenario: {config.scenario.name}")
     print(f"Input: {config.input_path}")
     print(f"Output: {config.output_path}")
@@ -64,10 +84,10 @@ def analyze(input_path, scenario="auto", output="plots", profile="standard", **k
 
     if config.scenario in (Scenario.ADROPT, Scenario.ADRTTN):
         from . import snr
-        return snr.analyze(config)
+        return snr.analyze(config, sim)
     if config.scenario == Scenario.NED:
         from . import ned
-        return ned.analyze(config)
+        return ned.analyze(config, sim)
     from . import phy
     return {Scenario.BASE: phy.analyze_base, Scenario.COLLISION: phy.analyze_collision,
             Scenario.CAPTURE: phy.analyze_capture}[config.scenario](config)
@@ -76,7 +96,9 @@ def analyze(input_path, scenario="auto", output="plots", profile="standard", **k
 # ---------------------------------------------------------------- analizele de dupa rulare
 def _post_run_parser(prog, scenarios, default):
     p = argparse.ArgumentParser(prog=prog, formatter_class=argparse.RawDescriptionHelpFormatter,
-                                description="Analiza de dupa o rulare ns-3.")
+                                description="Analiza de dupa o rulare.")
+    p.add_argument("--sim", choices=SIMS, default="ns3",
+                   help="simulatorul: ns3 (implicit; folderul rularii) sau flora (exportul JSON)")
     p.add_argument("--input", "-i", type=str, required=True, help="folderul cu rezultatele rularii")
     if scenarios:
         p.add_argument("--scenario", "-s", type=str, choices=scenarios, default=default,
@@ -96,7 +118,7 @@ def _post_run_parser(prog, scenarios, default):
     p.add_argument("--no-plots", action="store_true", help="fara figuri, numai tabele")
     p.add_argument("--no-csv", action="store_true", help="fara tabele, numai figuri")
     p.add_argument("--dpi", type=int, default=300, help="rezolutia figurilor (implicit: 300)")
-    p.add_argument("--version", "-v", action="version", version="%(prog)s 3.0.0")
+    p.add_argument("--version", "-v", action="version", version="%(prog)s " + __version__)
     return p
 
 
@@ -144,11 +166,12 @@ def post_run(args):
         print(f"[ERROR] Input path does not exist: {input_path}", file=sys.stderr)
         return 1
     scenario = getattr(args, "scenario", None) or "adropt"
+    sim = getattr(args, "sim", "ns3")
     kwargs = {"save_plots": not args.no_plots, "save_csv": not args.no_csv, "dpi": args.dpi}
     config = None
-    # configuratia extrasa (ED2, pragul de captura) conteaza numai pentru scenariile PHY; extragerea o
-    # scrie in folderul rularii, deci baleiajele SNR si multi-dispozitiv nu o ating
-    if scenario in PHY + ("auto",):
+    # configuratia extrasa (ED2, pragul de captura) conteaza numai pentru scenariile PHY ns-3; extragerea
+    # o scrie in folderul rularii, deci baleiajele SNR si multi-dispozitiv nu o ating
+    if sim == "ns3" and scenario in PHY + ("auto",):
         from .config_extractor import extract_config, get_or_create_config
         try:
             if args.extract_config:
@@ -184,7 +207,7 @@ def post_run(args):
             kwargs["capture_threshold"] = config.capture_threshold_db
     try:
         results = analyze(input_path=str(input_path), scenario=scenario, output=args.output,
-                          profile=args.profile, **kwargs)
+                          profile=args.profile, sim=sim, **kwargs)
         if "error" in results:
             print(f"\n[ERROR] {results['error']}", file=sys.stderr)
             return 1
@@ -226,8 +249,40 @@ def _ned(argv):
     return post_run(a)
 
 
+def _split_sim(argv):
+    """(simulatorul din --sim, implicit ns3; restul argumentelor), pentru analizele care au alt
+    analizor pentru FLoRa (phy, pierderi)."""
+    sim, rest, i = "ns3", [], 0
+    while i < len(argv):
+        if argv[i] == "--sim" and i + 1 < len(argv):
+            sim = argv[i + 1]
+            i += 2
+            continue
+        if argv[i].startswith("--sim="):
+            sim = argv[i].split("=", 1)[1]
+        else:
+            rest.append(argv[i])
+        i += 1
+    if sim not in SIMS:
+        raise SystemExit("--sim: %s (ns3 sau flora)" % sim)
+    return sim, rest
+
+
 def _phy(argv):
+    sim, rest = _split_sim(argv)
+    if sim == "flora":
+        from .phy.flora import cli as flora_cli
+        return flora_cli.main(rest)
     return post_run(_post_run_parser("python3 -m lora_analysis phy", list(PHY), "base").parse_args(argv))
+
+
+def _pierderi(argv):
+    sim, rest = _split_sim(argv)
+    if sim == "flora":
+        from .phy.flora import packet_loss_breakdown as pb
+    else:
+        from .phy import packet_loss_breakdown as pb
+    return pb.main(rest) or 0
 
 
 def _module(name):
@@ -239,10 +294,13 @@ def _module(name):
 
 
 COMMANDS = {
-    "snr": _snr, "ned": _ned, "phy": _phy,
-    "pierderi": _module("phy.packet_loss_breakdown"),
+    "snr": _snr, "ned": _ned, "phy": _phy, "pierderi": _pierderi,
     "celula": _module("celula"), "cauze": _module("cauze"),
-    "putere": _module("putere"), "campanii": _module("campanii"),
+    "putere": _module("putere"), "campanii": _module("campanii"), "repetitii": _module("repetitii"),
+    "pasi": _module("pasi"), "eta": _module("eta"), "prag": _module("prag"),
+    "prag_fara_codare": _module("prag_fara_codare"), "garda": _module("garda"),
+    "downlink": _module("downlink"),
+    "phy_compara": _module("phy.compara"), "phy_rezultate": _module("phy.rezultate"),
 }
 
 

@@ -66,8 +66,9 @@ fi
 
 NED_PATH=".:..:$FLORA_SRC:$INET_SRC"
 
-# Analyzer package (folder containing flora_analysis/)
-FLORA_ANALYSIS_DIR_DEFAULT="$SIM_DIR/flora_analysis"
+# Analyzer package: simulations/lora_analysis, a link to the single analysis package of both
+# simulators (~/dev/lora_analysis)
+FLORA_ANALYSIS_DIR_DEFAULT="$SIM_DIR/lora_analysis"
 
 mkdir -p "$JSON_BASE" "$ANALYSIS_BASE"
 
@@ -88,7 +89,7 @@ Options:
                         them to results_archive/<batchId>/ (the default)
   --no-analyze          Only run+export; do not analyze
   --analyze-only FILE   Only analyze a previously created manifest TSV
-  --flora-analysis DIR  Path to folder containing flora_analysis/ (default: simulations/flora_analysis)
+  --flora-analysis DIR  Path to the lora_analysis package (default: simulations/lora_analysis)
   -h, --help            Show this help
 
 Environment:
@@ -572,12 +573,17 @@ analyze_one() {
   local parent_dir
   parent_dir="$(dirname "$flora_analysis_root")"
 
-  PYTHONPATH="$parent_dir:${PYTHONPATH:-}" python3 -m flora_analysis \
+  # the analysis of the scenario: phy (PHY, with the run's ini), snr (SNR sweep) or ned (multi-device)
+  local cmd
+  case "$scenario" in
+    base|collision|capture) cmd=(phy --scenario "$scenario" --ini "$ini_in_dir") ;;
+    ned) cmd=(ned) ;;
+    *) cmd=(snr --scenario "$scenario") ;;
+  esac
+  PYTHONPATH="$parent_dir:${PYTHONPATH:-}" python3 -m lora_analysis "${cmd[@]}" --sim flora \
     --input "$json_dir" \
     --output "$out_dir" \
-    --scenario "$scenario" \
     --profile "$profile" \
-    --ini "$ini_in_dir" \
     >/dev/null
 
   echo "ANALYZED|$json_dir"
@@ -593,7 +599,7 @@ analyze_manifest() {
   local analysis_base="$5"
 
   if [[ ! -d "$flora_analysis_root" ]] || [[ ! -f "$flora_analysis_root/__init__.py" ]]; then
-    echo "Error: flora_analysis not found at: $flora_analysis_root" >&2
+    echo "Error: lora_analysis not found at: $flora_analysis_root" >&2
     exit 2
   fi
 
@@ -623,7 +629,7 @@ loss_breakdown_one() {
   local analysis_base="$3"
   local debug="${4:-0}"
 
-  local pb_script="$flora_analysis_root/tools/packet_loss_breakdown.py"
+  local pb_script="$flora_analysis_root/phy/flora/packet_loss_breakdown.py"
   if [[ ! -f "$pb_script" ]]; then
     echo "LOSS_SKIPPED|missing packet_loss_breakdown.py|$json_dir"
     return 0
@@ -637,7 +643,8 @@ loss_breakdown_one() {
     debug_arg=(--debug)
   fi
 
-  if python3 "$pb_script" "$json_dir" --out "$loss_out" "${debug_arg[@]}" >/dev/null; then
+  if PYTHONPATH="$(dirname "$flora_analysis_root"):${PYTHONPATH:-}" python3 -m lora_analysis pierderi --sim flora \
+       "$json_dir" --out "$loss_out" "${debug_arg[@]}" >/dev/null; then
     echo "LOSS_ANALYZED|$json_dir"
   else
     echo "LOSS_FAILED|$json_dir"

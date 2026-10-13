@@ -92,7 +92,7 @@ log "5/6 P5 FLoRa (18 rulari, 6 in paralel)"
 (cd "$SIM" && SET=dc JOBS=6 bash redus/ruleaza_holdout.sh) || die "P5 FLoRa"
 
 log "6/6 comparatia -> redus/comparatie_p5.md"
-cd /home/andrei/dev && python3 tools/p2_steps.py --set p5 \
+cd /home/andrei/dev && python3 -m lora_analysis pasi --set p5 \
   --ns3 ns3/ns-3-dev/results_redus/run_holdout_nou_plflora_* ns3/ns-3-dev/results_redus/run_holdout_dc_plflora_* \
   --flora omnet/flora/simulations/redus/holdout_nou > "$SIM/redus/comparatie_p5.md" 2>&1
 cat "$SIM/redus/comparatie_p5.md"

@@ -8,7 +8,7 @@ set -uo pipefail
 SIM=/home/andrei/dev/omnet/flora/simulations
 R="$SIM/results"
 ARCHIVE="$SIM/full_rerun_archive_clean"
-AN="$SIM/flora_analysis/analyze_dense1k.py"
+AN="python3 -m lora_analysis celula --sim flora"   # din $SIM: lora_analysis e o legatura spre ~/dev/lora_analysis
 
 # scenario prefix -> archive subdir name
 declare -A GROUP=(
@@ -51,17 +51,13 @@ echo "  TOTAL archived: $total .sca"
 
 echo
 echo "=== dense1k / holdout / real-world arm-comparison plots (from results/) ==="
-if [[ -f "$AN" ]]; then
-  for scen in dense1k holdout rw; do
-    if python3 "$AN" --results "$R" --scenario "$scen" >/tmp/an_$scen.log 2>&1; then
-      echo "  --scenario $scen  OK -> $(tail -1 /tmp/an_$scen.log)"
-    else
-      echo "  --scenario $scen  FAILED (see /tmp/an_$scen.log)"; tail -3 /tmp/an_$scen.log
-    fi
-  done
-else
-  echo "  analyze_dense1k.py not found at $AN"
-fi
+for scen in dense1k holdout rw; do
+  if (cd "$SIM" && $AN --results "$R" --scenario "$scen") >/tmp/an_$scen.log 2>&1; then
+    echo "  --scenario $scen  OK -> $(tail -1 /tmp/an_$scen.log)"
+  else
+    echo "  --scenario $scen  FAILED (see /tmp/an_$scen.log)"; tail -3 /tmp/an_$scen.log
+  fi
+done
 
 echo
 echo "=== done. archive: $ARCHIVE ==="

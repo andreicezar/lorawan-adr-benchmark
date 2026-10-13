@@ -1,5 +1,85 @@
 # ADRopt Replication — Change History
 
+## 2026-10-14 — analiza FLoRa și comparațiile celor două simulatoare, în același pachet (`~/dev/lora_analysis`)
+
+Pasul al doilea al cerinței de ieri: o singură sursă de scripturi Python, iar fiecare scenariu apelează
+numai ce îi trebuie. După ns-3 (2026-10-13), acum FLoRa și comparațiile.
+
+- **Același cod pentru ambele simulatoare.** `python3 -m lora_analysis <analiză> --sim flora` citește
+  rezultatele FLoRa:
+  - `snr`, `ned`, `celula`: același cod ca în ns-3, deci aceleași figuri. Tabelele păstrează coloanele
+    fiecărui simulator (`dense1k_summary.txt` FLoRa: livrarea brută și după decodare, SF / NbTrans /
+    comenzi medii, downlink-ul porții);
+  - `phy`, `pierderi`: analizorul PHY FLoRa al articolului 1, mutat neschimbat în
+    `lora_analysis/phy/flora/`;
+  - `repetitii` (fost `check_nbtrans_tx.py`).
+- **Un singur cititor FLoRa**, `lora_analysis/flora.py`, în locul copiilor din:
+  - `analyze_dense1k.py` (`parse_sca`, `extract_run`) și `energy_from_sca.py` (`label_of`, `load`);
+  - `loaders/adropt_loader.py` și cititorul vectorilor din `core.py`;
+  - `history_data.flora_rep`;
+  - `date_ue.py` (pragul, costul în timp de emisie, 4 km, downlink-ul);
+  - `downlink_starvation/analyze.py`, `snr_fara_fec.py`, `compare_snr_prag.py`,
+    `verifica_garda_inerta.py`, `verifica_regula_putere.py`;
+  - `fec128.parse`.
+- **Comparațiile celor două simulatoare sunt comenzi ale pachetului**, cu aceleași opțiuni:
+  - `pasi` (fost `tools/p2_steps.py`), `eta` (`eta_sweep.py`);
+  - `prag` (`compare_snr_prag.py`), `prag_fara_codare` (`snr_fara_fec.py`);
+  - `garda` (`verifica_garda_inerta.py`), `downlink` (`downlink_starvation/analyze.py`);
+  - `phy_compara` (`compare_phy_scenarios.py`), `phy_rezultate` (`compare_outcome_figs.py`).
+- **Rulatoarele apelează pachetul:**
+  - FLoRa: `run_flora_batch_export_and_analyze.sh` (`phy`, `snr` sau `ned`, după scenariu, plus
+    `pierderi`), `analyze_all_scenarios.sh`, `recover_and_analyze.sh`, `run_all_flora_scenarios.sh`,
+    `redus/ruleaza_holdout.sh`;
+  - ambele: `tools/ruleaza_*.sh` și `downlink_starvation/reproduce*.sh`.
+  - În `omnet/flora/simulations/` e o legătură `lora_analysis` spre pachet.
+  - `fastrun-ned.sh` (FLoRa) apela suprapunerea arhivată ieri (`analyze_ned.py`) și nu mai mergea. Acum
+    arată unde a scris analiza rulatorul de loturi.
+- **Arhiva** (`~/dev/istoric/`, nemodificate):
+  - tabelele de energie din `energy_from_sca.py`;
+  - cele două `paper_plots.py`, `inspect_trace_vectors.py`, `tools/flora_radio_frames.py`;
+  - `tools/compare_adropt.py` și `tools/verify_fec_correctness.py`, ale căror date nu mai există;
+  - documentația pachetului FLoRa.
+- **Copia de siguranță:** `~/dev/_vechi/comasare_flora_2026-10-14/`. Conține pachetul FLoRa întreg,
+  fișierele schimbate și pachetul de ieri.
+- **Verificare.** Analizoarele vechi și cele noi au rulat pe aceleași date, iar ieșirile s-au comparat
+  fișier cu fișier. Datele: campania finală, setul cu 100 de dispozitive, arhiva din august, exporturile
+  JSON ale baleiajelor SNR, multi-dispozitiv și PHY. Au rulat și instrumentele care rămân în afara
+  pachetului.
+  - 200 de fișiere identice:
+    - toate tabelele (`*_analysis.csv`, `*_report.md`, `ned_summary.csv`, `dense1k_summary.txt`);
+    - toate ieșirile comparațiilor și ale repetițiilor;
+    - partea PHY întreagă, figurile pixel cu pixel;
+    - `date_ue.py`, `date_bilant.py` și datele prezentării.
+  - Cititorii noi dau exact aceleași structuri ca cei vechi (`==`). Verificat pe celula etichetată și pe
+    tiparele vechi, pe `extract`, `run`, `tx_counts`, energie, `label_of`, tabelul JSON și parsarea din
+    `verifica_regula_putere.py`.
+  - ns-3 neschimbat: 209 fișiere identice (celula, SNR, ned, PHY, pierderi), plus rezumatele noi `*_report.md`.
+  - Figurile FLoRa SNR / ned / celula au acum stilul ns-3. La 150 dpi, rezoluția analizorului FLoRa,
+    figurile al căror stil nu s-a schimbat ies identice pixel cu pixel: ned toate; la SNR figurile 3–4,
+    recuperarea, FER și rafalele.
+- **Diferențe intenționate:**
+  - figurile FLoRa pe porți: o linie pe numărul de dispozitive, nu pe durată; markerii ns-3;
+  - figurile FLoRa pe SNR, câte una pe algoritm (`*_vs_snr_<alg>.png`). La baleiajele ADR standard
+    analizate cu scenariul implicit, titlul vechi spunea „ADRopt”; acum spune „ADR-TTN”;
+  - rezoluția implicită e 300 dpi și în FLoRa (`--dpi 150` dă vechea rezoluție);
+  - ns-3 scrie și rezumatul `<scenariu>_report.md`, ca FLoRa. Cu `--scenario adrttn`
+    (`run_ttn_sweep.sh`), tabelul ns-3 se numește `adrttn_analysis.csv`;
+  - fără numărul de porți (exporturi FLoRa fără `ngw`) figurile pe porți nu se mai desenează goale;
+  - generatorul lui `ADROPT_HISTORY.md` (`tools/history_text.py`, `history_s14.py`) trimite la comenzile
+    pachetului în locul scripturilor vechi; regenerat, documentul diferă numai în acele 8 rânduri.
+- **De știut:**
+  - Exporturile JSON reale nu au valorile vectorilor aplicației, deci FER pe SF și rafalele FLoRa nu
+    apar. Codul lor a fost verificat pe un export sintetic.
+  - Câteva exporturi au fișierele `_scalars.json` stricate (JSON invalid): `json_20260928_*_holdout_*`
+    și rulările fără codare din `json_20260807_073431_adropt_holdout_stock_0074`. Ambele analizoare le
+    sar.
+  - `ADROPT_HISTORY.md` nu e regenerat. Generatorul are și formulări mai noi despre ciclul de funcționare
+    (originea lui în FLoRa), care nu sunt încă în document; `python3 tools/build_history.py` le pune pe
+    toate.
+  - Constructorii de documente care citesc direct rezultatele au rămas neatinși: `build_figures_*` și
+    parsările proprii din `history_s15.py` și din prezentarea de stare. Ultimele două folosesc
+    `fec128.parse`, acum cititorul comun.
+
 ## 2026-10-13 — analiza ns-3 comasată într-un singur pachet (`~/dev/lora_analysis`)
 
 Cerința: o singură sursă de scripturi Python, iar fiecare scenariu apelează numai ce îi trebuie.

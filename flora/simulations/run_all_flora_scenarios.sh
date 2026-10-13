@@ -137,10 +137,6 @@ run_scenario () {
 # writing to the 1:1 output dirs (dense1k_plots_flora / holdout_plots_flora /
 # dense1k_plots_flora_rw). Idempotent: safe to re-run.
 analyze_dense_families () {
-  local an="$SIM_DIR/flora_analysis/analyze_dense1k.py"
-  if [[ ! -f "$an" ]]; then
-    echo "[$(ts)] analyze_dense1k.py not found — skipping dense-family plots" | tee -a "$LOG"; return
-  fi
   local stage="$ARCHIVE/_dense_staging"
   rm -rf "$stage"; mkdir -p "$stage"
   cp "$ARCHIVE"/adropt_dense1k*/*.sca  "$stage/" 2>/dev/null   # dense1k + nofec + rw arms
@@ -150,7 +146,8 @@ analyze_dense_families () {
   if [[ $n -eq 0 ]]; then echo "  nothing to analyze" | tee -a "$LOG"; return; fi
   local scen
   for scen in dense1k holdout rw; do
-    if python3 "$an" --results "$stage" --scenario "$scen" >> "$LOG" 2>&1; then
+    # python3 -m lora_analysis celula --sim flora, din simulations/ (legatura spre ~/dev/lora_analysis)
+    if (cd "$SIM_DIR" && python3 -m lora_analysis celula --sim flora --results "$stage" --scenario "$scen") >> "$LOG" 2>&1; then
       echo "[$(ts)]   analyze --scenario $scen  OK" | tee -a "$LOG"
     else
       echo "[$(ts)]   analyze --scenario $scen  FAILED (see $LOG)" | tee -a "$LOG"

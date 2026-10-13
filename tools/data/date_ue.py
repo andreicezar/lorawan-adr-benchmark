@@ -13,7 +13,7 @@ propagarea FLoRa in ambele simulatoare (2,08 cu 103,139 dB la 100 m), ciclul de 
        standard; ADRopt cu limita: stock_dc, eta8_dc, eta8_t0.05_dc; fara limita: stock, eta8, ...;
        din 2026-10-05 controlul de putere cu regula articolului, peste eta8_t0.05_dc:
        eta8_t0.05_pow_dc, eta8_t0.05_powguard_dc
-  SNR fara codare (2026-10-05): snr_fara_fec(), un dispozitiv, o poarta (tools/snr_fara_fec.py)
+  SNR fara codare (2026-10-05): snr_fara_fec(), un dispozitiv, o poarta (lora_analysis.prag_fara_codare)
   DL   blocarea downlink-ului (2026-10-05): dlstarv(), d = 500 m, o poarta, 1 / 50 / 200 de
        dispozitive x SF initial 7..12, ADRopt cu codare
   RW   P6, pornirea flotei (1000 de dispozitive din SF12 / 14 dBm, fara codare, 1 / 2 / 4 porti):
@@ -27,24 +27,22 @@ exact si cand puterea se schimba); energia lor o inlocuieste pe cea aproximata d
 finala, cu conditia ca livrarea sa fie identica bit cu bit cu rularea originala.
 
 Folderele sunt fixate, ca o rulare ulterioara sa nu se amestece. Numele bratelor: ca in
-tools/p2_steps.py (densa: <brat>[_nofec]; verificare: <brat>_fec{true,false}).
-Rularile ns-3 se citesc cu lora_analysis.ns3; sigma, pasul, verdictul si pragul vin din
-lora_analysis.stats, timpul de emisie din lora_analysis.lora (aceleasi in toate analizele).
+lora_analysis.pasi (densa: <brat>[_nofec]; verificare: <brat>_fec{true,false}).
+Rularile se citesc cu lora_analysis.ns3 si lora_analysis.flora; sigma, pasul, verdictul si pragul vin
+din lora_analysis.stats, timpul de emisie din lora_analysis.lora (aceleasi in toate analizele).
 
     python3 date_ue.py      # tipareste toate numerele folosite in text
 """
 import collections
-import glob
 import os
-import re
 import statistics as st
 import sys
 from functools import lru_cache
 
 sys.path.insert(0, "/home/andrei/dev/tools")
 sys.path.insert(0, "/home/andrei/dev")
-import history_data as hd  # noqa: E402
-from lora_analysis import lora, ns3 as N3, stats  # noqa: E402
+import history_data as hd  # noqa: E402,F401  (prezentarea de stare foloseste U.hd.FL)
+from lora_analysis import flora as F, lora, ns3 as N3, stats  # noqa: E402
 
 NS = "/home/andrei/dev/ns3/ns-3-dev/results_redus/"
 FL = "/home/andrei/dev/omnet/flora/simulations/redus/"
@@ -99,11 +97,8 @@ def _load(scen, sim):
                 hit[0]["e_fl"] = x["e_fl"]
                 hit[0]["e_exact"] = True
     else:
-        for pat in pats:
-            for sca in glob.glob(os.path.join(fl_dir, pat)):
-                r = hd.flora_rep(sca)
-                if r:
-                    arms[r["label"]].append(r)
+        for arm, rows in F.arms(fl_dir, pats).items():
+            arms[arm].extend(rows)
     return dict(arms)
 
 
@@ -144,19 +139,10 @@ def verdict(s3, sf):
 def snr_curve(method, camp, sim, g):
     """[(SNR, livrare medie 0..1)] pentru metoda, campania si numarul de porti date."""
     ns_dir, fl_dir = SNR[(method, camp)]
-    a = collections.defaultdict(list)
     if sim == "ns3":
         a = N3.snr_points(N3.snr_runs([ns_dir], method, gw=g))
     else:
-        pat = re.compile(r'a1-snr(-?[0-9.]+)-ngw(\d+)-"%s"-fectrue-rep\d+\.sca$' % method)
-        for p in glob.glob(os.path.join(fl_dir, "*.sca")):
-            m = pat.search(os.path.basename(p))
-            if not m or int(m.group(2)) != g:
-                continue
-            for line in open(p, errors="replace"):
-                if line.startswith("scalar ") and "networkServer" in line and " LoRa_NS_DER_after_FEC_gf256 " in line:
-                    a[float(m.group(1))].append(float(line.split()[3]))
-                    break
+        a = F.snr_points(F.snr_runs(fl_dir, method, gw=g))
     return tuple(stats.curve(a))
 
 
@@ -183,19 +169,10 @@ def snr_cost(method, camp, sim, g):
             n = N3.nodes(f)[0]
             a[snr].append(2 * float(n["finalNbTrans"]) * lora.toa(int(float(n["finalSF"]))) / ref)
     else:
-        pat = re.compile(r'a1-snr(-?[0-9.]+)-ngw(\d+)-"%s"-fectrue-rep\d+\.sca$' % method)
-        for p in glob.glob(os.path.join(fl_dir, "*.sca")):
-            m = pat.search(os.path.basename(p))
-            if not m or int(m.group(2)) != g:
-                continue
-            v = {}
-            for line in open(p, errors="replace"):
-                q = line.split()
-                if len(q) >= 4 and q[0] == "scalar" and q[1].endswith("loRaNodes[0].app[0]") \
-                        and q[2] in ("finalSF", "finalNbTrans"):
-                    v[q[2]] = float(q[3])
-            if len(v) == 2:
-                a[float(m.group(1))].append(2 * v["finalNbTrans"] * lora.toa(int(v["finalSF"])) / ref)
+        for snr, p in F.snr_runs(fl_dir, method, gw=g):
+            v = F.node(F.scalars(p), 0)
+            if "finalSF" in v and "finalNbTrans" in v:
+                a[snr].append(2 * v["finalNbTrans"] * lora.toa(int(v["finalSF"])) / ref)
     return tuple(sorted((s, st.mean(x), st.stdev(x) if len(x) > 1 else 0.0, len(x)) for s, x in a.items()))
 
 
@@ -217,18 +194,9 @@ def ned4km(sim):
                 out[(alg, n)].append(
                     (100.0 * float(r["der_extr"]), 1.0 - float(r["logical_recv"]) / float(r["logical_sent"])))
     else:
-        for p in glob.glob(os.path.join(NED4KM[1], "*.sca")):
-            m = re.search(r'-d4000-ned(\d+)-ngw1-"(\w+)"-rep\d+\.sca$', os.path.basename(p))
-            if not m:
-                continue
-            v = {}
-            for line in open(p, errors="replace"):
-                q = line.split()
-                if len(q) >= 4 and q[0] == "scalar" and "networkServer" in q[1] and q[2] in (
-                        "LoRa_NS_DER_after_FEC_gf256", "LoRa_NS_DER"):
-                    v[q[2]] = float(q[3])
-            out[(m.group(2), int(m.group(1)))].append(
-                (100.0 * v["LoRa_NS_DER_after_FEC_gf256"], 1.0 - v["LoRa_NS_DER"]))
+        for n, alg, p in F.ned_runs(NED4KM[1], 4000, gw=1):
+            v = F.ns(F.scalars(p))
+            out[(alg, n)].append((100.0 * v["LoRa_NS_DER_after_FEC_gf256"], 1.0 - v["LoRa_NS_DER"]))
     return dict(out)
 
 
@@ -239,12 +207,12 @@ def ned4km_stat(sim, alg, n):
     return st.mean(d), st.stdev(d), st.mean(x[1] for x in rr), len(rr)
 
 
-# ------------------- SNR fara codare (2026-10-05, Tabelul I; tools/snr_fara_fec.py) -------------------
+# --------------- SNR fara codare (2026-10-05, Tabelul I; lora_analysis.prag_fara_codare) ---------------
 def snr_fara_fec(method, sim):
     """(primul SNR cu livrare medie >= 0,99 sau None, eroarea medie la SNR >= 0 dB, rulari);
     un dispozitiv, o poarta, -30..+10 dB, ADRopt + limita ("adropt") sau standard ("adrttn")."""
-    import snr_fara_fec as sff
-    return sff.metrics(sff.ns3(method) if sim == "ns3" else sff.flora(method))
+    from lora_analysis import prag_fara_codare as pfc
+    return pfc.metrics(pfc.points_ns3(method) if sim == "ns3" else pfc.points_flora(method))
 
 
 # ------------- blocarea downlink-ului (2026-10-05, Fig. 12; downlink_starvation/reproduce_ue.sh) -------------
@@ -265,21 +233,8 @@ def dlstarv(sim):
                 if der is not None:
                     out[(n, sf)] = {"der": 100.0 * der}
         return out
-    for p in glob.glob(os.path.join(DLSTARV[1], "dlstarv-*.sca")):
-        m = re.search(r"dlstarv-ned(\d+)-sf(\d+)-", os.path.basename(p))
-        sfs, der, drop = collections.Counter(), None, None
-        for line in open(p, errors="replace"):
-            q = line.split()
-            if len(q) < 4 or q[0] != "scalar":
-                continue
-            if q[2] == "finalSF":
-                sfs[int(float(q[3]))] += 1
-            elif q[2] == "LoRa_NS_DER_after_FEC_gf256":
-                der = 100.0 * float(q[3])
-            elif q[2] == "GW_droppedDC":
-                drop = int(float(q[3]))
-        out[(int(m.group(1)), int(m.group(2)))] = {
-            "der": der, "sf": sfs.most_common(1)[0][0] if sfs else None, "drop": drop}
+    for (n, sf), (fsf, der, drop) in F.dlstarv(DLSTARV[1]).items():
+        out[(n, sf)] = {"der": None if der is None else 100.0 * der, "sf": fsf, "drop": drop}
     return out
 
 

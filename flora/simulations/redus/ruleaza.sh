@@ -68,7 +68,7 @@ case "$SET" in
     INIS_ARG=(--inis "adropt_dense1k_rw_adrttn.ini,adropt_dense1k_rw_stock.ini,adropt_dense1k_rw_eta8_t0.05.ini") ;;
   garda)
     # 2026-10-05: + marja + prag + putere fara garda (3 rulari, cu FEC); trebuie sa reproduca
-    # bit cu bit bratul cu garda (tools/verifica_garda_inerta.py)
+    # bit cu bit bratul cu garda (python3 -m lora_analysis garda)
     python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k_eta8_t0.05_pow.ini") ;;
   permax)

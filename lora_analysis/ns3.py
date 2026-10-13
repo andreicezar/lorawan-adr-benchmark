@@ -400,3 +400,29 @@ def frame_log(run_dir):
     if not tp_match.isna().all().all():
         combined["initialTP"] = tp_match.astype("Int64")
     return combined
+
+
+def fer_bursts(run_dir):
+    """(FER pe (SF, putere) in %, coloanele sf / tp / fer; lungimile rafalelor de cadre pierdute
+    consecutiv, pe dispozitiv) din jurnalele pe cadre; (None, []) fara jurnale."""
+    fl_df = frame_log(run_dir)
+    if fl_df.empty or "sf" not in fl_df.columns or "received" not in fl_df.columns:
+        return None, []
+    n_dev = int(fl_df["deviceId"].nunique()) if "deviceId" in fl_df.columns else 0
+    print(f"Frame log: {len(fl_df)} frames from {n_dev} devices")
+    fer = fl_df.groupby(["sf", "txPower_dBm"]).agg(
+        total=("received", "count"), lost=("received", lambda x: (x == 0).sum())).reset_index()
+    fer["fer"] = fer["lost"] / fer["total"] * 100
+    bursts = []
+    for _, grp in fl_df.sort_values("time_s").groupby("deviceId"):
+        lost_streak = 0
+        for received in grp["received"].values:
+            if received == 0:
+                lost_streak += 1
+            else:
+                if lost_streak > 0:
+                    bursts.append(lost_streak)
+                lost_streak = 0
+        if lost_streak > 0:
+            bursts.append(lost_streak)
+    return fer.rename(columns={"txPower_dBm": "tp"})[["sf", "tp", "fer"]], bursts

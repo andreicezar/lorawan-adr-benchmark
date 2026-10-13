@@ -22,14 +22,14 @@ echo "=== REBUILD FLORA ==="
 
 # ADRopt SNR sweep (paper Coutaud et al. WiMob 2020, Figs 3 & 4).
 # 336 runs: 21 SNR × 4 GW × 2 ADR × 2 FEC. The batch script runs the sim,
-# exports JSON, then runs flora_analysis with the adropt profile so plots
+# exports JSON, then runs python3 -m lora_analysis snr --sim flora (adropt profile) so plots
 # and markdown land in analysis_results/json_<timestamp>_adropt_snr_sweep_*/
 # matching the file set produced on the ns-3 side.
 #
 # ANALYSIS PARITY (with the ns-3 fastrun scripts):
 #   The batch script already analyzes every scenario it is given — for each one
-#   it runs `flora_analysis` (with the per-scenario profile) AND
-#   `packet_loss_breakdown` (flora_analysis/tools/packet_loss_breakdown.py),
+#   it runs `python3 -m lora_analysis phy|snr|ned --sim flora` (per-scenario profile) AND
+#   `python3 -m lora_analysis pierderi --sim flora` (lora_analysis/phy/flora/packet_loss_breakdown.py),
 #   base included, into analysis_results/<json_dir>/ and
 #   analysis_results/loss_breakdown/<json_dir>/. This happens automatically
 #   unless --no-analyze is passed, so — unlike the ns-3 fastruns — there are no
@@ -37,7 +37,7 @@ echo "=== REBUILD FLORA ==="
 BATCH_SCRIPT="./run_flora_batch_export_and_analyze.sh"
 
 # ADRopt SNR sweep (paper Coutaud et al. WiMob 2020, Figs 3 & 4).
-# Runs the sim, exports JSON, then flora_analysis (adropt profile) +
+# Runs the sim, exports JSON, then lora_analysis snr --sim flora (adropt profile) +
 # packet_loss_breakdown — same as the other scenarios below.
 echo "=== RUN ADROPT SNR SWEEP ==="
 bash "$BATCH_SCRIPT" --sim-jobs 12 --profile adropt snr

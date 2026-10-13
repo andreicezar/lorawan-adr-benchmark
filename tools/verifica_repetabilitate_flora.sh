@@ -3,7 +3,7 @@
 # (NetworkServerApp.cc: pragul cere NbTrans >= 2 cand PER > 0,05; garda actioneaza numai la SF7 cu
 # NbTrans = 1, deci la PER <= 0,05, si numai de la r · PERmax = 0,09), deci "+ marja + prag + putere"
 # fara garda si cu garda trebuie sa iasa identic. Pe celula densa rep1 si rep2 ies identice, iar rep0
-# difera la toate cele 1000 de dispozitive (tools/verifica_garda_inerta.py).
+# difera la toate cele 1000 de dispozitive (python3 -m lora_analysis garda).
 #
 # Testul reia rep0 al ambelor brate, cu aceleasi ini-uri si acelasi binar, in redus/repetabilitate/,
 # si compara fiecare rulare cu rularea ei anterioara din redus/n1000_ue/:

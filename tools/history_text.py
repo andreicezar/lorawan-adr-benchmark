@@ -276,7 +276,7 @@ pentru 4.000 de pachete, față de 4.000 înainte. Biblioteca are aceleași simb
 rezultate în `flora_2809/verificare/`, separat de arhivă): toate cele 10 brațe transmit acum
 repetițiile — ADRopt fără FEC, NbTrans %s, **%s** cadre pentru 100.000 de pachete (înainte %s).
 Garda rămâne inertă bit cu bit cu FEC. S9 folosește numai rulările reluate; cele vechi apar doar
-în S9.3, pentru comparație. `flora_analysis/check_nbtrans_tx.py` verifică orice folder.
+în S9.3, pentru comparație. `python3 -m lora_analysis repetitii <folder>` verifică orice folder.
 """ % (B.ro(B.m(fl_ho, "nb"), 2), B.thousands(B.m(fl_ho, "tx")), B.ro(B.m(B.flo("adropt_nofec"), "nb"), 2),
        B.thousands(B.m(B.flo("adropt_nofec"), "tx")), B.ro(B.m(fl_hn, "nb"), 2), B.thousands(B.m(fl_hn, "tx")),
        B.thousands(B.m(fl_ho, "tx"))))
@@ -382,7 +382,7 @@ standard, cu și fără FEC, 5 repetiții — 6.480 de rulări per simulator (ns
 Tabelul de mai sus e cu **cadența inițială** (redecizie la fiecare cadru). **Cu cadența lucrării**
 (2026-10-01, baleiaj restrâns −26…−12 dB, numai ADRopt cu FEC, 5 repetiții, 580 de rulări per
 simulator; ns-3 `results_redus/run_snr_20261001_005126`, FLoRa `simulations/redus/snr_prag`;
-comparația în `simulations/redus/comparatie_snr_prag.md`, `tools/compare_snr_prag.py`):
+comparația în `simulations/redus/comparatie_snr_prag.md`, `python3 -m lora_analysis prag`):
 
 | Porți | FLoRa inițial → lucrare | ns-3 inițial → lucrare | Lucrarea originală |
 |---|---|---|---|
@@ -875,7 +875,7 @@ ambele efecte PERmax 0,25, puterea strică și cu η = 2. Slăbesc: marja η = 2
 reacordat; η = 0,5 nesemnificativ în ambele; puterea fără gardă nesemnificativă (−0,59 / −0,09),
 garda +0,70 (2,9 σ) / +2,27. Marja fără FEC devine pozitivă în ambele (+0,74 / +0,86, se reproduce);
 pragul la PERmax 0,01 dă +0,36 pp în ns-3 (3,1 σ, la limită). Livrarea absolută a brațelor FLoRa cu
-FEC scade cu 1–3 pp. Comparația: `tools/compare_redus.py --ref-ns3 … --ref-flora …`.
+FEC scade cu 1–3 pp. Comparația: `istoric/tools/compare_redus.py --ref-ns3 … --ref-flora …`.
 
 **Pragul de SNR cu cadența lucrării:** tabelul din S2 (pragurile coboară cu 0–2,5 dB).
 
@@ -886,7 +886,7 @@ cadența lucrării; ADR standard în baleiajul SNR cu cadența lucrării; η rea
 **Unelte:** `ned_topology/gen_redus_inis.py` + `simulations/redus/ruleaza.sh` (FLoRa),
 `scratch/adropt/run_dense1k_redus.sh` (ns-3, `N_DEVICES`, `EXTRA_ARGS` în `run_dense1k_sweep.sh`),
 `ned_topology/gen_snr_prag_ini.py` + `simulations/redus/ruleaza_snr_prag.sh`,
-`tools/compare_redus.py`, `tools/compare_snr_prag.py`. Rezultatele reduse stau în `results_redus/`
+`istoric/tools/compare_redus.py`, `python3 -m lora_analysis prag`. Rezultatele reduse stau în `results_redus/`
 (ns-3) și `simulations/redus/` (FLoRa), separat de `results/`.
 """)
 
@@ -1335,6 +1335,6 @@ documente.
 `ruleaza.sh MOD=ue SET=eta_complet PARTE=fec|nofec REIA=1`, `gen_snr_prag_ini.py --ue`, `ruleaza_snr_prag.sh UE=1`,
 `gen_holdout_nou_inis.py --set p3|dc`, `ruleaza_holdout.sh SET=p3|dc`. Comparațiile:
 `simulations/redus/comparatie_ue_*.md`, `comparatie_p2.md`, `comparatie_p3.md`, `comparatie_p5.md`,
-`comparatie_snr_prag_adrttn.md`; `tools/p2_steps.py`, `tools/compare_snr_prag.py`.
+`comparatie_snr_prag_adrttn.md`; `python3 -m lora_analysis pasi`, `python3 -m lora_analysis prag`.
 """)
     return "\n".join(out)

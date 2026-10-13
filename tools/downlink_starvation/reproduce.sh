@@ -6,7 +6,6 @@
 #
 # Usage:  bash ~/dev/downlink_starvation/reproduce.sh
 set -uo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"
 FLORA=~/dev/omnet/flora
 NS3=~/dev/ns3/ns-3-dev
 INET="${INET_ROOT:-$HOME/dev/omnet/inet4.4}"
@@ -47,4 +46,4 @@ wait
 echo " ns-3 done."
 
 echo "############## COMPARISON ##############"
-python3 "$HERE/analyze.py"
+PYTHONPATH=/home/andrei/dev python3 -m lora_analysis downlink   # lora_analysis/downlink.py

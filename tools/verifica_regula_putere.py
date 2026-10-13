@@ -22,7 +22,7 @@ import sys
 import time
 
 sys.path.insert(0, "/home/andrei/dev")
-from lora_analysis import ns3 as N3  # noqa: E402
+from lora_analysis import flora as F, ns3 as N3  # noqa: E402
 
 DEV = "/home/andrei/dev"
 NS = DEV + "/ns3/ns-3-dev"
@@ -110,14 +110,11 @@ def flora():
     if rc != 0 or not os.path.exists(sca):
         print("FLoRa  EROARE: rularea a esuat (cod %d; jurnal %s/flora.log)" % (rc, OUT))
         return False
-    dev = collections.defaultdict(dict)
+    dev = {m: s for m, s in F.scalars(sca).items() if ".loRaNodes[" in m and m.endswith(".app[0]")}
     par = {}
-    for line in open(sca, errors="replace"):
-        p = line.split()
-        if len(p) >= 4 and p[0] == "scalar" and ".loRaNodes[" in p[1] and p[1].endswith(".app[0]"):
-            dev[p[1]][p[2]] = p[3]
-        elif len(p) >= 4 and p[0] == "par" and p[1].endswith("networkServer.app[0]"):
-            par[p[2]] = p[3]
+    for m, p in F.params(sca).items():
+        if m.endswith("networkServer.app[0]"):
+            par.update(p)
     print("FLoRa  rulare: %.0f s; parametri: adrOptTxPowerPaperRule = %s, adroptOptimizeTxPower = %s, "
           "enableFEC = %s, adrOptDutyCycleBudget = %s" % (
               dt, par.get("adrOptTxPowerPaperRule"), par.get("adroptOptimizeTxPower"),

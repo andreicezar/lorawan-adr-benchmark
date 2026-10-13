@@ -14,7 +14,8 @@
 #   ns3/scripts/                <- $DEV/ns3/ns-3-dev/{fastrun-*.sh,clear_results.sh}
 #   flora/                      <- $DEV/omnet/flora                       OMNeT++ project files
 #   flora/src/                  <- $DEV/omnet/flora_fec128/src            FLoRa sources, with the FEC window fix
-#   flora/simulations/          <- $DEV/omnet/flora/simulations           ini/ned/xml, runners, flora_analysis
+#   flora/simulations/          <- $DEV/omnet/flora/simulations           ini/ned/xml, runners; lora_analysis is a
+#                                                                         link to the package, as in $DEV
 #   flora/fec128/               <- $DEV/omnet/flora_fec128                runner and checks for the fixed build
 #   tools/                      <- $DEV/tools                             campaign runners, analyzers, history
 #   tools/ned_topology/         <- $DEV/ned_topology                      topologies and .ini generators
@@ -79,7 +80,11 @@ SIM=$OMN/flora/simulations
 top "$SIM" "$REPO/flora/simulations" '*.ini' '*.ned' '*.xml' '*.sh' '*.py' 'run'
 code "$SIM/examples" "$REPO/flora/simulations/examples"
 code "$SIM/redus" "$REPO/flora/simulations/redus" --exclude='*.md'      # comparatie_*.md are results
-code "$SIM/flora_analysis" "$REPO/flora/simulations/flora_analysis"
+# the FLoRa analyzer moved into lora_analysis (2026-10-14: python3 -m lora_analysis <analysis> --sim flora);
+# paper_plots.py went to istoric/, and top() keeps files it no longer copies
+rm -rf "$REPO/flora/simulations/flora_analysis"
+rm -f "$REPO/flora/simulations/paper_plots.py"
+ln -sfn ../../lora_analysis "$REPO/flora/simulations/lora_analysis"
 top "$OMN/flora_fec128" "$REPO/flora/fec128" 'ruleaza.sh' 'fec128.py' 'verifica_repetabilitate.sh' \
     'stare.sh' 'viteza.sh' 'README.txt'
 

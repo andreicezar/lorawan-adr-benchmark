@@ -3,10 +3,10 @@
 # (cadenta lucrarii, ciclul UE de 1%, ADRopt cu limita de 3 s, propagarea FLoRa, regula de putere
 # a lucrarii):
 #   snr       Tabelul I, randurile fara codare: baleiajul SNR fara FEC, -30..+10 dB, o poarta,
-#             ADRopt si standard (FLoRa 2 x 405 rulari, ns-3 la fel)          -> tools/snr_fara_fec.py
+#             ADRopt si standard (FLoRa 2 x 405 rulari, ns-3 la fel)          -> python3 -m lora_analysis prag_fara_codare
 #   garda     garda inerta cu pragul activ: + marja + prag + putere FARA garda, 1000 de dispozitive,
 #             cu FEC (3 rulari pe simulator); trebuie sa reproduca bit cu bit varianta cu garda
-#                                                                             -> tools/verifica_garda_inerta.py
+#                                                                             -> python3 -m lora_analysis garda
 #   downlink  Fig. 12, blocarea downlink-ului dupa SF-ul initial (18 + 18 rulari)
 #                                                                             -> downlink_starvation/reproduce_ue.sh
 # FLoRa: garda in fundal (3 procese), in paralel snr (5) si apoi downlink; ns-3 in paralel (3).
@@ -122,6 +122,6 @@ if [[ "$DRY_RUN" == "1" ]]; then
 fi
 log "astept ns-3"
 [[ -n "$NS3" ]] && wait "$NS3"
-are garda && { log "verificarea garzii"; python3 /home/andrei/dev/tools/verifica_garda_inerta.py; }
-are snr && { log "Tabelul I fara codare"; python3 /home/andrei/dev/tools/snr_fara_fec.py; }
+are garda && { log "verificarea garzii"; python3 -m lora_analysis garda; }
+are snr && { log "Tabelul I fara codare"; python3 -m lora_analysis prag_fara_codare; }
 log "gata"

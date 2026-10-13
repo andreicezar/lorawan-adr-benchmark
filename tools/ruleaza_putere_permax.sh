@@ -5,11 +5,11 @@
 #   putere  controlul de putere pe topologia de verificare (500 de dispozitive, raza dubla), peste
 #           ADRopt + limita + marja (eta 8) + prag (t 0,05): fara garda si cu garda r = 0,3, fara si
 #           cu FEC, 3 repetitii = 12 rulari pe simulator (Tabelul III, randul cu "reguli diferite")
-#                                               -> tools/p2_steps.py --set verificare_putere
+#                                               -> python3 -m lora_analysis pasi --set verificare_putere
 #   permax  pragul de retransmisii la PERmax 0,25, fara FEC, cu eta = 8, celula densa cu 1000 de
 #           dispozitive: cu si fara prag, 3 repetitii = 6 rulari pe simulator (Fig. 10 dreapta,
 #           Tabelul III); perechea la 0,01 vine din campania finala (P2)
-#                                               -> tools/p2_steps.py --set permax
+#                                               -> python3 -m lora_analysis pasi --set permax
 #
 # Ordinea tine de memorie (WSL are 12 GB, iar garda din ruleaza_scurte.sh poate rula inca):
 #   ns-3   ambele campanii, 3 procese, in fundal (sub 0,4 GB pe proces)
@@ -124,14 +124,14 @@ log "astept ns-3"
 cd "$DEV" || exit 1
 if are putere; then
   log "controlul de putere pe topologia de verificare (standardul din P3, marja + prag din P5)"
-  python3 tools/p2_steps.py --set verificare_putere --flora "$R/holdout_nou" --ns3 \
+  python3 -m lora_analysis pasi --set verificare_putere --flora "$R/holdout_nou" --ns3 \
     "$NR"/run_holdout_nou_plflora_20261002_005034 "$NR"/run_holdout_nou_plflora_plasa_20261002_003320 \
     "$NR"/run_holdout_dc_plflora_20261002_195700 "$NR"/run_holdout_dc_plflora_plasa_20261002_194941 \
     "$(ultimul "$NR"/run_holdout_putere_plflora_2*)" "$(ultimul "$NR"/run_holdout_putere_plflora_plasa_*)"
 fi
 if are permax; then
   log "pragul la PERmax 0,25 fata de 0,01 (perechea la 0,01 din P2)"
-  python3 tools/p2_steps.py --set permax --flora "$R/n1000_ue" --ns3 \
+  python3 -m lora_analysis pasi --set permax --flora "$R/n1000_ue" --ns3 \
     "$NR"/run_dense1k_n1000_ue_plflora_final_plasa_20261003_113746 \
     "$(ultimul "$NR"/run_dense1k_n1000_ue_plflora_permax_plasa_*)"
 fi

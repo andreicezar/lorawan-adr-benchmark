@@ -71,7 +71,8 @@ This covers ns-3 now; FLoRa follows. The analyzers of the early campaigns are ke
   in this ns-3.
 
 **Figures and checks:**
-- [`tools/compare_outcome_figs.py`](../tools/compare_outcome_figs.py): paired ns-3 / FLoRa figures.
+- `python3 -m lora_analysis phy_rezultate` (formerly `tools/compare_outcome_figs.py`): paired ns-3 /
+  FLoRa figures.
 - [`tools/verifica_repetabilitate_flora.sh`](../tools/verifica_repetabilitate_flora.sh): FLoRa
   repeatability.
 

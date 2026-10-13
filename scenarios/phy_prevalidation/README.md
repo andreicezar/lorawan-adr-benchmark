@@ -40,14 +40,14 @@ Each scenario also has a variant with ADRopt and FEC.
 
 ## Analysis
 
-- [`tools/compare_phy_scenarios.py`](../../tools/compare_phy_scenarios.py): numerical comparison of
-  both simulators, configuration by configuration.
-- ns-3: `python3 -m lora_analysis phy --scenario base|collision|capture` (the runners call it in the older
-  form `--input … --scenario …`) and `python3 -m lora_analysis pierderi <scenario>_summary.csv` (loss
-  breakdown); [lora_analysis/README.md](../../lora_analysis/README.md).
-- FLoRa: `flora_analysis`.
-- [`tools/compare_outcome_figs.py`](../../tools/compare_outcome_figs.py): paired outcome figures, through
-  the PHY loaders of `lora_analysis/phy/`.
+With [`python3 -m lora_analysis`](../../lora_analysis/README.md):
+- ns-3: `phy --scenario base|collision|capture` (the runners call it in the older form
+  `--input … --scenario …`) and `pierderi <scenario>_summary.csv` (loss breakdown).
+- FLoRa: `phy --sim flora --input <JSON export> --scenario … [--ini …]` (FLoRa's own PHY analyzer,
+  `lora_analysis/phy/flora/`) and `pierderi --sim flora <JSON export> --out <dir>`; the batch runner calls
+  both after every run.
+- `phy_compara`: numerical comparison of both simulators, configuration by configuration.
+- `phy_rezultate`: paired outcome figures, through the PHY loaders of `lora_analysis/phy/`.
 
 ## Cost and status
 

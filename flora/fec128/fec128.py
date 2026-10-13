@@ -9,13 +9,17 @@ rularilor reluate cu arhiva. Rularile se fac cu ruleaza.sh (acelasi folder); aic
 
 Corectia nu schimba lungimea sau momentele cadrelor si nu consuma numere aleatoare, iar decodarea
 nu intra in ADR: orice scalar in afara celor de dupa decodare trebuie sa iasa identic bit cu bit.
-compara() e folosit de articol_2/prezentare/stare_2026-10-12/date_stare.py si tools/history_s15.py.
+compara() si parse() sunt folosite de articol_2/prezentare/stare_2026-10-12/date_stare.py si
+tools/history_s15.py; parse() e cititorul FLoRa comun (lora_analysis.flora.values).
 """
 import os
 import re
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, "/home/andrei/dev")
+from lora_analysis.flora import values as parse  # noqa: E402
 
 SIM = "/home/andrei/dev/omnet/flora/simulations"
 EX = SIM + "/examples"
@@ -62,30 +66,6 @@ def run_one(lib, ini, r, sub, extra=()):
         rc = subprocess.run(cmd, cwd=EX, env=ENV, stdout=f, stderr=subprocess.STDOUT).returncode
     ok = rc == 0 and "Calling finish()" in open(log, errors="replace").read()
     return ok, time.time() - t, log
-
-
-def parse(p):
-    """{(modul, nume): valoare} pentru scalari si campurile statisticilor, plus liniile config."""
-    sc, cfg, stat = {}, {}, None
-    for line in open(p, errors="replace"):
-        if line.startswith("scalar "):
-            m = re.match(r'scalar (\S+) ("[^"]*"|\S+) (\S+)', line)
-            if m:                      # o rulare oprita poate lasa o linie trunchiata
-                sc[(m.group(1), m.group(2))] = m.group(3)
-        elif line.startswith("statistic "):
-            m = re.match(r'statistic (\S+) ("[^"]*"|\S+)', line)
-            stat = (m.group(1), m.group(2))
-        elif line.startswith("field ") and stat:
-            q = line.split()
-            sc[(stat[0], stat[1] + ":" + q[1])] = q[2]
-        elif line.startswith("bin ") and stat:
-            q = line.split()
-            sc[(stat[0], stat[1] + ":bin" + q[1])] = q[2]
-        elif line.startswith("config "):
-            q = line.rstrip("\n").split(" ", 2)
-            if not q[1].startswith("output-"):
-                cfg[q[1]] = q[2] if len(q) > 2 else ""
-    return sc, cfg
 
 
 def compara(a, b, quiet=False):

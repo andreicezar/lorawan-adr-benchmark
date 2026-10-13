@@ -94,4 +94,5 @@ spacing, so delivery is fine).
 ## Files
 - `flora/simulations/examples/adropt_downlink_starvation.ini` — FLoRa repro scenario
 - `ns-3` side: `scratch/adropt/adropt.cc` via `--edGwDistanceM=500 --initialSF={7,12}`
-- `reproduce.sh` / `analyze.py` — one-command run + comparison table
+- `reproduce.sh` / `reproduce_ue.sh` — one-command run; the comparison table is
+  `python3 -m lora_analysis downlink [--flora <dir> --ns3 <dir>]` (`lora_analysis/downlink.py`, formerly `analyze.py`)

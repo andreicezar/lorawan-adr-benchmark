@@ -12,7 +12,6 @@
 #   JOBS=n      procese in paralel (implicit 6)
 #   DRY_RUN=1   arata ce s-ar rula si iese
 set -uo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"
 FLORA=/home/andrei/dev/omnet/flora
 NS3=/home/andrei/dev/ns3/ns-3-dev
 INET=/home/andrei/dev/omnet/inet4.4
@@ -52,4 +51,4 @@ for n in 1 50 200; do
 done
 wait
 log "gata: $(ls "$OUTF"/*.sca 2>/dev/null | wc -l) fisiere .sca FLoRa, $(ls "$OUTN"/ns3_*.csv 2>/dev/null | grep -vc _nodes) rezumate ns-3"
-python3 "$HERE/analyze.py" --flora "$OUTF" --ns3 "$OUTN"
+PYTHONPATH=/home/andrei/dev python3 -m lora_analysis downlink --flora "$OUTF" --ns3 "$OUTN"   # lora_analysis/downlink.py

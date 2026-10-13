@@ -16,32 +16,46 @@ decision every 20 frames, the same propagation model in both simulators.
 
 ## Analysis package (`lora_analysis/`)
 
-The single source of the Python analyses: one reader of ns-3 results (`ns3.py`), one set of
-statistics (`stats.py`: σ, step, two-simulator verdict, SNR threshold, 99 % CI), the LoRa formulas
-(`lora.py`), and one module per analysis. Every scenario calls only the analyses it needs, with
-`python3 -m lora_analysis <analysis>` from the ns-3 root. FLoRa's analyses and the cross-simulator
-comparisons move here next. Details and the mapping from the former scripts:
+The single source of the Python analyses of both simulators: one reader per simulator (`ns3.py`,
+`flora.py`), one set of statistics (`stats.py`: σ, step, two-simulator verdict, SNR threshold, 99 % CI),
+the LoRa formulas (`lora.py`), and one module per analysis and per comparison. Every scenario calls only
+the analyses it needs, with `python3 -m lora_analysis <analysis>` from the ns-3 root and
+`python3 -m lora_analysis <analysis> --sim flora` from `flora/simulations/` (where `lora_analysis` is a
+link to the package). Details and the mapping from the former scripts:
 [lora_analysis/README.md](../lora_analysis/README.md).
 
 | Analysis | Purpose |
 |---|---|
-| `snr` | SNR sweep: error and loss against SNR per gateway count, the paper's figures 3–4 with 99 % CI, FER per SF. |
+| `snr` | SNR sweep: error and loss against SNR per gateway count, the paper's figures 3–4 with 99 % CI, FER per SF (FLoRa: from the JSON export). |
 | `ned` | Multi-device studies: delivery against the number of devices, per SNR or distance. |
-| `phy` | PHY pre-validation (article 1): BASE / COLLISION / CAPTURE figures, tables and reports. |
+| `phy` | PHY pre-validation (article 1): BASE / COLLISION / CAPTURE figures, tables and reports (FLoRa: its own analyzer, `lora_analysis/phy/flora/`). |
 | `pierderi` | PHY / MAC loss breakdown of a PHY scenario. |
-| `celula` | One run of the dense cell, the verification topology or the fleet join: delivery per variant, final SF, NbTrans, ADR commands. |
-| `cauze` | Loss causes at the gateway, frame accounting, regression against a reference campaign, the effect of power. |
-| `putere` | How devices reach 14 dBm, from the configuration log (`ED_CONFIG_LOG=1`). |
-| `campanii` | The same variants in two campaigns: delivery, energy, share at 14 dBm, bit identity. |
+| `celula` | One run of the dense cell, the verification topology or the fleet join: delivery per variant, final SF, NbTrans, ADR commands (FLoRa: the folder of `.sca` files). |
+| `cauze` | Loss causes at the gateway, frame accounting, regression against a reference campaign, the effect of power (ns-3). |
+| `putere` | How devices reach 14 dBm, from the configuration log (`ED_CONFIG_LOG=1`; ns-3). |
+| `campanii` | The same variants in two campaigns: delivery, energy, share at 14 dBm, bit identity (ns-3). |
+| `repetitii` | FLoRa: the NbTrans repetitions are transmitted (physical transmissions per packet, per arm). |
+
+| Comparison of the two simulators | Purpose |
+|---|---|
+| `pasi` | The ADRopt correction chain step by step, with and without FEC (`--set p2p3`, `p5`, `putere`, `verificare_putere`, `permax`). |
+| `eta` | η sweep: delivery gain over η = 0 and frame cost, with and without FEC. |
+| `prag` | The 0.99 delivery threshold with the old and the paper's decision cadence (or a reference against a test run). |
+| `prag_fara_codare` | SNR sweep without FEC, one gateway, final conditions (Table I). |
+| `garda` | The power guard is inert while the threshold is active (bit-identical runs). |
+| `downlink` | The downlink-difference grid: final SF, delivery and commands lost at the gateway per initial SF. |
+| `phy_compara` | Numerical cross-simulator comparison of base, collision and capture. |
+| `phy_rezultate` | Paired ns-3 / FLoRa outcome figures of collision and capture (article 1). |
 
 The ns-3 runners in `scratch/` keep calling the older form `python3 -m lora_analysis --input <run>
 --scenario <scenario>`, which maps onto `phy`, `snr` or `ned`.
 
 ## Historical analyzers (`istoric/`)
 
-The analyzers of the early campaigns (the 2026-09-24 energy campaign, the July multi-device and
-channel studies, the August no-FEC sweep, the reduced-cell calibration, and checks whose data no
-longer exist), kept unchanged and not maintained. What each computed, on which data and where the
+The analyzers of the early campaigns (the 2026-09-24 energy campaign, the energy tables of the August
+FLoRa archive, the July multi-device and channel studies, the August no-FEC sweep, the reduced-cell
+calibration, the early paper-figure scripts, and checks whose data no longer exist), kept unchanged and
+not maintained. What each computed, on which data and where the
 result is recorded: [istoric/README.md](../istoric/README.md).
 
 ## ns-3
@@ -78,7 +92,7 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 | `run_ned_spread_sweep.sh` | Multi-device sweep on a frozen random spread topology. |
 | `run_nofec_sweep.sh` | t and η swept separately, without FEC. |
 | `run_fec_t_sweep.sh` | Retransmission floor t swept with FEC over two measurement windows (20 and 40 frames). |
-| `run_fec_check.sh` | FEC correctness scenario, cross-checked by `tools/verify_fec_correctness.py`. |
+| `run_fec_check.sh` | FEC correctness scenario, cross-checked by `istoric/tools/verify_fec_correctness.py` (its outputs no longer exist). |
 | `run_poc_parallel-adropt.sh` | Early proof of concept: N devices, K gateways, FEC. |
 
 ### PHY pre-validation and other runners (`ns3/scratch/`)
@@ -148,21 +162,20 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 |---|---|
 | `run` | Wrapper around `src/run_flora` (opp_run with FLoRa and INET). |
 | `run_example_networks.sh` | Runs every `examples/` configuration in Cmdenv. |
-| `fastrun-adropt.sh` | Rebuilds FLoRa, runs the ADRopt SNR sweep, then the analysis. |
-| `fastrun-no-adr.sh` | The same for the PHY scenarios without ADR. |
+| `fastrun-adropt.sh` | Rebuilds FLoRa, runs the ADRopt SNR sweep, then the analysis (`snr --sim flora`, through the batch runner). |
+| `fastrun-no-adr.sh` | The same for the PHY scenarios without ADR (`phy` and `pierderi --sim flora`). |
 | `fastrun-dense1k.sh` | Dense cell: ADRopt versus standard ADR, 3 repetitions. |
-| `fastrun-ned.sh` | Multi-device scaling at fixed SNR. |
+| `fastrun-ned.sh` | Multi-device scaling at fixed SNR (`ned --sim flora`, through the batch runner). |
 | `fastrun-neddist.sh` | Real-distance multi-device study. |
 | `fastrun-channelgrid.sh` | Channel-effects grid (Rayleigh, shadowing, both). |
 | `run_adropt_snr_fixed.sh` | Full 336-run ADRopt SNR sweep with SNR feedback (initial campaigns). |
 | `run_all_flora_scenarios.sh` | Re-runs every ADRopt campaign scenario except the PHY ones. |
-| `run_flora_batch_export_and_analyze.sh` | Batch pipeline: run, export to JSON, analyze. |
+| `run_flora_batch_export_and_analyze.sh` | Batch pipeline: run, export to JSON, analyze (`phy`, `snr` or `ned` with `--sim flora`, by scenario, and `pierderi`). |
 | `integrated_run_and_export.sh` | Runs selected configurations and exports JSON after each run. |
 | `complete_export_all_scenarios.sh` | Exports OMNeT++ results to JSON, per scenario. |
-| `analyze_all_scenarios.sh` | Runs the right analyzer for every scenario of the August re-run. |
+| `analyze_all_scenarios.sh` | Runs the right analysis for every scenario of the August re-run (`celula`, `downlink`, `snr`, `ned`). |
 | `recover_and_analyze.sh`, `recover_export.sh` | Recovery of the exports and analysis after a failed archive step (August re-run). |
 | `verify_adropt_vectors.sh` | One ADRopt SNR point with vector recording, exported to JSON. |
-| `paper_plots.py` | Replication figures from the FLoRa JSON exports. |
 | `redus/ruleaza.sh` | Dense-cell campaigns with N devices (generates the configurations, runs, resumes with `REIA=1`). |
 | `redus/ruleaza_holdout.sh` | Verification topology with frozen corrections, final campaign. |
 | `redus/ruleaza_ned4km.sh` | 4 km study, final campaign. |
@@ -174,16 +187,16 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 | Script | Purpose |
 |---|---|
 | `ruleaza.sh` | Runs the FLoRa sets with the corrected FEC decoder (parts `snr_ue scurte n100 snr_ref dense1000`; `REIA=1` resumes, `DRY_RUN=1` lists). |
-| `fec128.py` | Verifies the fix (reruns bit-identical except the decoding scalars; every recovered payload correct) and compares reruns with the archive. |
+| `fec128.py` | Verifies the fix (reruns bit-identical except the decoding scalars; every recovered payload correct) and compares reruns with the archive (reads `.sca` through `lora_analysis.flora.values`). |
 | `verifica_repetabilitate.sh` | Control: one multi-device run repeated with the old library and compared with its own archive. |
 | `stare.sh` | Progress of the rerun: memory, processes, completed runs per set. |
 | `viteza.sh` | Speed of the reruns compared with the original runs. |
 | `README.txt` | The bug, the fix and how the fixed tree is built. |
 
-### Analysis package (`flora/simulations/flora_analysis/`)
+### Analysis
 
-Python package for FLoRa results exported to JSON: loaders, metrics, plots, exporters. Entry point
-`python3 -m flora_analysis --input <json folder> --scenario adropt|ned`.
+Since 2026-10-14 the FLoRa analyses are commands of `lora_analysis` (`--sim flora`, above); the former
+`flora/simulations/flora_analysis/` package is gone, its PHY analyzer is `lora_analysis/phy/flora/`.
 
 ## Cross-simulator tools (`tools/`)
 
@@ -199,24 +212,16 @@ Python package for FLoRa results exported to JSON: loaders, metrics, plots, expo
 | `porneste_actualizare.ps1` | Windows launcher for `ruleaza_actualizare.sh` that keeps the computer awake while it runs. |
 | `ruleaza_n100.sh` | ns-3 side of the 100-device campaign. |
 
-### Analyzers and comparisons (read results only)
+### Analysis runners (read results only)
 
-The comparisons read ns-3 through `lora_analysis.ns3` and use `lora_analysis.stats` for σ, steps and
-verdicts; their FLoRa side moves into the package next.
+The comparisons of the two simulators are commands of `lora_analysis` (above); these runners call them
+and the analyses for every scenario.
 
 | Script | Purpose |
 |---|---|
 | `ruleaza_analizoarele.sh` | Every analysis of every scenario of the final campaign, both simulators. |
 | `ruleaza_analizoarele_n100.sh` | The analyzers of the 100-device campaign and of the FEC-fixed FLoRa sets. |
-| `eta_sweep.py` | η sweep: delivery gain over η = 0 and frame cost, with and without FEC. |
-| `p2_steps.py` | The ADRopt correction chain step by step, with and without FEC. |
-| `compare_snr_prag.py` | The 0.99 delivery threshold with the old and the paper's decision cadence. |
-| `compare_phy_scenarios.py` | Numerical cross-simulator comparison of base, collision and capture. |
-| `compare_adropt.py` | Cross-simulator ADRopt diagnostic without FEC. |
-| `compare_outcome_figs.py` | Paired ns-3 / FLoRa outcome figures. |
-| `snr_fara_fec.py` | SNR sweep without FEC, one gateway, final conditions. |
-| `flora_radio_frames.py` | Frames actually transmitted on air in FLoRa, per dense-cell variant. |
-| `exporta_json_flora.sh` | JSON export of every `.sca` in a FLoRa folder, input for `flora_analysis`. |
+| `exporta_json_flora.sh` | JSON export of every `.sca` in a FLoRa folder, input for `snr` / `ned --sim flora`. |
 
 ### Project history (`docs/ADROPT_HISTORY.md`)
 
@@ -232,9 +237,7 @@ verdicts; their FLoRa side moves into the package next.
 | Script | Purpose |
 |---|---|
 | `verifica_regula_putere.py` | The paper's power rule applies in both implementations (short run). |
-| `verifica_garda_inerta.py` | The power guard is inert while the threshold is active (bit-identical runs). |
 | `verifica_repetabilitate_flora.sh` | FLoRa repeatability: the same run, repeated. |
-| `verify_fec_correctness.py` | Cross-simulator GF(256) FEC correctness. |
 
 ## Topologies and configuration generators (`tools/ned_topology/`)
 
@@ -264,7 +267,6 @@ verdicts; their FLoRa side moves into the package next.
 
 | Script | Purpose |
 |---|---|
-| `reproduce.sh` | Reproduces the ns-3 / FLoRa downlink difference over every initial SF (18 + 18 configurations). |
+| `reproduce.sh` | Reproduces the ns-3 / FLoRa downlink difference over every initial SF (18 + 18 configurations), then prints the grid (`python3 -m lora_analysis downlink`). |
 | `reproduce_ue.sh` | The same grid under final conditions. |
-| `analyze.py` | Prints the comparison grid. |
 | `README.md` | The mechanism and how to read the grid. |

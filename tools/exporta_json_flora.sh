@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Export JSON (scalari + parametri) pentru fiecare .sca dintr-un folder FLoRa, ca intrare pentru
-# analizorul flora_analysis (python3 -m flora_analysis --input <dir_json> --scenario adropt|ned).
+# analiza FLoRa a baleiajelor (python3 -m lora_analysis snr|ned --sim flora --input <dir_json>).
 # Acelasi format ca json_exports/ din campaniile initiale (complete_export_all_scenarios.sh), fara
 # vectori (rularile campaniei finale nu inregistreaza vectori). 2026-10-06.
 #

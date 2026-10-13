@@ -103,7 +103,7 @@ fi
 cd /home/andrei/dev
 if are putere; then
   log "comparatia bratelor cu putere -> redus/comparatie_ue_putere.md"
-  python3 tools/p2_steps.py --set putere \
+  python3 -m lora_analysis pasi --set putere \
     --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_final_* \
           ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_putere_* \
     --flora "$R/n1000_ue" > "$R/comparatie_ue_putere.md" 2>&1

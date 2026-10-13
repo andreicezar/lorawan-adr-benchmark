@@ -3,6 +3,7 @@
 numarul de dispozitive.
 
   python3 -m lora_analysis ned --input <folder run_ned*> [--output <folder>]
+  python3 -m lora_analysis ned --sim flora --input <export JSON json_*_ned*> [--output <folder>]
 
 Analiza SNR grupeaza dupa (SNR, porti, algoritm, codare), deci ar amesteca numerele de dispozitive
 intr-un singur punct; aici numarul de dispozitive e pe axa x. Curbele sunt conditionate de SNR-ul mediu
@@ -12,18 +13,19 @@ intr-un singur punct; aici numarul de dispozitive e pe axa x. Curbele sunt condi
   ned_summary.csv                  mediile pe repetitii
 Fiecare curba (porti, algoritm, codare) are o culoare proprie; algoritmul da si linia (ADRopt
 continua, standard punctata), codarea markerul (^ cu, o fara), la fel in toate figurile.
-report() primeste tabelul gata citit, deci figurile se pot face si din rezultatele FLoRa.
+Tabelul vine din lora_analysis.ns3.table sau lora_analysis.flora.table (aceleasi coloane; SNR-ul ns-3 e
+meanSnrDb, al FLoRa snrDb).
 """
 from typing import List
 
 import pandas as pd
 
-from . import ns3
+from . import flora, ns3
 
 
-def analyze(config) -> dict:
+def analyze(config, sim="ns3") -> dict:
     print("Loading NED (multi-ED scaling) scenario data...")
-    df = ns3.table(config.input_path)
+    df = (flora if sim == "flora" else ns3).table(config.input_path)
     if df.empty:
         print("[ERROR] No data loaded")
         return {"error": "No data loaded"}

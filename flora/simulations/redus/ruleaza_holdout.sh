@@ -4,7 +4,7 @@
 # + eta 8, + eta 8 + t 0,05; fara FEC si cu FEC; 3 repetitii = 24 de rulari.
 # Ini-urile: ~/dev/ned_topology/gen_holdout_nou_inis.py. Iesiri: simulations/redus/holdout_nou/.
 # Ciclul de functionare al dispozitivelor e activ in aceste ini-uri, deci la sfarsit se verifica
-# repetitiile NbTrans (flora_analysis.check_nbtrans_tx), ca dupa reparatia din 2026-09-28.
+# repetitiile NbTrans (python3 -m lora_analysis repetitii), ca dupa reparatia din 2026-09-28.
 #
 # Folosire (din simulations/):
 #   JOBS=6 bash redus/ruleaza_holdout.sh 2>&1 | tee -a redus/holdout_nou.log
@@ -106,5 +106,5 @@ cd "$SIM"
 got=$(find "$OUT" -maxdepth 1 -name '*.sca' -newer "$MARK" | wc -l)
 if (( got == TOTAL )); then log "gata: $got fisiere .sca noi in redus/holdout_nou/"; else log "ATENTIE: $got din $TOTAL fisiere .sca noi; vezi redus/holdout_nou/logs/"; fi
 log "verificare repetitii NbTrans -> redus/holdout_nou/repetitii.txt"
-python3 -m flora_analysis.check_nbtrans_tx redus/holdout_nou > redus/holdout_nou/repetitii.txt 2>&1
+python3 -m lora_analysis repetitii redus/holdout_nou > redus/holdout_nou/repetitii.txt 2>&1
 cat redus/holdout_nou/repetitii.txt

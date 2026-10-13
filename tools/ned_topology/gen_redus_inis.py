@@ -11,8 +11,8 @@ numai:
   - decalajul pornirilor: 300 s impartite la N (originalul imparte la 1000; ns-3 se adapteaza
     singur, adropt.cc: firstPkt + pktInterval * i / N);
   - iesirile: simulations/redus/n<N>_<mod>/, cu ACELEASI nume de fisier ca originalul, deci
-    aceleasi etichete de brat (energy_from_sca.label_of); results/ ramane neatins, iar
-    analyze_dense1k.py nu le amesteca cu celula completa;
+    aceleasi etichete de brat (lora_analysis.flora.label_of); results/ ramane neatins, iar
+    analiza celulei (python3 -m lora_analysis celula --sim flora) nu le amesteca cu celula completa;
   - --mod vechi: adrOptDecisionPeriod = 1 si adrTtnCadence = false, adica exact codul care a
     produs arhiva (verificat bit cu bit 2026-09-28/29);
   - --mod ue (2026-10-03): cadenta noua plus limita UE de 1%: ciclul de functionare al

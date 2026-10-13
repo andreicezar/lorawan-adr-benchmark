@@ -10,8 +10,8 @@
 #   2. Run all 336 runs of examples/adropt_snr_sweep.ini (21 SNR × 4 GW ×
 #      2 ADR × 2 FEC) via the batch pipeline with 8 parallel jobs.
 #   3. Export results to a timestamped JSON folder.
-#   4. Run the flora_analysis adropt analyzer to regenerate plots and the
-#      adropt_report.md / adropt_analysis.csv.
+#   4. Run the SNR analysis (python3 -m lora_analysis snr --sim flora) to regenerate
+#      the plots and adropt_report.md / adropt_analysis.csv.
 #
 # Outputs land in:
 #   analysis_results/json_<timestamp>_adropt_snr_sweep_*/

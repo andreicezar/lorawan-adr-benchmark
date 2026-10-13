@@ -3,23 +3,21 @@
 # ambele simulatoare. Numai analiza: nu ruleaza nicio simulare.
 # Iesiri: ~/dev/plots/campania_finala/<scenariu>/ (grafice + .txt), jurnal ~/dev/plots/campania_finala/analizoare.log
 #
-# Scenarii si analizoare (ns-3: python3 -m lora_analysis <analiza>, din radacina ns-3):
-#   densa_n500     P1, baleiajul eta (500 disp.)  ns-3 celula; FLoRa analyze_dense1k (--etichete-ns3);
-#                  tools/eta_sweep.py; FLoRa check_nbtrans_tx
+# Scenarii si analizoare (python3 -m lora_analysis <analiza>; ns-3 din radacina ns-3, FLoRa cu --sim flora
+# din omnet/flora/simulations; comparatiile celor doua simulatoare din orice folder):
+#   densa_n500     P1, baleiajul eta (500 disp.)  celula (ns-3; FLoRa cu --etichete-ns3); eta;
+#                  repetitii (FLoRa)
 #   densa_n1000    P2 + puterea (P6) + PERmax + garda  ns-3 celula, cauze, putere (jurnalul de putere),
-#                  campanii (energia exacta); FLoRa analyze_dense1k, check_nbtrans_tx;
-#                  tools/p2_steps.py (p2p3, putere, permax)
-#   verificare     P3 + P5 + puterea  ns-3 celula, cauze; FLoRa analyze_dense1k;
-#                  tools/p2_steps.py (p2p3, p5, verificare_putere)
-#   pornire_flota  ns-3 celula; FLoRa analyze_dense1k --scenario rw
-#   snr_cu_codare / snr_fara_codare  ns-3 snr; FLoRa flora_analysis --scenario adropt (pe exportul JSON,
-#                  tools/exporta_json_flora.sh); tools/compare_snr_prag.py, tools/snr_fara_fec.py
+#                  campanii (energia exacta); FLoRa celula, repetitii; pasi (p2p3, putere, permax)
+#   verificare     P3 + P5 + puterea  ns-3 celula, cauze; FLoRa celula; pasi (p2p3, p5, verificare_putere)
+#   pornire_flota  celula (FLoRa --scenario rw)
+#   snr_cu_codare / snr_fara_codare  snr (FLoRa pe exportul JSON, tools/exporta_json_flora.sh); prag,
+#                  prag_fara_codare
 #   4km            figura 3 din articol_2/gen_fig3.py (date_ue.ned4km) si livrarea pe numarul de dispozitive
-#   downlink       downlink_starvation/analyze.py (Fig. 12 vine din articol_2/build_fig_bilant.py)
-#   verificari     tools/verifica_garda_inerta.py, jurnalul de repetabilitate, articol_2/date_ue.py
+#   downlink       downlink (Fig. 12 vine din articol_2/build_fig_bilant.py)
+#   verificari     garda, jurnalul de repetabilitate, articol_2/date_ue.py
 # Nu se aplica (seturile lor nu exista in campania finala), cu motivul in README.txt din folderul de
-# iesire: analizoarele din ~/dev/istoric/ (README.md acolo), lora_analysis pierderi, flora_radio_frames,
-# compare_adropt, compare_phy_scenarios, compare_outcome_figs.
+# iesire: analizoarele din ~/dev/istoric/ (README.md acolo), pierderi, phy_compara, phy_rezultate.
 #
 # Folosire:  bash ~/dev/tools/ruleaza_analizoarele.sh      PARTI="densa_n1000 verificare" ... numai acelea
 set -uo pipefail
@@ -29,6 +27,7 @@ NR=results_redus
 SIM=$DEV/omnet/flora/simulations
 P=$DEV/plots/campania_finala
 PARTI=" ${PARTI:-densa_n500 densa_n1000 verificare pornire_flota snr_cu_codare snr_fara_codare 4km downlink verificari} "
+export PYTHONPATH="$DEV${PYTHONPATH:+:$PYTHONPATH}"   # python3 -m lora_analysis din orice folder
 mkdir -p "$P"
 exec > >(tee -a "$P/analizoare.log") 2>&1
 log() { echo "[$(date '+%d.%m %H:%M:%S')] $*"; }
@@ -37,7 +36,7 @@ are() { [[ "$PARTI" == *" $1 "* ]]; }
 pas() { local d=$1; shift; log "-> $d"; "$@"; local c=$?; [[ $c -eq 0 ]] || log "   ATENTIE: $d a iesit cu codul $c"; }
 ns3_densa() { (cd "$NS" && python3 -m lora_analysis celula --run "$NR/$1" -o "$2"); }
 flora_densa() { local res=$1 out=$2 sc=$3 brate=$4
-  (cd "$SIM" && python3 -m flora_analysis.analyze_dense1k --results "$res" --etichete-ns3 --scenario "$sc" \
+  (cd "$SIM" && python3 -m lora_analysis celula --sim flora --run "$res" --etichete-ns3 --scenario "$sc" \
      --brate "$brate" -o "$out"); }
 txt() { local f=$1; shift; "$@" > "$f" 2>&1; }
 log "analizoarele campaniei finale: parti {${PARTI# }}"
@@ -50,10 +49,10 @@ if are densa_n500; then
     adrttn,adropt,adropt_eta2,adropt_eta8,adropt_eta16,adropt_eta32
   pas "FLoRa densa n500, fara FEC" flora_densa redus/n500_ue "$O/flora_fara_codare" dense1k \
     adropt_nofec,adropt_eta2_nofec,adropt_eta8_nofec,adropt_eta16_nofec,adropt_eta32_nofec
-  pas "baleiajul eta" txt "$O/eta_sweep.txt" python3 $DEV/tools/eta_sweep.py \
+  pas "baleiajul eta" txt "$O/eta_sweep.txt" python3 -m lora_analysis eta \
     --ns3 $NS/$NR/run_dense1k_n500_ue_plflora_eta_20261003_112523 $NS/$NR/run_dense1k_n500_ue_plflora_eta_plasa_20261003_110210 \
     --flora $SIM/redus/n500_ue
-  pas "FLoRa repetitii NbTrans n500" txt "$O/flora_repetitii.txt" bash -c "cd $SIM && python3 -m flora_analysis.check_nbtrans_tx redus/n500_ue"
+  pas "FLoRa repetitii NbTrans n500" txt "$O/flora_repetitii.txt" bash -c "cd $SIM && python3 -m lora_analysis repetitii redus/n500_ue"
 fi
 
 if are densa_n1000; then
@@ -85,12 +84,12 @@ if are densa_n1000; then
     adropt_eta8_nofec,adropt_eta8_t0.05_nofec,adropt_eta8_nofec_pm0.25,adropt_eta8_t0.05_nofec_pm0.25
   pas "FLoRa densa n1000, garda" flora_densa redus/n1000_ue "$O/flora_garda" dense1k \
     adropt_eta8_t0.05_pow,adropt_eta8_t0.05_powguard
-  pas "FLoRa repetitii NbTrans n1000" txt "$O/flora_repetitii.txt" bash -c "cd $SIM && python3 -m flora_analysis.check_nbtrans_tx redus/n1000_ue"
-  pas "pasii P2" txt "$O/pasi_p2.txt" python3 $DEV/tools/p2_steps.py --flora $SIM/redus/n1000_ue \
+  pas "FLoRa repetitii NbTrans n1000" txt "$O/flora_repetitii.txt" bash -c "cd $SIM && python3 -m lora_analysis repetitii redus/n1000_ue"
+  pas "pasii P2" txt "$O/pasi_p2.txt" python3 -m lora_analysis pasi --flora $SIM/redus/n1000_ue \
     --ns3 $NS/$NR/run_dense1k_n1000_ue_plflora_final_20261003_125429 $NS/$NR/run_dense1k_n1000_ue_plflora_final_plasa_20261003_113746
-  pas "pasii puterii" txt "$O/pasi_putere.txt" python3 $DEV/tools/p2_steps.py --set putere --flora $SIM/redus/n1000_ue \
+  pas "pasii puterii" txt "$O/pasi_putere.txt" python3 -m lora_analysis pasi --set putere --flora $SIM/redus/n1000_ue \
     --ns3 $NS/$NR/run_dense1k_n1000_ue_plflora_final_20261003_125429 $NS/$NR/run_dense1k_n1000_ue_plflora_putere_20261005_012136
-  pas "pasii PERmax" txt "$O/pasi_permax.txt" python3 $DEV/tools/p2_steps.py --set permax --flora $SIM/redus/n1000_ue \
+  pas "pasii PERmax" txt "$O/pasi_permax.txt" python3 -m lora_analysis pasi --set permax --flora $SIM/redus/n1000_ue \
     --ns3 $NS/$NR/run_dense1k_n1000_ue_plflora_final_plasa_20261003_113746 $NS/$NR/run_dense1k_n1000_ue_plflora_permax_plasa_20261005_184115
 fi
 
@@ -111,9 +110,9 @@ if are verificare; then
   HO="$NS/$NR/run_holdout_nou_plflora_20261002_005034 $NS/$NR/run_holdout_nou_plflora_plasa_20261002_003320"
   HODC="$NS/$NR/run_holdout_dc_plflora_20261002_195700 $NS/$NR/run_holdout_dc_plflora_plasa_20261002_194941"
   HOP="$NS/$NR/run_holdout_putere_plflora_20261005_183520 $NS/$NR/run_holdout_putere_plflora_plasa_20261005_182658"
-  pas "pasii P3" txt "$O/pasi_p3.txt" python3 $DEV/tools/p2_steps.py --flora $SIM/redus/holdout_nou --ns3 $HO
-  pas "pasii P5 (limita)" txt "$O/pasi_p5.txt" python3 $DEV/tools/p2_steps.py --set p5 --flora $SIM/redus/holdout_nou --ns3 $HO $HODC
-  pas "pasii puterii pe verificare" txt "$O/pasi_putere.txt" python3 $DEV/tools/p2_steps.py --set verificare_putere \
+  pas "pasii P3" txt "$O/pasi_p3.txt" python3 -m lora_analysis pasi --flora $SIM/redus/holdout_nou --ns3 $HO
+  pas "pasii P5 (limita)" txt "$O/pasi_p5.txt" python3 -m lora_analysis pasi --set p5 --flora $SIM/redus/holdout_nou --ns3 $HO $HODC
+  pas "pasii puterii pe verificare" txt "$O/pasi_putere.txt" python3 -m lora_analysis pasi --set verificare_putere \
     --flora $SIM/redus/holdout_nou --ns3 $HO $HODC $HOP
 fi
 
@@ -127,7 +126,7 @@ fi
 snr_flora() {  # <folder .sca> <nume> <iesire>
   local J=$SIM/json_exports/json_20261006_$2
   bash $DEV/tools/exporta_json_flora.sh "$SIM/redus/$1" "$J" && \
-    (cd "$SIM" && python3 -m flora_analysis --input "$J" --scenario adropt --output "$3")
+    (cd "$SIM" && python3 -m lora_analysis snr --sim flora --input "$J" --output "$3")
 }
 if are snr_cu_codare; then
   O=$P/snr_cu_codare; mkdir -p "$O"
@@ -135,9 +134,9 @@ if are snr_cu_codare; then
   pas "ns-3 SNR cu FEC, standard" bash -c "cd $NS && python3 -m lora_analysis snr --input $NR/run_snr_20261002_185713 --output $O/ns3_adrttn"
   pas "FLoRa SNR cu FEC, ADRopt + limita" snr_flora snr_prag_ue snr_prag_ue "$O/flora_adropt"
   pas "FLoRa SNR cu FEC, standard" snr_flora snr_prag_adrttn_ue snr_prag_adrttn_ue "$O/flora_adrttn"
-  pas "pragul, cadenta initiala fata de finala, ADRopt" txt "$O/prag_cadente_adropt.txt" python3 $DEV/tools/compare_snr_prag.py \
+  pas "pragul, cadenta initiala fata de finala, ADRopt" txt "$O/prag_cadente_adropt.txt" python3 -m lora_analysis prag \
     --ns3-nou $NS/$NR/snr_ue/run_snr_20261003_104922 --flora-nou $SIM/redus/snr_prag_ue
-  pas "pragul, cadenta initiala fata de finala, standard" txt "$O/prag_cadente_adrttn.txt" python3 $DEV/tools/compare_snr_prag.py \
+  pas "pragul, cadenta initiala fata de finala, standard" txt "$O/prag_cadente_adrttn.txt" python3 -m lora_analysis prag \
     --metoda adrttn --ns3-nou $NS/$NR/run_snr_20261002_185713 --flora-nou $SIM/redus/snr_prag_adrttn_ue
 fi
 
@@ -149,7 +148,7 @@ if are snr_fara_codare; then
   done
   pas "FLoRa SNR fara FEC, ADRopt + limita" snr_flora snr_fara_fec_ue snr_fara_fec_ue "$O/flora_adropt"
   pas "FLoRa SNR fara FEC, standard" snr_flora snr_fara_fec_adrttn_ue snr_fara_fec_adrttn_ue "$O/flora_adrttn"
-  pas "Tabelul I fara codare" txt "$O/tabelul_I_fara_codare.txt" python3 $DEV/tools/snr_fara_fec.py
+  pas "Tabelul I fara codare" txt "$O/tabelul_I_fara_codare.txt" python3 -m lora_analysis prag_fara_codare
 fi
 
 if are 4km; then
@@ -170,13 +169,13 @@ fi
 
 if are downlink; then
   O=$P/downlink; mkdir -p "$O"
-  pas "blocarea downlink-ului" txt "$O/grila.txt" python3 $DEV/downlink_starvation/analyze.py \
+  pas "blocarea downlink-ului" txt "$O/grila.txt" python3 -m lora_analysis downlink \
     --flora $SIM/redus/dlstarv_ue --ns3 $NS/$NR/dlstarv_ue_20261005_154011
 fi
 
 if are verificari; then
   O=$P/verificari; mkdir -p "$O"
-  pas "garda inerta" txt "$O/garda_inerta.txt" python3 $DEV/tools/verifica_garda_inerta.py
+  pas "garda inerta" txt "$O/garda_inerta.txt" python3 -m lora_analysis garda
   cp "$SIM/redus/repetabilitate.log" "$O/repetabilitate.log"
   pas "toate numerele campaniei finale" txt "$O/date_ue.txt" bash -c "cd $DEV/articol_2 && python3 date_ue.py"
 fi
@@ -190,9 +189,9 @@ Analizoare care nu se aplica, cu motivul:
   ~/dev/istoric/           analizoarele campaniilor initiale (energia din 24.09, 4 km cu canale separate,
                            formatul run_paper_* din iunie, calibrarea celulei reduse, baleiajul fara codare
                            din august, topologia imprastiata); fiecare, cu motivul, in istoric/README.md
-  lora_analysis pierderi, compare_phy_scenarios.py, compare_outcome_figs.py, compare_adropt.py
+  lora_analysis pierderi, phy_compara, phy_rezultate; istoric/tools/compare_adropt.py
                            scenariile PHY din articolul 1 (BASE / COLLISION / CAPTURE)
-  flora_radio_frames.py    harta bratelor din august; cadrele FLoRa vin din history_data (numSent)
+  istoric/tools/flora_radio_frames.py  harta bratelor din august; cadrele FLoRa vin din lora_analysis.flora (numSent)
   lora_analysis ned        grupeaza dupa SNR-ul mediu sau dupa distanta, cu numarul de dispozitive pe axa;
                            la 4 km analiza este figura 3 (4km/, din date_ue.ned4km)
 

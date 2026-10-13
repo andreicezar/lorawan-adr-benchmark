@@ -12,8 +12,9 @@ stored here.**
 ## Layout
 
 ```
-lora_analysis/       the analysis package, single source of the Python analyses (ns-3 now, FLoRa next):
-                     python3 -m lora_analysis <analysis>; every scenario calls only what it needs
+lora_analysis/       the analysis package, single source of the Python analyses of both simulators and of
+                     their comparisons: python3 -m lora_analysis <analysis> [--sim flora]; every scenario
+                     calls only what it needs
 istoric/             analyzers of the early campaigns, unchanged, with what each computed
 ns3/
   lorawan/           complete ns-3 LoRaWAN module (src/lorawan), with ADRopt and inter-packet FEC
@@ -23,9 +24,10 @@ ns3/
   install.sh         installs the above into an ns-3.45 tree and links lora_analysis/ into it
 flora/
   src/               complete FLoRa sources (with ADRopt, FEC and the AFLoRa device duty cycle)
-  simulations/       omnetpp.ini, examples/*.ini, runners, redus/ campaign runners, flora_analysis/
+  simulations/       omnetpp.ini, examples/*.ini, runners, redus/ campaign runners; lora_analysis is a link
+                     to the package (../../lora_analysis)
   fec128/            runner and checks of the FEC-window fix (2026-10-12)
-tools/               cross-simulator campaign runners, analyzers, comparisons, history builder
+tools/               cross-simulator campaign runners, analysis runners, checks, history builder
   ned_topology/      frozen topologies and the .ini generators
   data/              result loaders shared by the analyzers (final campaign, 100-device campaign)
   downlink_starvation/  reproduction of the ns-3 / FLoRa downlink difference
@@ -76,8 +78,10 @@ make MODE=release -j"$(nproc)"
   `flora/fec128/ruleaza.sh`.
 - Both simulators: `tools/ruleaza_*.sh`.
 - Analysis only: `tools/ruleaza_analizoarele*.sh` runs every analysis of every scenario; one analysis:
-  `python3 -m lora_analysis <analysis>` from the ns-3 root ([lora_analysis/README.md](lora_analysis/README.md));
-  the project history: `python3 tools/build_history.py`.
+  `python3 -m lora_analysis <analysis>` from the ns-3 root, `python3 -m lora_analysis <analysis> --sim flora`
+  from `flora/simulations/`, and the comparisons of the two simulators (`pasi`, `eta`, `prag`, …) from
+  either ([lora_analysis/README.md](lora_analysis/README.md)); the project history:
+  `python3 tools/build_history.py`.
 
 Per scenario (what to run in each simulator, what it produces, how long it takes):
 [scenarios/README.md](scenarios/README.md). Every script, by folder: [docs/SCRIPTS.md](docs/SCRIPTS.md).
@@ -89,7 +93,7 @@ The scripts were written for a working tree at `~/dev` and use absolute paths
 
 | In this repository | In the working tree |
 |---|---|
-| `lora_analysis/`, `istoric/` | `~/dev/lora_analysis/` (linked from `~/dev/ns3/ns-3-dev/lora_analysis`), `~/dev/istoric/` |
+| `lora_analysis/`, `istoric/` | `~/dev/lora_analysis/` (linked from `~/dev/ns3/ns-3-dev/lora_analysis` and `~/dev/omnet/flora/simulations/lora_analysis`), `~/dev/istoric/` |
 | `ns3/lorawan/` | `~/dev/ns3/ns-3-dev/src/lorawan/` |
 | `ns3/scratch/`, `ns3/scripts/` | `~/dev/ns3/ns-3-dev/{scratch,.}/` |
 | `flora/` | `~/dev/omnet/flora/` (sources from `~/dev/omnet/flora_fec128/src/`) |

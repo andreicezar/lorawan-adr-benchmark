@@ -156,7 +156,7 @@ fără prag.
 **Unelte:** `tools/ruleaza_actualizare.sh` (FLoRa + ns-3, jurnal `redus/actualizare.log`),
 `tools/verifica_regula_putere.py`; ns-3 `run_dense1k_redus.sh SET=putere`, `run_ned_dist_sweep.sh`
 (`EXTRA_ARGS`), `run_dense1k_realworld.sh` (`ARMS_ONLY`, `EXTRA_ARGS`); FLoRa `ruleaza.sh SET=putere|rw`,
-`gen_ned4km_ue_ini.py` + `ruleaza_ned4km.sh`; comparația `tools/p2_steps.py --set putere`.
+`gen_ned4km_ue_ini.py` + `ruleaza_ned4km.sh`; comparația `python3 -m lora_analysis pasi --set putere`.
 """)
     s14b(B, A)
     return "\n".join(out) + "\n"
@@ -218,7 +218,7 @@ Fără FEC, câștigul puterii vine din puterea de pornire: fără control de pu
 %s / %s / %s / %s / %s / %s %% pornind de la SF7…SF12 (comenzi pierdute la poartă: %s); ns-3 %s %%.
 Debutul e tot la SF11, ca în campaniile inițiale.
 
-**Garda cu pragul activ** (`tools/verifica_garda_inerta.py`): ns-3 identic în toate repetițiile (densă
+**Garda cu pragul activ** (`python3 -m lora_analysis garda`): ns-3 identic în toate repetițiile (densă
 și verificare); FLoRa identic bit cu bit pe verificare (3/3) și la rep1, rep2 pe celula densă, dar la rep0
 diferă toate dispozitivele, deși codul face garda inertă. Testul de repetabilitate
 (`tools/verifica_repetabilitate_flora.sh`, `redus/repetabilitate/`, 2026-10-06) a reluat rep0 al ambelor
@@ -234,7 +234,7 @@ regula lucrării — coboară însă dintr-odată la cea mai mică putere fezabi
 mai mulți pași. Testul la 4 dB (campania 5) nu s-a reluat; r = 0,3 rămâne ales din simulări.
 
 **Unelte:** `tools/ruleaza_scurte.sh`, `tools/ruleaza_putere_permax.sh` (amândouă se reiau de unde au
-rămas), `tools/snr_fara_fec.py`, `tools/p2_steps.py --set verificare_putere|permax`,
+rămas), `python3 -m lora_analysis prag_fara_codare`, `python3 -m lora_analysis pasi --set verificare_putere|permax`,
 `downlink_starvation/reproduce_ue.sh`; Fig. 12 din `articol_2/build_fig_bilant.py`.
 """ % tuple([B.ro(fl[(200, s)]["der"], 1) for s in U.DL_SF]
             + [", ".join(str(fl[(200, s)]["drop"]) for s in U.DL_SF),
