@@ -6,7 +6,10 @@ GW_droppedDC (from flora/simulations/results/dlstarv-ned<N>-sf<SF>-rep0.sca); ns
 der_extr (from /tmp/dlstarv_ns3/ns3_n<N>_sf<SF>.csv). Answers: for which initial
 SF does the FLoRa lock/collapse reproduce, and does ns-3 ever?
 """
-import argparse, glob, re, os, csv, collections
+import argparse, glob, re, os, collections, sys
+
+sys.path.insert(0, "/home/andrei/dev")
+from lora_analysis import ns3  # noqa: E402
 
 # 2026-10-05: folderele se pot da pe linia de comanda (reproduce_ue.sh, conditiile finale);
 # implicit, cele ale reproducerii initiale
@@ -35,11 +38,7 @@ def flora_row(sca):
 
 
 def ns3_der(n, sf):
-    p = f"{NS3_CSV}/ns3_n{n}_sf{sf}.csv"
-    if not os.path.exists(p):
-        return None
-    rows = list(csv.DictReader(open(p)))
-    return float(rows[-1]["der_extr"]) if rows else None
+    return ns3.dlstarv_der(NS3_CSV, n, sf)
 
 
 flora = {(n, sf): (fsf, der, drop)

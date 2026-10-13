@@ -56,7 +56,7 @@ networks, so the two results are read as the edges of an interval.
 
 [`tools/ruleaza_analizoarele.sh`](../../tools/ruleaza_analizoarele.sh) `PARTI="pornire_flota downlink"`
 runs:
-- `analyze_dense1k` (ns-3; FLoRa with `--scenario rw`);
+- `python3 -m lora_analysis celula` (ns-3) and `flora_analysis.analyze_dense1k --scenario rw` (FLoRa);
 - [`tools/downlink_starvation/analyze.py`](../../tools/downlink_starvation/analyze.py).
 
 Loaders: [`tools/data/date_ue.py`](../../tools/data/date_ue.py) (RW, `dlstarv`).

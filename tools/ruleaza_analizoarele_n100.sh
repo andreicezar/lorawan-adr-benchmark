@@ -7,10 +7,10 @@
 # Iesiri: ~/dev/plots/campania_n100/<scenariu>/, jurnal analizoare.log acolo.
 #
 # Parti (PARTI="..."; implicit toate):
-#   densa_n100      P1 + P2 + putere + PERmax + garda: ns-3 analyze_dense1k; FLoRa analyze_dense1k
+#   densa_n100      P1 + P2 + putere + PERmax + garda: ns-3 lora_analysis celula; FLoRa analyze_dense1k
 #                   (--etichete-ns3); tools/eta_sweep.py; tools/p2_steps.py (p2, putere, permax)
-#   verificare_n100 ns-3 analyze_dense1k; FLoRa analyze_dense1k --scenario holdout; p2_steps (p3, p5, putere)
-#   flota_n100      pornirea flotei: ns-3 analyze_dense1k; FLoRa --scenario rw
+#   verificare_n100 ns-3 lora_analysis celula; FLoRa analyze_dense1k --scenario holdout; p2_steps (p3, p5, putere)
+#   flota_n100      pornirea flotei: ns-3 lora_analysis celula; FLoRa --scenario rw
 #   snr_fec128      baleiajele SNR FLoRa corectate: flora_analysis --scenario adropt (export JSON);
 #                   tools/compare_snr_prag.py fata de ns-3
 #   downlink_fec128 downlink_starvation/analyze.py pe dlstarv_ue_fec128
@@ -32,7 +32,7 @@ pas() { local d=$1; shift; log "-> $d"; "$@"; local c=$?; [[ $c -eq 0 ]] || log 
 ultim() { local d; for d in $(cd "$NS/$NR" && ls -d $1 2>/dev/null | sort -r); do
   ls "$NS/$NR/$d"/summaries/*_rep[0-9].csv >/dev/null 2>&1 && { echo "$d"; return; }; done; }
 ns3_densa() { [[ -n "$1" ]] || { log "   lipseste folderul ns-3"; return 1; }
-  (cd "$NS" && python3 lora_analysis/analyze_dense1k.py --run-dir "$NR/$1" -o "$2"); }
+  (cd "$NS" && python3 -m lora_analysis celula --run "$NR/$1" -o "$2"); }
 flora_densa() { local res=$1 out=$2 sc=$3 brate=$4
   (cd "$SIM" && python3 -m flora_analysis.analyze_dense1k --results "$res" --etichete-ns3 --scenario "$sc" \
      --brate "$brate" -o "$out"); }

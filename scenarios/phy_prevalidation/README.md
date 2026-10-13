@@ -42,7 +42,12 @@ Each scenario also has a variant with ADRopt and FEC.
 
 - [`tools/compare_phy_scenarios.py`](../../tools/compare_phy_scenarios.py): numerical comparison of
   both simulators, configuration by configuration.
-- `ns3/lora_analysis` (`--scenario base|collision|capture`) and `flora_analysis`.
+- ns-3: `python3 -m lora_analysis phy --scenario base|collision|capture` (the runners call it in the older
+  form `--input … --scenario …`) and `python3 -m lora_analysis pierderi <scenario>_summary.csv` (loss
+  breakdown); [lora_analysis/README.md](../../lora_analysis/README.md).
+- FLoRa: `flora_analysis`.
+- [`tools/compare_outcome_figs.py`](../../tools/compare_outcome_figs.py): paired outcome figures, through
+  the PHY loaders of `lora_analysis/phy/`.
 
 ## Cost and status
 

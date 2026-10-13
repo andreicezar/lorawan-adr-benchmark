@@ -11,6 +11,14 @@ One folder per scenario, covering both simulators. Each README answers six quest
 The scripts themselves stay where the simulators run them (`ns3/`, `flora/`, `tools/`).
 [docs/SCRIPTS.md](../docs/SCRIPTS.md) lists every script by folder.
 
+The Python analyses have a single source, [`lora_analysis/`](../lora_analysis/README.md):
+- each scenario calls only the analyses it needs, with `python3 -m lora_analysis <analysis>`;
+- [`tools/ruleaza_analizoarele.sh`](../tools/ruleaza_analizoarele.sh) runs them for every scenario of
+  the final campaign.
+
+This covers ns-3 now; FLoRa follows. The analyzers of the early campaigns are kept, unchanged, in
+[`istoric/`](../istoric/README.md).
+
 | Scenario | What we get from it | Runs, ns-3 / FLoRa | Hours on the clock, ns-3 / FLoRa | Status of the results |
 |---|---|---|---|---|
 | [SNR sweep](snr_sweep/README.md) | Replication of the paper's threshold: 0–0.5 dB between the simulators, 1–2.5 dB above the paper. | 1970 / 1970 | 2.2 / 1.9 | Valid; FLoRa with coding rerun after the FEC fix. |
@@ -58,15 +66,12 @@ The scripts themselves stay where the simulators run them (`ns3/`, `flora/`, `to
   [`recover_export.sh`](../flora/simulations/recover_export.sh): recovery after a failed archive step.
 
 **ns-3 helpers:**
-- [`check_der.py`](../ns3/scripts/check_der.py): sanity check of a summary.
 - [`clear_results.sh`](../ns3/scripts/clear_results.sh): clears the result folders.
 - [`adropt-smoke/run_smoke.sh`](../ns3/scratch/adropt-smoke/run_smoke.sh): attribute names exist
   in this ns-3.
 
 **Figures and checks:**
 - [`tools/compare_outcome_figs.py`](../tools/compare_outcome_figs.py): paired ns-3 / FLoRa figures.
-- [`tools/ned_topology/check_legend_parity.py`](../tools/ned_topology/check_legend_parity.py): the
-  same legends in both simulators.
 - [`tools/verifica_repetabilitate_flora.sh`](../tools/verifica_repetabilitate_flora.sh): FLoRa
   repeatability.
 

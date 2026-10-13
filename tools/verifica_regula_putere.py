@@ -15,12 +15,14 @@ FLoRa: ini-ul generat cu gen_redus_inis.py --n 100 --mod ue; .sca confirma si pa
 Rezultatele: omnet/flora/simulations/redus/verificare_putere/.
 """
 import collections
-import csv
 import glob
 import os
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, "/home/andrei/dev")
+from lora_analysis import ns3 as N3  # noqa: E402
 
 DEV = "/home/andrei/dev"
 NS = DEV + "/ns3/ns-3-dev"
@@ -78,12 +80,12 @@ def ns3():
            "--adrDutyCycleBudget=3", "--adrTxPowerPaperRule=true"]
     env = dict(os.environ, LD_LIBRARY_PATH="%s/build/lib:%s" % (NS, os.environ.get("LD_LIBRARY_PATH", "")))
     rc, dt = run(cmd, NS, OUT + "/ns3.log", env)
-    nodes = out.replace(".csv", "_nodes.csv")
+    nodes = N3.nodes_path(out)
     if rc != 0 or not os.path.exists(nodes):
         print("ns-3   EROARE: rularea a esuat (cod %d; jurnal %s/ns3.log)" % (rc, OUT))
         return False
     rows = [(int(float(q["finalSF"])), int(float(q["finalNbTrans"])), float(q["finalTP_dBm"]),
-             float(q["receivedADRCommands"])) for q in csv.DictReader(open(nodes))]
+             float(q["receivedADRCommands"])) for q in N3.read(nodes)]
     print("ns-3   rulare: %.0f s" % dt)
     return summary("ns-3", rows)
 

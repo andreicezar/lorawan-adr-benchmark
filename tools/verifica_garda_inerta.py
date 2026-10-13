@@ -11,19 +11,16 @@ Compara, pe fiecare repetitie, celula densa cu 1000 de dispozitive, cu FEC, in c
 
     python3 ~/dev/tools/verifica_garda_inerta.py     # iesire 0 = identic peste tot
 """
-import csv
 import glob
 import os
 import sys
 
+sys.path.insert(0, "/home/andrei/dev")
+from lora_analysis import ns3  # noqa: E402
+
 NS = "/home/andrei/dev/ns3/ns-3-dev/results_redus/"
 REF_NS = NS + "run_dense1k_n1000_ue_energie_20261005_132910"
 FL = "/home/andrei/dev/omnet/flora/simulations/redus/n1000_ue/"
-
-
-def ns3_rows(p):
-    rows = list(csv.reader(open(p)))
-    return rows[1:]
 
 
 def scalars(p):
@@ -44,8 +41,8 @@ else:
             print("ns-3  rep%d: lipseste %s" % (k, a if not os.path.exists(a) else b))
             ok = False
             continue
-        same_sum = ns3_rows(a) == ns3_rows(b)
-        same_nodes = open(a.replace(".csv", "_nodes.csv")).read() == open(b.replace(".csv", "_nodes.csv")).read()
+        same_sum = ns3.read(a) == ns3.read(b)
+        same_nodes = open(ns3.nodes_path(a)).read() == open(ns3.nodes_path(b)).read()
         print("ns-3  rep%d: rezumat %s, dispozitive %s" % (
             k, "identic" if same_sum else "DIFERIT", "identic" if same_nodes else "DIFERIT"))
         ok = ok and same_sum and same_nodes

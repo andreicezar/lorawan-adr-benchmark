@@ -7,8 +7,9 @@ ADRopt cu FEC, 1/2/4/8 porti, ambele simulatoare.
         --flora-nou omnet/flora/simulations/redus/snr_prag
 
 Cadenta veche = exact sursele figurii 2 (articol_2/build_figures_ro.py: _curve_fl, _curve_ns).
-Pragul = primul SNR, crescator, la care livrarea medie pe repetitii ajunge la 0,99 (_cross din
-articol). Cadenta noua = baleiajul restrans (-26..-12 dB, o singura metoda, numai cu FEC).
+Pragul = primul SNR, crescator, la care livrarea medie pe repetitii ajunge la 0,99 (lora_analysis.stats
+.cross). Cadenta noua = baleiajul restrans (-26..-12 dB, o singura metoda, numai cu FEC). Rularile ns-3
+se citesc cu lora_analysis.ns3.
 
 P4 (2026-10-02), ADR standard cu FEC (Tabelul I), aceleasi surse vechi filtrate pe adrttn:
 
@@ -23,10 +24,14 @@ import glob
 import os
 import re
 import statistics as st
+import sys
+
+sys.path.insert(0, "/home/andrei/dev")
+from lora_analysis import ns3, stats  # noqa: E402
 
 FL_OLD = ("/home/andrei/dev/omnet/flora/simulations/analysis_results/"
           "json_20260806_002142_adropt_snr_sweep_4596/adropt_analysis.csv")
-NS_OLD = "/home/andrei/dev/ns3/ns-3-dev/results/run_snr_*/summaries/*.csv"
+NS_OLD = sorted(glob.glob("/home/andrei/dev/ns3/ns-3-dev/results/run_snr_*"))
 PAPER = {1: -21.5, 2: -22.5, 4: -24.0, 8: -25.0}
 GWS = [1, 2, 4, 8]
 
@@ -40,18 +45,8 @@ def fl_old(g):
     return a
 
 
-def ns(files, g):
-    a = collections.defaultdict(list)
-    for f in files:
-        b = os.path.basename(f)
-        if not b.startswith(NS_PREFIX) or "nofec" in b or "gw%d_" % g not in b or b.endswith("_nodes.csv"):
-            continue
-        try:
-            for r in csv.DictReader(open(f)):
-                a[float(r["meanSnrDb"])].append(float(r["der_extr"]))
-        except Exception:
-            pass
-    return a
+def ns(dirs, g):
+    return ns3.snr_points(ns3.snr_runs(dirs, M, gw=g))
 
 
 def fl_new(folder, g):
@@ -68,10 +63,7 @@ def fl_new(folder, g):
 
 
 def cross(a, target=0.99):
-    for s in sorted(a):
-        if st.mean(a[s]) >= target:
-            return s
-    return None
+    return stats.cross(stats.curve(a), target)
 
 
 def f1(x):
@@ -90,17 +82,14 @@ ap.add_argument("--ref-flora", default=None, help="folderul cu .sca al referinte
 a = ap.parse_args()
 M = a.metoda
 NAME = {"adropt": "ADRopt", "adrttn": "ADR standard"}[M]
-NS_PREFIX = {"adropt": "adropt_", "adrttn": "adr_"}[M]   # run_snr_sweep.sh: ns3::AdrComponent -> adr_
 PAT = re.compile(r'a1-snr(-?[0-9.]+)-ngw(\d+)-"%s"-fectrue-rep(\d+)\.sca$' % M)
 REF = a.ref_ns3 is not None or a.ref_flora is not None
 V, N = ("ref", "test") if REF else ("vechi", "nou")
 
-ns_old_files = (glob.glob(NS_OLD) if not REF else
-                [f for d in (a.ref_ns3 or []) for f in glob.glob(os.path.join(d, "summaries", "*.csv"))])
-ns_new_files = [f for d in a.ns3_nou for f in glob.glob(os.path.join(d, "summaries", "*.csv"))]
+ns_old = NS_OLD if not REF else (a.ref_ns3 or [])
 C = {g: {"fo": (fl_new(a.ref_flora, g) if a.ref_flora else {}) if REF else fl_old(g),
-         "no": ns(ns_old_files, g),
-         "fn": fl_new(a.flora_nou, g) if a.flora_nou else {}, "nn": ns(ns_new_files, g)} for g in GWS}
+         "no": ns(ns_old, g),
+         "fn": fl_new(a.flora_nou, g) if a.flora_nou else {}, "nn": ns(a.ns3_nou, g)} for g in GWS}
 
 print("Pragul: primul SNR la care livrarea medie a %s cu FEC ajunge la 0,99 (dB)\n" % NAME)
 print("| Porti | FLoRa %s | FLoRa %s | ns-3 %s | ns-3 %s | Lucrarea originala |" % (V, N, V, N))

@@ -5,7 +5,7 @@
 # Doua grupuri, exact ca arhiva cu care se compara:
 #   - bratele fara FEC si fara putere: plasa fidela (FALLBACK_KEEP_TP=1), ca PLASA_0925;
 #   - restul: plasa veche, ca ENERGIE_0924 / BAZA_0718 / ETAFEC_0915.
-# Rezultatele merg in results_redus/, nu in results/ (lora_analysis/analyze_dense1k.py ia
+# Rezultatele merg in results_redus/, nu in results/ (python3 -m lora_analysis celula ia
 # implicit ultimul results/run_dense1k_* si le-ar amesteca).
 #
 # Variabile:

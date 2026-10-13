@@ -51,20 +51,14 @@ run_analysis() {
     base|collision|capture)
       # PHY/MAC packet-loss breakdown (input is <scenario>_summary.csv)
       local loss_csv="${run_dir}/${scenario}_summary.csv"
-      if [[ -f lora_analysis/packet_loss_breakdown.py && -f "${loss_csv}" ]]; then
-        python3 -m lora_analysis.packet_loss_breakdown \
+      if [[ -f lora_analysis/phy/packet_loss_breakdown.py && -f "${loss_csv}" ]]; then
+        python3 -m lora_analysis pierderi \
           "${loss_csv}" \
           --output "${plot_dir}/loss_breakdown" \
           2>&1 | tee -a "${run_dir}/logs/analysis.log"
       fi
       ;;
-    adropt)
-      # Paper-figure generator (SNR sweep): fig3/fig4 ADRopt-vs-ADR_TTN comparisons
-      python3 -m lora_analysis.paper_plots \
-        "${run_dir}" -o "${plot_dir}/paper_plots" \
-        2>&1 | tee -a "${run_dir}/logs/analysis.log" \
-        || echo "[WARN] paper_plots failed for ${run_dir}"
-      ;;
+    # adropt: the paper figures (fig. 3 / 4, 99 % CI) are written by the SNR analysis itself
   esac
 
   echo "=== ANALYSIS DONE [${scenario}] -> ${plot_dir} ==="

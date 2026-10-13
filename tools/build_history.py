@@ -13,16 +13,18 @@ Conventii:
             nu absolut: nivelurile difera ~7x intre simulatoare).
   sigma   = diferenta mediilor / (s_pooled * sqrt(2/n)), n = 3 repetitii.
   verdict = semnificativ inseamna |sigma| >= 3.
+Sigma, pasul si verdictul vin din lora_analysis.stats, aceleasi ca in toate celelalte analize.
 """
 import os
 import statistics as st
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, "/home/andrei/dev")
 import history_data as hd  # noqa: E402
+from lora_analysis import stats  # noqa: E402
 
 OUT = "/home/andrei/dev/ADROPT_HISTORY.md"
-SIG = 3.0
 
 NS3 = hd.ns3_all()
 FLO = hd.flora_all()
@@ -67,29 +69,10 @@ def energy(rows, sim):
     return m(rows, "e_fl" if sim == "ns3" else "e_ed")
 
 
-def sigma(a, b, k="der"):
-    xa = [r[k] for r in a]
-    xb = [r[k] for r in b]
-    sp = ((st.stdev(xa) ** 2 + st.stdev(xb) ** 2) / 2.0) ** 0.5
-    se = sp * (2.0 / min(len(xa), len(xb))) ** 0.5
-    if se == 0:
-        return 0.0 if st.mean(xa) == st.mean(xb) else float("inf")
-    return (st.mean(xa) - st.mean(xb)) / se
-
-
-def pct(a, b):
-    if a is None or b is None or not b:
-        return None
-    return 100.0 * (a - b) / b
-
-
-def step(A, B, sim):
-    if not A or not B:
-        return None
-    d = m(A, "der") - m(B, "der")
-    return {"d": d, "s": sigma(A, B), "tx": pct(m(A, "tx"), m(B, "tx")),
-            "e": pct(energy(A, sim), energy(B, sim)),
-            "ident": all(abs(x["der"] - y["der"]) < 1e-12 for x, y in zip(A, B))}
+def step(A, B, sim=None):
+    """A fata de B (liste de repetitii): diferenta livrarii, sigma, cadre, energie, identitate
+    (lora_analysis.stats.step); sim ramane in semnatura pentru apelurile din history_text."""
+    return stats.step(A, B)
 
 
 def verdict(sn, sf):
@@ -101,12 +84,7 @@ def verdict(sn, sf):
         return "doar FLoRa"
     if sn["ident"] and sf["ident"]:
         return "identic bit cu bit în ambele"
-    a, b = abs(sn["s"]) >= SIG, abs(sf["s"]) >= SIG
-    if a and b:
-        return "**se reproduce**" if (sn["d"] > 0) == (sf["d"] > 0) else "**semne opuse**"
-    if not a and not b:
-        return "nesemnificativ în ambele"
-    return "semnificativ doar în " + ("ns-3" if a else "FLoRa")
+    return stats.VERDICT_RAPORT[stats.verdict(sn, sf)]
 
 
 def cell_step(s):

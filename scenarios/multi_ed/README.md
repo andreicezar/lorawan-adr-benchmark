@@ -16,10 +16,13 @@ verdicts.
 
 | Study | ns-3 | FLoRa | Analysis |
 |---|---|---|---|
-| Fixed SNR, co-located devices | [`run_ned_sweep.sh`](../../ns3/scratch/adropt/run_ned_sweep.sh), [`fastrun-ned.sh`](../../ns3/scripts/fastrun-ned.sh) | `examples/adropt_ned_fixedsnr.ini`, [`fastrun-ned.sh`](../../flora/simulations/fastrun-ned.sh) | [`analyze_ned.py`](../../tools/ned_topology/analyze_ned.py) |
-| Real distance | [`run_ned_dist_sweep.sh`](../../ns3/scratch/adropt/run_ned_dist_sweep.sh), [`fastrun-neddist.sh`](../../ns3/scripts/fastrun-neddist.sh) | `examples/adropt_ned_dist.ini`, [`fastrun-neddist.sh`](../../flora/simulations/fastrun-neddist.sh) | [`analyze_ned.py`](../../tools/ned_topology/analyze_ned.py) |
-| Frozen spread topology | [`run_ned_spread_sweep.sh`](../../ns3/scratch/adropt/run_ned_spread_sweep.sh) | `examples/adropt_ned_spread*.ini` | [`compare_spread.py`](../../tools/ned_topology/compare_spread.py), [`ab_verdict.py`](../../tools/ned_topology/ab_verdict.py) |
-| Channel effects: Rayleigh, shadowing, both | [`fastrun-channelgrid.sh`](../../ns3/scripts/fastrun-channelgrid.sh) | `examples/adropt_ned_chan*.ini`, [`fastrun-channelgrid.sh`](../../flora/simulations/fastrun-channelgrid.sh) | [`verify_channel_grid.py`](../../tools/ned_topology/verify_channel_grid.py) |
+| Fixed SNR, co-located devices | [`run_ned_sweep.sh`](../../ns3/scratch/adropt/run_ned_sweep.sh), [`fastrun-ned.sh`](../../ns3/scripts/fastrun-ned.sh) | `examples/adropt_ned_fixedsnr.ini`, [`fastrun-ned.sh`](../../flora/simulations/fastrun-ned.sh) | `python3 -m lora_analysis ned` (ns-3), `flora_analysis --scenario ned`; the July overlay: [`istoric/ned_topology/analyze_ned.py`](../../istoric/ned_topology/analyze_ned.py) |
+| Real distance | [`run_ned_dist_sweep.sh`](../../ns3/scratch/adropt/run_ned_dist_sweep.sh), [`fastrun-neddist.sh`](../../ns3/scripts/fastrun-neddist.sh) | `examples/adropt_ned_dist.ini`, [`fastrun-neddist.sh`](../../flora/simulations/fastrun-neddist.sh) | the same |
+| Frozen spread topology | [`run_ned_spread_sweep.sh`](../../ns3/scratch/adropt/run_ned_spread_sweep.sh) | `examples/adropt_ned_spread*.ini` | `lora_analysis ned`; [`compare_spread.py`](../../istoric/ned_topology/compare_spread.py), [`ab_verdict.py`](../../istoric/ned_topology/ab_verdict.py) (in `istoric/`) |
+| Channel effects: Rayleigh, shadowing, both | [`fastrun-channelgrid.sh`](../../ns3/scripts/fastrun-channelgrid.sh) | `examples/adropt_ned_chan*.ini`, [`fastrun-channelgrid.sh`](../../flora/simulations/fastrun-channelgrid.sh) | `lora_analysis ned`; [`verify_channel_grid.py`](../../istoric/ned_topology/verify_channel_grid.py), [`diag_undershoot.py`](../../istoric/lora_analysis/diag_undershoot.py) (in `istoric/`) |
+
+The one-off analyzers of these studies (July 2026) are in [`istoric/`](../../istoric/README.md), unchanged,
+with what each computed.
 
 **Topologies:**
 - the frozen template: [`make_template.py`](../../tools/ned_topology/make_template.py);

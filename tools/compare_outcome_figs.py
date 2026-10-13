@@ -31,7 +31,7 @@ import pandas as pd
 DEV = Path.home() / "dev"
 NS3 = DEV / "ns3/ns-3-dev"
 FL = DEV / "omnet/flora/simulations/analysis_results"
-sys.path.insert(0, str(NS3))
+sys.path.insert(0, str(DEV))
 
 DEFAULTS = {
     "ns3_collision": NS3 / "results/run_2ed_collision_20260720_225606",
@@ -80,14 +80,14 @@ def _rc(fs: float = 1.0):
 
 
 def load_collision(ns3_dir: Path, flora_csv: Path):
-    from lora_analysis.loaders.collision_loader import CollisionLoader
+    from lora_analysis.phy.loaders.collision_loader import CollisionLoader
     a = CollisionLoader(ns3_dir).load().outcome.value_counts().to_dict()
     b = pd.read_csv(flora_csv).outcome.value_counts().to_dict()
     return a, b, 14
 
 
 def load_capture(ns3_dir: Path, flora_csv: Path):
-    from lora_analysis.loaders.capture_loader import CaptureLoader
+    from lora_analysis.phy.loaders.capture_loader import CaptureLoader
     a = (CaptureLoader(ns3_dir).load({"distance": 3000, "sf": 12, "tp": 14})
          .outcome.value_counts().to_dict())
     b = pd.read_csv(flora_csv).outcome.value_counts().to_dict()

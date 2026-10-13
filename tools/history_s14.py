@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
 """S14 din ADROPT_HISTORY.md: figurile ramase pe campaniile initiale, refacute in conditiile finale
 (P6, 2026-10-05). Cifrele vin din articol_2/date_ue.py, ca figurile si textele articolului."""
-import glob
-import os
 import sys
 
 sys.path.insert(0, "/home/andrei/dev/articol_2")
+sys.path.insert(0, "/home/andrei/dev")
 import date_ue as U  # noqa: E402
-import history_data as hd  # noqa: E402
+from lora_analysis import ns3  # noqa: E402
 
 
 def _d(x):
@@ -28,10 +27,8 @@ def _e_aprox(arm):
     """energia ns-3 a bratului din rularea originala, convertita dupa puterea finala (metoda veche)."""
     v = []
     for d in U.DIRS["P2"][0]:
-        for p in glob.glob(os.path.join(d, "summaries", "%s_rep*.csv" % arm)):
-            if p.endswith("_nodes.csv"):
-                continue
-            e = hd.ns3_rep(p).get("e_fl")
+        for _, _, p in ns3.summary_paths(d, arm):
+            e = ns3.run(p).get("e_fl")
             if e:
                 v.append(e)
     return sum(v) / len(v) if v else None

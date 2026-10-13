@@ -291,8 +291,8 @@ if [[ "${RUN_ANALYSIS}" == "1" ]]; then
     
     # Packet loss breakdown visualization
     echo -e "${BLUE}Generating packet loss breakdown plots...${NC}"
-    if [[ -f "lora_analysis/packet_loss_breakdown.py" ]]; then
-      python3 lora_analysis/packet_loss_breakdown.py \
+    if [[ -f "lora_analysis/phy/packet_loss_breakdown.py" ]]; then
+      python3 -m lora_analysis pierderi \
         "${RUN_DIR}/collision_summary.csv" \
         --output "${PLOT_OUTPUT}/loss_breakdown" \
         2>&1 | tee -a "${RUN_DIR}/logs/collisions_effect_analysis.log"

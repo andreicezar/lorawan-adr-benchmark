@@ -7,10 +7,11 @@
 #   DEV=/path/to/dev bash sync_from_dev.sh
 #
 # What goes where (repo  <-  working tree):
+#   lora_analysis/              <- $DEV/lora_analysis                     the analysis package (single source)
+#   istoric/                    <- $DEV/istoric                           historical analyzers, unchanged
 #   ns3/lorawan/                <- $DEV/ns3/ns-3-dev/src/lorawan          complete ns-3 LoRaWAN module
 #   ns3/scratch/<scenario>/     <- $DEV/ns3/ns-3-dev/scratch/<scenario>   our scenarios and their runners
-#   ns3/scripts/                <- $DEV/ns3/ns-3-dev/{fastrun-*.sh,check_der.py,clear_results.sh}
-#   ns3/lora_analysis/          <- $DEV/ns3/ns-3-dev/lora_analysis        ns-3 result analysis package
+#   ns3/scripts/                <- $DEV/ns3/ns-3-dev/{fastrun-*.sh,clear_results.sh}
 #   flora/                      <- $DEV/omnet/flora                       OMNeT++ project files
 #   flora/src/                  <- $DEV/omnet/flora_fec128/src            FLoRa sources, with the FEC window fix
 #   flora/simulations/          <- $DEV/omnet/flora/simulations           ini/ned/xml, runners, flora_analysis
@@ -58,8 +59,14 @@ for s in adropt adropt-smoke adropt_compare adr-example adr-ttn base capture_1gw
   code "$NS3/scratch/$s" "$REPO/ns3/scratch/$s"
 done
 top "$NS3/scratch" "$REPO/ns3/scratch" 'run-all.sh'
-top "$NS3" "$REPO/ns3/scripts" 'fastrun-*.sh' 'check_der.py' 'clear_results.sh'
-code "$NS3/lora_analysis" "$REPO/ns3/lora_analysis"
+top "$NS3" "$REPO/ns3/scripts" 'fastrun-*.sh' 'clear_results.sh'
+# check_der.py moved to istoric/ (2026-10-13); top() keeps files it no longer copies
+rm -f "$REPO/ns3/scripts/check_der.py"
+
+# ---------------------------------------------------------------- analysis package (ns-3 links to it)
+code "$DEV/lora_analysis" "$REPO/lora_analysis"
+code "$DEV/istoric" "$REPO/istoric"
+rm -rf "$REPO/ns3/lora_analysis"          # its former place, inside the ns-3 tree (until 2026-10-13)
 
 # ---------------------------------------------------------------- FLoRa
 top "$OMN/flora" "$REPO/flora" '.cproject' '.gitignore' '.nedfolders' '.oppbuildspec' '.oppfeaturestate' \

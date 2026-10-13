@@ -48,8 +48,10 @@ These results feed the replication figure and table of article 2 and the replica
 
 - [`tools/compare_snr_prag.py`](../../tools/compare_snr_prag.py): threshold per gateway count, both simulators.
 - [`tools/snr_fara_fec.py`](../../tools/snr_fara_fec.py): the rows without coding.
-- `ns3/lora_analysis` and `flora_analysis`, both `--scenario adropt`. FLoRa first needs the JSON export
-  from [`tools/exporta_json_flora.sh`](../../tools/exporta_json_flora.sh).
+- ns-3: `python3 -m lora_analysis snr --input <run_snr_*>`: curves per gateway count and the paper's
+  figures 3–4 with 99 % CI ([lora_analysis/README.md](../../lora_analysis/README.md)).
+- FLoRa: `flora_analysis --scenario adropt`, after the JSON export from
+  [`tools/exporta_json_flora.sh`](../../tools/exporta_json_flora.sh).
 - The loaders in [`tools/data/date_ue.py`](../../tools/data/date_ue.py) (`threshold`, `snr_curve`).
 - All of them at once: `tools/ruleaza_analizoarele.sh PARTI="snr_cu_codare snr_fara_codare"`.
 

@@ -1,0 +1,10 @@
+# lora_analysis — dependencies
+pandas>=1.5.0
+numpy>=1.21.0
+matplotlib>=3.5.0
+seaborn>=0.12.0      # PHY heatmaps (phy/plots/heatmaps.py)
+
+# optional
+scipy>=1.9           # Student t quantiles of the 99 % CI (stats.ci99); a table is used without it
+plotly>=5.0          # Sankey diagram of the loss breakdown (pierderi)
+openpyxl>=3.0.0      # Excel export of the collision summary (phy/exporters)

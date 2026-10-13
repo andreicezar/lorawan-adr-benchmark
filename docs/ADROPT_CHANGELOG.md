@@ -1,5 +1,49 @@
 # ADRopt Replication — Change History
 
+## 2026-10-13 — analiza ns-3 comasată într-un singur pachet (`~/dev/lora_analysis`)
+
+Cerința: o singură sursă de scripturi Python, iar fiecare scenariu apelează numai ce îi trebuie.
+Primul pas e ns-3; FLoRa urmează.
+
+- **Pachetul `lora_analysis`**, mutat din `ns3/ns-3-dev/` în `~/dev/lora_analysis/`. În rădăcina ns-3
+  a rămas o legătură spre el, deci `python3 -m lora_analysis` din rulatoare merge ca înainte. Conține:
+  - `ns3.py`: singurul cititor al rezultatelor ns-3 (rezumate, `_nodes.csv`, jurnalul `edcfg/`,
+    baleiajele SNR și multi-dispozitiv, blocarea downlink-ului);
+  - `stats.py`: o singură formulă pentru σ, pas, verdictul celor două simulatoare, pragul SNR și IC 99 %;
+  - `lora.py`: timpul de emisie și curenții de emisie FLoRa / ns-3;
+  - `phy/`: scenariile articolului 1;
+  - câte un modul pe analiză, toate apelate cu `python3 -m lora_analysis <analiză>`:
+    - `snr`, `ned`, `phy`, `pierderi`;
+    - `celula` (fost `analyze_dense1k.py`), `cauze` (fost `analyze_loss_causes.py`);
+    - `putere` (fost `analyze_tp_ratchet.py`), `campanii` (fost `compare_campaigns.py`).
+  - Forma veche, `--input … --scenario …`, a rămas pentru rulatoarele din `scratch/`.
+- **Duplicatele scoase:**
+  - cititorul ns-3 era scris de vreo 10 ori: `history_data.ns3_rep`, `date_bilant._ns3_run`, funcțiile
+    ns-3 din `date_ue`, `p2_steps`, `eta_sweep`, `compare_snr_prag`, `snr_fara_fec`, `verifica_*`,
+    `history_s14/s15` și analiza downlink-ului;
+  - σ era scris de 7 ori, verdictul de 3 ori, timpul de emisie de 2 ori.
+  - Instrumentele cu două simulatoare citesc acum ns-3 prin pachet. Partea lor FLoRa e neschimbată
+    până la pasul FLoRa.
+- **Arhiva:** 13 analizoare ale campaniilor inițiale au trecut, nemodificate, în `~/dev/istoric/`. Sunt
+  `analyze_energy`, `diag_undershoot`, `paper_plots`, `check_der`, `chk_9e`, `fit_nofec_sweep`,
+  `compare_redus` și cele 6 scripturi din iulie din `ned_topology/`. `README.md` de acolo spune ce a
+  calculat fiecare, pe ce date și unde e consemnat rezultatul.
+- **Copia de siguranță** a tuturor fișierelor schimbate: `~/dev/_vechi/comasare_ns3_2026-10-13/`.
+- **Verificare.** Analizoarele vechi și cele noi au rulat pe toate seturile campaniei finale, pe cele cu
+  100 de dispozitive și pe câteva campanii vechi; ieșirile s-au comparat fișier cu fișier.
+  - 330 de fișiere identice, figurile pixel cu pixel. Printre ele: toate tabelele de pași, verdictele,
+    `ADROPT_HISTORY.md` și ieșirile `date_ue.py`, `date_bilant.py`, plus datele prezentării de stare.
+  - Diferențele, toate intenționate:
+    - **corectat:** cititorul vechi lua și `_nodes.csv` drept rulări. Un baleiaj SNR de 580 de rulări
+      ieșea în 1160 de rânduri, jumătate goale, marcate ADRopt fără codare. Din ele veneau două figuri
+      goale, PLR fără codare la baleiajele numai cu codare și `*_vs_snr_adropt.png` la ADR standard;
+      acum lipsesc.
+    - Figurile pe SNR poartă mereu algoritmul în nume (`der_err_vs_snr_adropt.png`); imaginea e aceeași.
+    - Repetițiile se citesc în ordinea fișierelor. Mediile nu se schimbă, pentru că modulul statistics
+      adună exact.
+- **Altele.** Analizele `snr` și `ned` nu mai rescriu `simulation_config.json` în folderul rulării. Din
+  `config.py` au ieșit valorile de referință care nu erau din lucrare (`COUTAUD_REFERENCE`, oprite din iunie).
+
 ## 2026-10-12 (noaptea) — puterea plasei ADRopt: aceeași fără codare, diferită cu codare
 
 Verificat fără simulări noi: codul, valorile efective din `.sca` (liniile `par`), jurnalele runner-elor

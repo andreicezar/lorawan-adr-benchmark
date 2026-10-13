@@ -10,28 +10,23 @@ daca nu exista pana la +10 dB) si eroarea medie (1 - livrarea) la SNR >= 0 dB.
     python3 ~/dev/tools/snr_fara_fec.py
 """
 import collections
-import csv
 import glob
 import os
 import re
 import statistics as st
+import sys
+
+sys.path.insert(0, "/home/andrei/dev")
+from lora_analysis import ns3 as N3, stats  # noqa: E402
 
 NS = "/home/andrei/dev/ns3/ns-3-dev/results_redus/snr_fara_fec_ue/"
 FL = "/home/andrei/dev/omnet/flora/simulations/redus/"
 
 
 def ns3(method):
-    pref = "adropt_" if method == "adropt" else "adr_"
     # o rulare reluata (folder run_snr_* mai nou) o inlocuieste pe cea intrerupta, dupa numele fisierului
-    files = {}
-    for f in sorted(glob.glob(os.path.join(NS, "run_snr_*", "summaries", pref + "snr*_gw1_nofec*.csv"))):
-        if not f.endswith("_nodes.csv"):
-            files[os.path.basename(f)] = f
-    a = collections.defaultdict(list)
-    for f in files.values():
-        for r in csv.DictReader(open(f)):
-            a[float(r["meanSnrDb"])].append(float(r["der_extr"]))
-    return a
+    files = {os.path.basename(f): f for f in N3.snr_runs(sorted(glob.glob(NS + "run_snr_*")), method, gw=1, fec=False)}
+    return N3.snr_points(files.values())
 
 
 def flora(method):
@@ -52,8 +47,8 @@ def flora(method):
 
 def metrics(a):
     """(primul SNR cu livrare medie >= 0,99 sau None, eroarea medie la SNR >= 0 dB, rulari)."""
-    curve = sorted((s, st.mean(v)) for s, v in a.items())
-    thr = next((s for s, d in curve if d >= 0.99), None)
+    curve = stats.curve(a)
+    thr = stats.cross(curve, 0.99)
     err = [1 - d for s, d in curve if s >= 0]
     return thr, (st.mean(err) if err else None), sum(len(v) for v in a.values())
 

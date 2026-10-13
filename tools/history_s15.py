@@ -6,7 +6,6 @@ corecturile se fac aici, niciodata in ADROPT_HISTORY.md.
 Rularile corectate: omnet/flora/simulations/redus/<set>_fec128/ (biblioteca din
 ~/dev/omnet/flora_fec128/src, ruleaza ~/dev/omnet/flora_fec128/fec128.py). Un set inca nereluat
 apare ca atare in tabele."""
-import csv
 import datetime
 import glob
 import os
@@ -17,8 +16,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, "/home/andrei/dev/articol_2")
 sys.path.insert(0, "/home/andrei/dev/omnet/flora_fec128")
+sys.path.insert(0, "/home/andrei/dev")
 import date_ue as U  # noqa: E402
 import history_data as hd  # noqa: E402
+from lora_analysis import ns3  # noqa: E402
 
 FIN = U.DIRS["P2"][0][0]           # ns-3, celula densa, bratele cu FEC ale campaniei finale
 FIX = "_fec128"
@@ -58,8 +59,8 @@ def _ns_sc(p):
 def _ns3(arm):
     """[(direct %, dupa decodare %)] pe repetitii; direct = cadre logice primite / trimise."""
     out = []
-    for p in sorted(glob.glob(os.path.join(FIN, "summaries", arm + "_rep[0-9].csv"))):
-        r = next(csv.DictReader(open(p)))
+    for _, _, p in ns3.summary_paths(FIN, arm):
+        r = ns3.summary(p)
         out.append((100.0 * float(r["logical_recv"]) / float(r["logical_sent"]),
                     100.0 * float(r["der_extr"])))
     return out

@@ -40,7 +40,7 @@ cd "$(dirname "$0")/../.."          # ns-3 root
 #   EXTRA_ARGS="..."    argumente adaugate la fiecare rulare, de ex. cadenta de
 #                       pana la 2026-09-28: "--adrDecisionPeriod=1 --adrTtnCadence=false"
 #   RESULTS_DIR         implicit results; pentru celula redusa foloseste alt folder,
-#                       altfel lora_analysis/analyze_dense1k.py o ia drept "ultima rulare"
+#                       altfel python3 -m lora_analysis celula o ia drept "ultima rulare"
 # =============================================================================
 TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/ned_topology/dense1k_topology.csv}
 if [[ ! -f "${TOPOLOGY_FILE}" ]]; then
@@ -342,5 +342,5 @@ echo ""
 echo "============================================================"
 echo "Dense1k sweep complete."
 echo "Results: ${RUN_DIR}/summaries/"
-echo "Analyze: python3 -m lora_analysis -i ${RUN_DIR} -s adropt -p adropt -o plots/dense1k${RUN_TAG:+_${RUN_TAG}}"
+echo "Analyze: python3 -m lora_analysis celula --run ${RUN_DIR} -o plots/dense1k${RUN_TAG:+_${RUN_TAG}}"
 echo "============================================================"

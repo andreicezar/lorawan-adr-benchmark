@@ -70,16 +70,19 @@ runs all of these:
 - [`tools/p2_steps.py`](../../tools/p2_steps.py): steps, power, PERmax.
 - [`tools/eta_sweep.py`](../../tools/eta_sweep.py).
 - [`tools/verifica_garda_inerta.py`](../../tools/verifica_garda_inerta.py).
-- ns-3 `lora_analysis`: `analyze_dense1k`, `analyze_loss_causes`, `analyze_tp_ratchet`,
-  `compare_campaigns`.
+- ns-3, [`python3 -m lora_analysis`](../../lora_analysis/README.md):
+  - `celula`: each set;
+  - `cauze`: every set except the guard;
+  - `putere`: the power set;
+  - `campanii`: the exact-energy reruns against the original runs.
 - FLoRa `flora_analysis`: `analyze_dense1k`, `check_nbtrans_tx`.
 - Loaders: [`tools/data/date_ue.py`](../../tools/data/date_ue.py) (P1, P2) and
   [`date_n100.py`](../../tools/data/date_n100.py).
 
 ## Other scripts of this scenario (initial campaigns, calibration, checks)
 
-**Calibration:** [`tools/compare_redus.py`](../../tools/compare_redus.py) checks that the reduced
-cell gives the same claims as the full one.
+**Calibration:** [`istoric/tools/compare_redus.py`](../../istoric/tools/compare_redus.py) checked that the
+reduced cell gives the same claims as the full one (September; in `istoric/`).
 
 **Configurations:** [`tools/ned_topology/gen_eta_inis.py`](../../tools/ned_topology/gen_eta_inis.py)
 generates the η-plan configurations of the full cell.
@@ -87,10 +90,11 @@ generates the η-plan configurations of the full cell.
 **Initial campaigns:**
 - [`flora/simulations/fastrun-dense1k.sh`](../../flora/simulations/fastrun-dense1k.sh): ADRopt
   versus standard ADR, 3 repetitions.
-- [`tools/fit_nofec_sweep.py`](../../tools/fit_nofec_sweep.py): curves of the no-FEC t and η sweeps.
-- [`tools/ned_topology/plot_t_sweep.py`](../../tools/ned_topology/plot_t_sweep.py): t on its own axis.
-- [`ns3/scratch/adropt/chk_9e.py`](../../ns3/scratch/adropt/chk_9e.py): the arithmetic of the
-  threshold window.
+- Their one-off analyzers are in [`istoric/`](../../istoric/README.md), unchanged:
+  - `analyze_energy.py`: the energy campaign of 2026-09-24;
+  - `fit_nofec_sweep.py`: curves of the no-FEC t and η sweeps;
+  - `plot_t_sweep.py`: t on its own axis;
+  - `chk_9e.py`: the arithmetic of the threshold window.
 
 **Power rule:**
 - [`tools/verifica_regula_putere.py`](../../tools/verifica_regula_putere.py): checks the rule in both

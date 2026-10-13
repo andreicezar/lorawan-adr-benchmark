@@ -2,13 +2,14 @@
 """Recalculeaza fiecare scenariu din datele brute, ambele simulatoare -> history_data.json.
 
 Cadre = transmisii FIZICE: ns-3 suma sentPackets din _nodes.csv (NU mac_sent), FLoRa suma
-LoRaNic.mac numSent. Energie ns-3 recalculata cu tabelul de curenti FLoRa (date_bilant._ns3_run).
+LoRaNic.mac numSent. Energie ns-3 recalculata cu tabelul de curenti FLoRa. Rularile ns-3 se citesc cu
+lora_analysis.ns3.run, ca in toate celelalte analize.
 """
-import csv, glob, json, os, re, statistics as st, sys
+import glob, json, os, re, sys
 from multiprocessing import Pool
 
-sys.path.insert(0, "/home/andrei/dev/articol_2")
-from date_bilant import _ns3_run  # noqa: E402
+sys.path.insert(0, "/home/andrei/dev")
+from lora_analysis import ns3  # noqa: E402
 
 FL = "/home/andrei/dev/omnet/flora/simulations"
 sys.path.insert(0, FL)
@@ -34,58 +35,12 @@ CAMP = {
 for d in sorted(glob.glob(NS + "run_fec_t_sweep_*")):
     CAMP["FECT_" + d.split("run_fec_t_sweep_")[1]] = os.path.basename(d)
 
-GWK = ["gw_received", "gw_interfered", "gw_no_more_rx", "gw_under_sens", "gw_lost_tx"]
-
-
-def fl(x):
-    try:
-        return float(x)
-    except (TypeError, ValueError):
-        return None
-
-
-def ns3_rep(p):
-    r = list(csv.DictReader(open(p)))[0]
-    np_ = p.replace(".csv", "_nodes.csv")
-    nodes = list(csv.DictReader(open(np_))) if os.path.exists(np_) else []
-    out = {
-        "der": 100.0 * float(r["der_extr"]),
-        "mac_sent": fl(r.get("mac_sent")),
-        "fec": r.get("fec"), "perMax": fl(r.get("perMax")), "simTime": fl(r.get("simTime_s")),
-        "nDev": int(r["nDevices"]), "nGW": int(r["nGateways"]), "adrType": r.get("adrType"),
-        "R": fl(r.get("historyRange")),
-    }
-    if nodes:
-        n = len(nodes)
-        out["tx"] = sum(int(float(q["sentPackets"])) for q in nodes)
-        out["nb"] = sum(float(q["finalNbTrans"]) for q in nodes) / n
-        out["sf"] = sum(float(q["finalSF"]) for q in nodes) / n
-        out["cmds"] = sum(float(q["receivedADRCommands"]) for q in nodes) / n
-        tpk = "finalTP_dBm" if "finalTP_dBm" in nodes[0] else ("finalTP" if "finalTP" in nodes[0] else None)
-        if tpk:
-            out["at14"] = 100.0 * sum(float(q[tpk]) >= 14 for q in nodes) / n
-            out["tp"] = sum(float(q[tpk]) for q in nodes) / n
-    try:
-        out["e_fl"] = _ns3_run(p)[1]
-    except Exception:
-        out["e_fl"] = None
-    if "energy_all_eds_J" in r:
-        out["e_ns3"] = float(r["energy_all_eds_J"]) / out["nDev"]
-    if "gw_received" in r:
-        tot = sum(int(r[k]) for k in GWK)
-        out.update({k: 100.0 * int(r[k]) / tot for k in GWK})
-    return out
-
-
 def ns3_all():
     res = {}
     for cname, d in CAMP.items():
         arms = {}
-        for p in sorted(glob.glob(NS + d + "/summaries/*_rep*.csv")):
-            m = re.match(r"(.+)_rep(\d+)\.csv$", os.path.basename(p))
-            if not m:
-                continue
-            arms.setdefault(m.group(1), []).append(ns3_rep(p))
+        for arm, _, p in ns3.summary_paths(NS + d):
+            arms.setdefault(arm, []).append(ns3.run(p))
         res[cname] = {"dir": d, "arms": arms}
     return res
 

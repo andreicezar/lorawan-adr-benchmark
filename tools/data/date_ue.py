@@ -28,11 +28,12 @@ finala, cu conditia ca livrarea sa fie identica bit cu bit cu rularea originala.
 
 Folderele sunt fixate, ca o rulare ulterioara sa nu se amestece. Numele bratelor: ca in
 tools/p2_steps.py (densa: <brat>[_nofec]; verificare: <brat>_fec{true,false}).
+Rularile ns-3 se citesc cu lora_analysis.ns3; sigma, pasul, verdictul si pragul vin din
+lora_analysis.stats, timpul de emisie din lora_analysis.lora (aceleasi in toate analizele).
 
     python3 date_ue.py      # tipareste toate numerele folosite in text
 """
 import collections
-import csv
 import glob
 import os
 import re
@@ -41,7 +42,9 @@ import sys
 from functools import lru_cache
 
 sys.path.insert(0, "/home/andrei/dev/tools")
+sys.path.insert(0, "/home/andrei/dev")
 import history_data as hd  # noqa: E402
+from lora_analysis import lora, ns3 as N3, stats  # noqa: E402
 
 NS = "/home/andrei/dev/ns3/ns-3-dev/results_redus/"
 FL = "/home/andrei/dev/omnet/flora/simulations/redus/"
@@ -78,27 +81,17 @@ ENERGIE = {"P2": [NS + "run_dense1k_n1000_ue_energie_20261005_132910",
                   NS + "run_dense1k_n1000_ue_energie_nofec_20261005_133413"]}
 
 
-def _ns3_summaries(d):
-    for p in glob.glob(os.path.join(d, "summaries", "*_rep*.csv")):
-        m = re.match(r"(.+)_rep(\d+)\.csv$", os.path.basename(p))
-        if m:
-            yield m.group(1), int(m.group(2)), p
-
-
 @lru_cache(maxsize=None)
 def _load(scen, sim):
     arms = collections.defaultdict(list)
     ns_dirs, fl_dir = DIRS[scen][:2]
     pats = DIRS[scen][2] if len(DIRS[scen]) > 2 else ["*.sca"]
     if sim == "ns3":
-        for d in ns_dirs:
-            for arm, rep, p in _ns3_summaries(d):
-                r = hd.ns3_rep(p)
-                r["rep"] = rep
-                arms[arm].append(r)
+        for arm, rows in N3.arms(ns_dirs).items():
+            arms[arm].extend(rows)
         for d in ENERGIE.get(scen, []):
-            for arm, rep, p in _ns3_summaries(d):
-                x = hd.ns3_rep(p)
+            for arm, rep, p in N3.summary_paths(d):
+                x = N3.run(p)
                 hit = [r for r in arms.get(arm, []) if r["rep"] == rep]
                 if len(hit) != 1 or hit[0]["der"] != x["der"] or hit[0].get("tx") != x.get("tx"):
                     raise SystemExit("energia exacta: %s rep %d din %s nu reproduce rularea originala"
@@ -135,28 +128,15 @@ def stat(scen, sim, arm):
 
 
 def step(scen, sim, a, b):
-    """(diferenta de livrare in pp, sigma, cadre in %, energie in %) pentru a fata de b."""
-    A, B = stat(scen, sim, a), stat(scen, sim, b)
-    if not A or not B or A["n"] < 2 or B["n"] < 2:
-        return None
-    d = A["der"] - B["der"]
-    sp = ((A["sd"] ** 2 + B["sd"] ** 2) / 2.0) ** 0.5
-    se = sp * (2.0 / min(A["n"], B["n"])) ** 0.5
-    s = d / se if se else (0.0 if d == 0 else float("inf"))
-    tx = 100.0 * (A["tx"] - B["tx"]) / B["tx"] if A["tx"] and B["tx"] else None
-    e = 100.0 * (A["e"] - B["e"]) / B["e"] if A["e"] and B["e"] else None
-    return d, s, tx, e
+    """(diferenta de livrare in pp, sigma, cadre in %, energie in %) pentru a fata de b
+    (lora_analysis.stats.step); None daca vreun brat are sub doua repetitii."""
+    s = stats.step(reps(scen, sim, a), reps(scen, sim, b))
+    return None if s is None else (s["d"], s["s"], s["tx"], s["e"])
 
 
 def verdict(s3, sf):
-    if s3 is None or sf is None:
-        return "incomplet"
-    a, b = abs(s3[1]) >= 3, abs(sf[1]) >= 3
-    if a and b:
-        return "se reproduce" if (s3[0] > 0) == (sf[0] > 0) else "semne opuse"
-    if not a and not b:
-        return "nesemnificativ în ambele"
-    return "numai în " + ("ns-3" if a else "FLoRa")
+    """Regula celor doua simulatoare (lora_analysis.stats.verdict), in cuvintele documentelor."""
+    return stats.VERDICT_TEXT[stats.verdict(s3, sf)]
 
 
 # ---------------------------------- pragul SNR ----------------------------------
@@ -166,13 +146,7 @@ def snr_curve(method, camp, sim, g):
     ns_dir, fl_dir = SNR[(method, camp)]
     a = collections.defaultdict(list)
     if sim == "ns3":
-        pref = "adropt_" if method == "adropt" else "adr_"
-        for f in glob.glob(os.path.join(ns_dir, "summaries", "*.csv")):
-            b = os.path.basename(f)
-            if not b.startswith(pref) or "nofec" in b or "gw%d_" % g not in b or b.endswith("_nodes.csv"):
-                continue
-            for r in __import__("csv").DictReader(open(f)):
-                a[float(r["meanSnrDb"])].append(float(r["der_extr"]))
+        a = N3.snr_points(N3.snr_runs([ns_dir], method, gw=g))
     else:
         pat = re.compile(r'a1-snr(-?[0-9.]+)-ngw(\d+)-"%s"-fectrue-rep\d+\.sca$' % method)
         for p in glob.glob(os.path.join(fl_dir, "*.sca")):
@@ -183,24 +157,12 @@ def snr_curve(method, camp, sim, g):
                 if line.startswith("scalar ") and "networkServer" in line and " LoRa_NS_DER_after_FEC_gf256 " in line:
                     a[float(m.group(1))].append(float(line.split()[3]))
                     break
-    return tuple(sorted((s, st.mean(v)) for s, v in a.items()))
+    return tuple(stats.curve(a))
 
 
 def threshold(method, camp, sim, g, target=0.99):
-    for s, d in snr_curve(method, camp, sim, g):
-        if d >= target:
-            return s
-    return None
-
-
-def lora_toa(sf, pl_bytes=28, bw=125000, n_pre=8, cr=1):
-    """Timpul de emisie LoRa (s), formula Semtech, ca lora_analysis/paper_figures.lora_toa:
-    28 B = 15 B de aplicatie + 13 B de antet LoRaWAN, CRC, antet explicit, optimizare la SF11-12."""
-    import math
-    de = 1 if sf >= 11 else 0
-    t_sym = (2 ** sf) / bw
-    n = math.ceil((8 * pl_bytes - 4 * sf + 28 + 16) / (4 * (sf - 2 * de))) * (cr + 4)
-    return (n_pre + 4.25) * t_sym + (8 + max(n, 0)) * t_sym
+    """Primul SNR la care livrarea medie atinge tinta (pragul DER < 0,01)."""
+    return stats.cross(snr_curve(method, camp, sim, g), target)
 
 
 @lru_cache(maxsize=None)
@@ -211,20 +173,15 @@ def snr_cost(method, camp, sim, g):
     simulatoare; analizorul lora_analysis imparte mac_sent la pachete, iar in ns-3 mac_sent include si
     repetitii, deci le numara de doua ori (2026-10-06)."""
     ns_dir, fl_dir = SNR[(method, camp)]
-    ref = lora_toa(7)
+    ref = lora.toa(7)
     a = collections.defaultdict(list)
     if sim == "ns3":
-        pref = "adropt_" if method == "adropt" else "adr_"
-        for f in glob.glob(os.path.join(ns_dir, "summaries", "*.csv")):
-            b = os.path.basename(f)
-            if not b.startswith(pref) or "nofec" in b or "gw%d_" % g not in b or b.endswith("_nodes.csv"):
+        for f in N3.snr_runs([ns_dir], method, gw=g):
+            if not os.path.exists(N3.nodes_path(f)):
                 continue
-            nodes = f[:-4] + "_nodes.csv"
-            if not os.path.exists(nodes):
-                continue
-            snr = float(next(csv.DictReader(open(f)))["meanSnrDb"])
-            n = next(csv.DictReader(open(nodes)))
-            a[snr].append(2 * float(n["finalNbTrans"]) * lora_toa(int(float(n["finalSF"]))) / ref)
+            snr = float(N3.summary(f)["meanSnrDb"])
+            n = N3.nodes(f)[0]
+            a[snr].append(2 * float(n["finalNbTrans"]) * lora.toa(int(float(n["finalSF"]))) / ref)
     else:
         pat = re.compile(r'a1-snr(-?[0-9.]+)-ngw(\d+)-"%s"-fectrue-rep\d+\.sca$' % method)
         for p in glob.glob(os.path.join(fl_dir, "*.sca")):
@@ -238,7 +195,7 @@ def snr_cost(method, camp, sim, g):
                         and q[2] in ("finalSF", "finalNbTrans"):
                     v[q[2]] = float(q[3])
             if len(v) == 2:
-                a[float(m.group(1))].append(2 * v["finalNbTrans"] * lora_toa(int(v["finalSF"])) / ref)
+                a[float(m.group(1))].append(2 * v["finalNbTrans"] * lora.toa(int(v["finalSF"])) / ref)
     return tuple(sorted((s, st.mean(x), st.stdev(x) if len(x) > 1 else 0.0, len(x)) for s, x in a.items()))
 
 
@@ -254,13 +211,10 @@ def ned4km(sim):
     la 4 km; metoda "adropt" (ADRopt + limita) sau "adrttn" (standard)."""
     out = collections.defaultdict(list)
     if sim == "ns3":
-        for f in glob.glob(os.path.join(NED4KM[0], "summaries", "*.csv")):
-            m = re.search(r"_ned(\d+)_d4000_gw1_fec_r\d+\.csv$", os.path.basename(f))
-            if not m:
-                continue
-            for r in csv.DictReader(open(f)):
+        for n, f in N3.ned_runs(NED4KM[0], distance=4000, gw=1, fec=True):
+            for r in N3.read(f):
                 alg = "adropt" if "AdrOpt" in r["adrType"] else "adrttn"
-                out[(alg, int(m.group(1)))].append(
+                out[(alg, n)].append(
                     (100.0 * float(r["der_extr"]), 1.0 - float(r["logical_recv"]) / float(r["logical_sent"])))
     else:
         for p in glob.glob(os.path.join(NED4KM[1], "*.sca")):
@@ -307,10 +261,9 @@ def dlstarv(sim):
     if sim == "ns3":
         for n in DL_N:
             for sf in DL_SF:
-                p = os.path.join(DLSTARV[0], "ns3_n%d_sf%d.csv" % (n, sf))
-                rows = list(csv.DictReader(open(p))) if os.path.exists(p) else []
-                if rows:
-                    out[(n, sf)] = {"der": 100.0 * float(rows[-1]["der_extr"])}
+                der = N3.dlstarv_der(DLSTARV[0], n, sf)
+                if der is not None:
+                    out[(n, sf)] = {"der": 100.0 * der}
         return out
     for p in glob.glob(os.path.join(DLSTARV[1], "dlstarv-*.sca")):
         m = re.search(r"dlstarv-ned(\d+)-sf(\d+)-", os.path.basename(p))

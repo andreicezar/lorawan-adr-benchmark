@@ -58,7 +58,7 @@ with those values frozen, on a topology they were not tuned on?
 
 [`tools/ruleaza_analizoarele.sh`](../../tools/ruleaza_analizoarele.sh) `PARTI=verificare` runs:
 - [`tools/p2_steps.py`](../../tools/p2_steps.py) (`p2p3`, `p5`, `verificare_putere`);
-- `analyze_dense1k` and `analyze_loss_causes` in ns-3, `analyze_dense1k` in FLoRa.
+- in ns-3, `python3 -m lora_analysis celula` and `cauze` on each set; in FLoRa, `analyze_dense1k`.
 
 Loaders: [`tools/data/date_ue.py`](../../tools/data/date_ue.py) (HO).
 
