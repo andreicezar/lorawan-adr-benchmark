@@ -1,6 +1,0 @@
-[submodule "simulators/ns3"]
-	path = simulators/ns3
-	url = git@github.com:andreicezar/lorawan-adr-ns3-fork.git
-[submodule "simulators/flora"]
-	path = simulators/flora
-	url = git@github.com:andreicezar/lorawan-adr-omnetpp-flora-fork.git

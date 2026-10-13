@@ -1,0 +1,106 @@
+#!/bin/bash
+
+# Navigate to the NS-3 development directory
+cd ~/dev/ns3/ns-3-dev
+
+# =============================================================================
+# ANALYSIS HELPER
+# -----------------------------------------------------------------------------
+# Runs the lora_analysis analyzer for the most recent results directory of a
+# scenario and writes the plots under plots/<run_id> (NOT inside results/).
+#
+# The per-scenario sweep scripts are invoked below with RUN_ANALYSIS=0 so that
+# analysis is driven centrally from here (single pass, one source of truth).
+#
+# Usage: run_analysis <scenario> "<results_glob>" [profile]
+#   scenario : base | collision | capture | adropt  (passed to --scenario)
+#   glob     : shell glob matching the run dir(s); newest match is analyzed
+#   profile  : lora_analysis output profile (default: standard)
+# =============================================================================
+run_analysis() {
+  local scenario="$1"
+  local glob="$2"
+  local profile="${3:-standard}"
+
+  # Newest results dir matching the glob = the one the sweep just produced.
+  local run_dir
+  run_dir=$(ls -1dt ${glob} 2>/dev/null | head -n1)
+  if [[ -z "${run_dir}" || ! -d "${run_dir}" ]]; then
+    echo "[WARN] run_analysis(${scenario}): no results dir matching '${glob}', skipping analysis"
+    return 0
+  fi
+  if [[ ! -d lora_analysis ]]; then
+    echo "[WARN] run_analysis(${scenario}): lora_analysis/ not found, skipping analysis"
+    return 0
+  fi
+
+  local run_id="${run_dir##*/}"
+  local plot_dir="plots/${run_id}"
+  echo "=== ANALYZE [${scenario}] ${run_dir} -> ${plot_dir} (profile=${profile}) ==="
+  mkdir -p "${plot_dir}" "${run_dir}/logs"
+
+  python3 -m lora_analysis \
+    --input  "${run_dir}" \
+    --output "${plot_dir}" \
+    --scenario "${scenario}" \
+    --profile  "${profile}" \
+    2>&1 | tee "${run_dir}/logs/analysis.log"
+
+  # Scenario-specific extra analyzers
+  case "${scenario}" in
+    base|collision|capture)
+      # PHY/MAC packet-loss breakdown (input is <scenario>_summary.csv)
+      local loss_csv="${run_dir}/${scenario}_summary.csv"
+      if [[ -f lora_analysis/packet_loss_breakdown.py && -f "${loss_csv}" ]]; then
+        python3 -m lora_analysis.packet_loss_breakdown \
+          "${loss_csv}" \
+          --output "${plot_dir}/loss_breakdown" \
+          2>&1 | tee -a "${run_dir}/logs/analysis.log"
+      fi
+      ;;
+    adropt)
+      # Paper-figure generator (SNR sweep): fig3/fig4 ADRopt-vs-ADR_TTN comparisons
+      python3 -m lora_analysis.paper_plots \
+        "${run_dir}" -o "${plot_dir}/paper_plots" \
+        2>&1 | tee -a "${run_dir}/logs/analysis.log" \
+        || echo "[WARN] paper_plots failed for ${run_dir}"
+      ;;
+  esac
+
+  echo "=== ANALYSIS DONE [${scenario}] -> ${plot_dir} ==="
+}
+
+# 1. Clean
+echo "=== CLEAN BUILD ==="
+rm -rf build cmake-cache
+
+# 2. Configure
+echo "=== CONFIGURE ==="
+./ns3 configure --build-profile=optimized --enable-examples --enable-tests
+
+# 3. Build
+echo "=== FIRST BUILD ==="
+./ns3 build
+
+# 4. base/collision/capture (same PHY sweeps, no ADRopt, no FEC)
+# Globs use the digit right after the scenario name so they match the
+# no-ADRopt run dirs and never the *_adropt_* ones.
+echo "=== RUN BASE ==="
+RUN_ANALYSIS=0 bash scratch/base/run_parallel_base.sh
+RC_BASE=$?
+if [[ $RC_BASE -ne 0 ]]; then echo "[WARN] base exited with code $RC_BASE"; fi
+run_analysis base "results/run_base_[0-9]*" standard
+
+echo "=== RUN COLLISION ==="
+RUN_ANALYSIS=0 bash scratch/collisions_1gw_2eds/run_poc_parallel-collisions.sh
+RC_COLL=$?
+if [[ $RC_COLL -ne 0 ]]; then echo "[WARN] collision exited with code $RC_COLL"; fi
+run_analysis collision "results/run_2ed_collision_[0-9]*" full
+
+echo "=== RUN CAPTURE ==="
+RUN_ANALYSIS=0 bash scratch/capture_1gw_2eds/run_poc_parallel-capture.sh
+RC_CAP=$?
+if [[ $RC_CAP -ne 0 ]]; then echo "[WARN] capture exited with code $RC_CAP"; fi
+run_analysis capture "results/run_capture_full_[0-9]*" standard
+
+echo "=== ALL DONE ==="

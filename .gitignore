@@ -1,15 +1,41 @@
+# build outputs
+*.o
+*.so
+*.a
+*.d
+out/
+build/
+cmake-cache/
+flora/src/flora
+flora/src/flora_dbg
+flora/src/Makefile
+*_m.cc
+*_m.h
 
-# Python junk
+# simulation results are never stored in this repository
+*.sca
+*.vec
+*.vci
+*.elog
+results/
+results_redus/
+json_exports/
+
+# Python
 __pycache__/
 *.pyc
 *.pyo
 
-# OS/editor junk
+# OS and editors
 .DS_Store
 Thumbs.db
+*:Zone.Identifier
 *.swp
 *.swo
+*~
 
-# Logs/temp
+# logs, temporary files, backups
 *.log
 *.tmp
+*.out
+*.bak*

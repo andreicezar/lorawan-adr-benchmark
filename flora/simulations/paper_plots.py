@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""
+paper_plots.py — Generate all paper figures from FLoRa ADRopt campaign results.
+
+Reads: json_exports/json_TIMESTAMP_*/ directories (via AdroptLoader)
+Produces: plots in an output directory
+
+Usage:
+    python3 simulations/paper_plots.py simulations/json_exports/json_20260507_114516_adropt_fec_min_3272
+    python3 simulations/paper_plots.py simulations/json_exports/json_20260507_114516_adropt_fec_min_3272 -o my_plots
+
+    # Merge multiple export directories:
+    python3 simulations/paper_plots.py simulations/json_exports/json_*_adropt_*
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+
+def _safe_yerr(std_series):
+    """Return None when all std values are NaN (single-run data) to suppress misleading error bars (T8)."""
+    if std_series.isna().all():
+        return None
+    return std_series.fillna(0)
+
+# Add parent for flora_analysis import
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from flora_analysis.loaders.adropt_loader import AdroptLoader
+
+
+# =============================================================================
+# STYLE
+# =============================================================================
+plt.rcParams.update({
+    "figure.figsize": (8, 5),
+    "font.size": 11,
+    "axes.grid": True,
+    "grid.alpha": 0.3,
+    "legend.framealpha": 0.9,
+    "savefig.dpi": 150,
+})
+
+COLORS_ADR = {"adropt": "C0", "adrttn": "C1"}
+MARKERS_ADR = {"adropt": "o", "adrttn": "s"}
+LABEL_ADR = {"adropt": "ADRopt", "adrttn": "ADR-TTN"}
+
+COLORS_FEC = {"no_fec": "C0", "fec": "C1"}
+MARKERS_FEC = {"no_fec": "o", "fec": "s"}
+
+
+# Import Coutaud reference data from shared config (T9)
+try:
+    from flora_analysis.config import COUTAUD_REFERENCE
+except ImportError:
+    # Fallback for direct script execution
+    COUTAUD_REFERENCE = {
+        "fig3_der_adropt": {1: 0.0520, 2: 0.0125, 4: 0.0042, 8: 0.0018},
+        "fig3_der_adrttn": {1: 0.0780, 2: 0.0310, 4: 0.0095, 8: 0.0048},
+        "fig4_plr_adropt": {1: 0.0480, 2: 0.0108, 4: 0.0035, 8: 0.0012},
+        "fig4_plr_adrttn": {1: 0.0720, 2: 0.0285, 4: 0.0082, 8: 0.0040},
+    }
+
+
+# =============================================================================
+# HELPERS
+# =============================================================================
+def _add_coutaud_overlay(ax, ref_keys):
+    """Add Coutaud reference lines to an axis."""
+    markers = ['^', 'v', 'D', 'P']
+    for i, (ref_key, ref_label) in enumerate(ref_keys):
+        ref = COUTAUD_REFERENCE.get(ref_key, {})
+        ref_gw = [k for k, v in sorted(ref.items()) if v is not None]
+        ref_vals = [ref[k] for k in ref_gw]
+        if ref_vals:
+            ax.plot(ref_gw, ref_vals, marker=markers[i % len(markers)],
+                    linestyle='--', alpha=0.7, label=ref_label, markersize=7)
+
+
+def _ensure_adr_type(df):
+    """Ensure canonical 'adr_type' column exists (T4 backward compat)."""
+    if "adr_type" not in df.columns:
+        if "adrMethod" in df.columns:
+            _adr_map = {"adropt": "adropt", "adrttn": "adrttn", "adr_ttn": "adrttn"}
+            df["adr_type"] = (
+                df["adrMethod"]
+                .astype(str)
+                .str.strip()
+                .str.lower()
+                .map(_adr_map)
+                .fillna("adropt")
+            )
+        else:
+            df["adr_type"] = "adropt"
+    return True
+
+
+# =============================================================================
+# PLOT: Fig 3 — DER_err ADRopt vs ADR-TTN (with Coutaud reference)
+# =============================================================================
+def plot_fig3_der_comparison(df, output_dir: Path):
+    """Paper Figure 3: DER_err vs gateways, ADRopt vs ADR-TTN."""
+    _ensure_adr_type(df)
+
+    sub = df[(df["simHours"] == 24) & (df["perMax"] == 0.3) & (df["fec"] == False)]
+    if sub.empty:
+        sub = df[(df["perMax"] == 0.3) & (df["fec"] == False)]
+    if sub.empty:
+        return
+
+    fig, ax = plt.subplots()
+
+    for adr_val in sorted(sub["adr_type"].unique()):
+        key = adr_val
+        adr_data = sub[sub["adr_type"] == adr_val]
+        gw_agg = adr_data.groupby("nGateways")["der_err"].agg(["mean", "std"]).reset_index()
+        ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
+                    yerr=_safe_yerr(gw_agg["std"]),
+                    marker=MARKERS_ADR.get(key, 'o'), color=COLORS_ADR.get(key, 'blue'),
+                    label=LABEL_ADR.get(key, key), capsize=3, linewidth=2, markersize=7)
+
+    _add_coutaud_overlay(ax, [
+        ("fig3_der_adropt", "ADRopt (Coutaud ref.)"),
+        ("fig3_der_adrttn", "ADR-TTN (Coutaud ref.)"),
+    ])
+
+    ax.axhline(0.01, color='red', linestyle=':', alpha=0.5, label="Target $DER_{err}$=0.01")
+    ax.set_xlabel("Number of Gateways")
+    ax.set_ylabel(r"$DER_{err}$")
+    ax.set_title("Fig. 3: $DER_{err}$ — ADRopt vs ADR-TTN")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(output_dir / "fig3_der_adropt_vs_adrttn.png")
+    plt.close()
+
+
+# =============================================================================
+# PLOT: Fig 4 — PLR ADRopt vs ADR-TTN (with Coutaud reference)
+# =============================================================================
+def plot_fig4_plr_comparison(df, output_dir: Path):
+    """Paper Figure 4: PLR vs gateways, ADRopt vs ADR-TTN."""
+    _ensure_adr_type(df)
+
+    sub = df[(df["simHours"] == 24) & (df["perMax"] == 0.3) & (df["fec"] == False)]
+    if sub.empty:
+        sub = df[(df["perMax"] == 0.3) & (df["fec"] == False)]
+    if sub.empty:
+        return
+
+    fig, ax = plt.subplots()
+
+    for adr_val in sorted(sub["adr_type"].unique()):
+        key = adr_val
+        adr_data = sub[sub["adr_type"] == adr_val]
+        gw_agg = adr_data.groupby("nGateways")["plr"].agg(["mean", "std"]).reset_index()
+        ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
+                    yerr=_safe_yerr(gw_agg["std"]),
+                    marker=MARKERS_ADR.get(key, 'o'), color=COLORS_ADR.get(key, 'blue'),
+                    label=LABEL_ADR.get(key, key), capsize=3, linewidth=2, markersize=7)
+
+    _add_coutaud_overlay(ax, [
+        ("fig4_plr_adropt", "ADRopt (Coutaud ref.)"),
+        ("fig4_plr_adrttn", "ADR-TTN (Coutaud ref.)"),
+    ])
+
+    ax.set_xlabel("Number of Gateways")
+    ax.set_ylabel("PLR")
+    ax.set_title("Fig. 4: PLR — ADRopt vs ADR-TTN")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(output_dir / "fig4_plr_adropt_vs_adrttn.png")
+    plt.close()
+
+
+# =============================================================================
+# PLOT: DER_err FEC Comparison
+# =============================================================================
+def plot_der_err_vs_gateways_fec(df, output_dir: Path):
+    """DER_err vs gateways comparing FEC on/off."""
+    sub = df[(df["simHours"] == 24) & (df["perMax"] == 0.3)]
+    if sub.empty:
+        sub = df[df["perMax"] == 0.3]
+    if sub.empty:
+        sub = df
+
+    fig, ax = plt.subplots()
+    for fec_val, label, marker, color in [
+        (False, "Without FEC", 'o', 'C0'),
+        (True, "With FEC", 's', 'C1'),
+    ]:
+        fec_data = sub[sub["fec"] == fec_val]
+        if fec_data.empty:
+            continue
+        gw_agg = fec_data.groupby("nGateways")["der_err"].agg(["mean", "std"]).reset_index()
+        ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
+                    yerr=_safe_yerr(gw_agg["std"]), marker=marker, color=color,
+                    label=label, capsize=3, linewidth=2)
+
+    ax.set_xlabel("Number of Gateways")
+    ax.set_ylabel(r"$DER_{err}$")
+    ax.set_title(r"$DER_{err}$ vs Gateways (FEC Comparison)")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(output_dir / "der_err_vs_gateways_fec_comparison.png")
+    plt.close()
+
+
+# =============================================================================
+# PLOT: PLR FEC Comparison
+# =============================================================================
+def plot_plr_vs_gateways_fec(df, output_dir: Path):
+    """PLR vs gateways comparing FEC on/off."""
+    sub = df[(df["simHours"] == 24) & (df["perMax"] == 0.3)]
+    if sub.empty:
+        sub = df[df["perMax"] == 0.3]
+    if sub.empty:
+        sub = df
+
+    fig, ax = plt.subplots()
+    for fec_val, label, marker, color in [
+        (False, "Without FEC", 'o', 'C0'),
+        (True, "With FEC", 's', 'C1'),
+    ]:
+        fec_data = sub[sub["fec"] == fec_val]
+        if fec_data.empty:
+            continue
+        gw_agg = fec_data.groupby("nGateways")["plr"].agg(["mean", "std"]).reset_index()
+        ax.errorbar(gw_agg["nGateways"], gw_agg["mean"],
+                    yerr=_safe_yerr(gw_agg["std"]), marker=marker, color=color,
+                    label=label, capsize=3, linewidth=2)
+
+    ax.set_xlabel("Number of Gateways")
+    ax.set_ylabel("PLR")
+    ax.set_title("PLR vs Gateways (FEC Comparison)")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(output_dir / "plr_vs_gateways_fec_comparison.png")
+    plt.close()
+
+
+# =============================================================================
+# DATA LOADING
+# =============================================================================
+def load_flora_results(input_paths: list[Path]) -> pd.DataFrame:
+    """Load FLoRa JSON exports using AdroptLoader, optionally merging multiple dirs."""
+    frames = []
+    for p in input_paths:
+        p = p.expanduser().resolve()
+        if not p.exists():
+            print(f"WARNING: {p} does not exist, skipping")
+            continue
+        loader = AdroptLoader(p)
+        df = loader.load()
+        if not df.empty:
+            frames.append(df)
+            info = loader.summary()
+            print(f"  {p.name}: {info.get('rows', 0)} rows, "
+                  f"GW={info.get('gateways')}, perMax={info.get('perMax')}")
+
+    if not frames:
+        print("ERROR: No data loaded from any input path")
+        sys.exit(1)
+
+    df = pd.concat(frames, ignore_index=True)
+    # Drop duplicates (from overlapping exports)
+    dedup_cols = ["nGateways", "simHours", "perMax", "fec"]
+    existing = [c for c in dedup_cols if c in df.columns]
+    if existing:
+        df = df.drop_duplicates(subset=existing, keep="last")
+
+    print(f"\nMerged: {len(df)} rows")
+    print(f"  Gateways: {sorted(df['nGateways'].dropna().unique().tolist())}")
+    print(f"  simHours: {sorted(df['simHours'].dropna().unique().tolist())}")
+    print(f"  perMax: {sorted(df['perMax'].dropna().unique().tolist())}")
+    print(f"  FEC: {df['fec'].unique().tolist()}")
+    if "adr_type" in df.columns:
+        print(f"  ADR types: {df['adr_type'].unique().tolist()}")
+    elif "adrMethod" in df.columns:
+        print(f"  ADR methods (legacy): {df['adrMethod'].unique().tolist()}")
+
+    return df
+
+
+# =============================================================================
+# MAIN
+# =============================================================================
+def main():
+    parser = argparse.ArgumentParser(
+        description="Generate paper plots from FLoRa ADRopt results")
+    parser.add_argument("input_dirs", nargs="+", type=Path,
+                        help="Path(s) to json_exports directories")
+    parser.add_argument("-o", "--output", type=Path, default=None,
+                        help="Output directory (default: plots/<first_input_name>)")
+    args = parser.parse_args()
+
+    output_dir = args.output
+    if output_dir is None:
+        output_dir = Path("plots") / args.input_dirs[0].name
+    output_dir = output_dir.expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    df = load_flora_results(args.input_dirs)
+
+    print(f"\nGenerating plots in: {output_dir}")
+
+    # Generate paper plots
+    plot_fig3_der_comparison(df, output_dir)
+    plot_fig4_plr_comparison(df, output_dir)
+    plot_der_err_vs_gateways_fec(df, output_dir)
+    plot_plr_vs_gateways_fec(df, output_dir)
+
+    # Count generated plots
+    plots = list(output_dir.glob("*.png"))
+    print(f"\nDone: {len(plots)} plots generated.")
+    for p in sorted(plots):
+        print(f"  {p.name}")
+
+
+if __name__ == "__main__":
+    main()

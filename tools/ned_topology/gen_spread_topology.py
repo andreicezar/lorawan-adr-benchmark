@@ -19,19 +19,25 @@ THE OUTPUT FILES ARE CANONICAL. This script REFUSES to overwrite them
 """
 import argparse, json, math, os, random, sys
 
-SEED = 20260705          # frozen forever — do not change
-N_ED = 200
-R_DISC = 4000.0          # m — far EDs reach the known ADRopt stress distance
-R_GW = 2000.0
+ap = argparse.ArgumentParser()
+ap.add_argument("--force", action="store_true", help="allow regenerating the frozen files")
+ap.add_argument("--prefix", default="spread", help="output file prefix (default: spread)")
+ap.add_argument("--n-ed", type=int, default=200, help="number of EDs (default 200)")
+ap.add_argument("--r-disc", type=float, default=4000.0, help="ED disc radius m (default 4000)")
+ap.add_argument("--r-gw", type=float, default=2000.0, help="GW ring radius m (default 2000)")
+ap.add_argument("--seed", type=int, default=20260705, help="RNG seed (frozen; default 20260705)")
+args = ap.parse_args()
+
+SEED = args.seed         # frozen once generated — do not re-roll
+N_ED = args.n_ed
+R_DISC = args.r_disc
+R_GW = args.r_gw
 ED_Z, GW_Z = 0.0, 15.0   # 15 m GW mast, matching every other adropt scenario
 GW_COUNTS = [1, 2, 4, 8]
 OUT = os.path.dirname(os.path.abspath(__file__))
-FILES = ["spread_topology.json", "spread_topology.csv",
-         "spread_eds.ini.inc", "spread_gws.ini.inc"]
-
-ap = argparse.ArgumentParser()
-ap.add_argument("--force", action="store_true", help="allow regenerating the frozen files")
-args = ap.parse_args()
+P = args.prefix
+FILES = [f"{P}_topology.json", f"{P}_topology.csv",
+         f"{P}_eds.ini.inc", f"{P}_gws.ini.inc"]
 
 existing = [f for f in FILES if os.path.exists(os.path.join(OUT, f))]
 if existing and not args.force:
@@ -61,10 +67,10 @@ template = {
     "eds": eds, "gws": gws,
 }
 
-with open(f"{OUT}/spread_topology.json", "w") as f:
+with open(f"{OUT}/{P}_topology.json", "w") as f:
     json.dump(template, f, indent=2)
 
-with open(f"{OUT}/spread_topology.csv", "w") as f:
+with open(f"{OUT}/{P}_topology.csv", "w") as f:
     f.write("kind,for_ngw,index,x_m,y_m,z_m\n")
     for idx, (x, y) in enumerate(eds):
         f.write(f"ED,,{idx},{x},{y},{ED_Z}\n")
@@ -72,15 +78,15 @@ with open(f"{OUT}/spread_topology.csv", "w") as f:
         for k, (x, y) in enumerate(gws[str(n)]):
             f.write(f"GW,{n},{k},{x},{y},{GW_Z}\n")
 
-with open(f"{OUT}/spread_eds.ini.inc", "w") as f:
+with open(f"{OUT}/{P}_eds.ini.inc", "w") as f:
     f.write(f"# AUTO-GENERATED (seed={SEED}) — FROZEN random ED positions; first nED used.\n")
-    f.write("# Canonical: identical to ns-3 via spread_topology.csv. Do NOT regenerate.\n")
+    f.write("# Canonical: identical to ns-3 via the paired _topology.csv. Do NOT regenerate.\n")
     for idx, (x, y) in enumerate(eds):
         f.write(f"**.loRaNodes[{idx}].**.initialX = {x}m\n")
         f.write(f"**.loRaNodes[{idx}].**.initialY = {y}m\n")
         f.write(f"**.loRaNodes[{idx}].**.initialZ = {ED_Z}m\n")
 
-with open(f"{OUT}/spread_gws.ini.inc", "w") as f:
+with open(f"{OUT}/{P}_gws.ini.inc", "w") as f:
     f.write("# AUTO-GENERATED — GW positions for the spread topology, selected by ${ngw}\n")
     f.write(f"**.loRaGW[*].**.initialX = ${{ngw}} == 1 ? 0m : {R_GW:.0f}m * cos(2 * 3.141592653589793 * ancestorIndex(1) / ${{ngw}})\n")
     f.write(f"**.loRaGW[*].**.initialY = ${{ngw}} == 1 ? 0m : {R_GW:.0f}m * sin(2 * 3.141592653589793 * ancestorIndex(1) / ${{ngw}})\n")
