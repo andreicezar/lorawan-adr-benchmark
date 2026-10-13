@@ -1,7 +1,9 @@
 # Scripts and configuration
 
 One line per script: what it runs or computes. Runners launch simulations; analyzers only read
-results. Paths inside the scripts refer to the working tree at `~/dev` (see the README).
+results. Paths inside the scripts refer to the working tree at `~/dev` (see the README). For the same
+scripts grouped by scenario, with setup, results and run times, see
+[scenarios/README.md](../scenarios/README.md).
 "Final campaign" means the October 2026 runs under EU conditions: 1% device duty cycle, one ADRopt
 decision every 20 frames, the same propagation model in both simulators.
 
