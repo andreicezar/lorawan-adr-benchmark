@@ -1,13 +1,18 @@
-# Historical analyzers
+# Historical analyzers and runners
 
 These are the analysis scripts of the early campaigns. The final campaign does not use them (the sets
 they read are not part of it), so they were moved out of the active code when the analysis was
 condensed into [`lora_analysis/`](../lora_analysis/README.md): the ns-3 ones on 2026-10-13, the
-FLoRa ones on 2026-10-14. They are kept **unchanged** and **not maintained**.
+FLoRa ones on 2026-10-14. The scripts left in the root of `~/dev` (the threshold campaign of
+September, the chains of runs of June and July) followed on 2026-10-14, when `~/dev` was cleaned up;
+they sit in the root of this folder, as they did in `~/dev`. All are kept **unchanged** and
+**not maintained**.
 - The ns-3 ones ran against the code of 2026-10-12, which is in commit `f35577e1` of the
   `restructurare` branch and in `~/dev/_vechi/comasare_ns3_2026-10-13/`.
 - The FLoRa ones ran against the code of 2026-10-13, which is in commit `001f6e3a` and in
   `~/dev/_vechi/comasare_flora_2026-10-14/`.
+- The scripts from the root of `~/dev` import nothing: they read the result files directly (awk on the
+  summary CSVs) or start the runners.
 
 Some imports (`lora_analysis.loaders`, `history_data.ns3_rep`, `build_history.step`, the whole
 `flora_analysis` package) no longer exist in that form, so a script that needs them must be run from
@@ -28,6 +33,12 @@ kept next to their scripts:
 | [`lora_analysis/analyze_energy.py`](lora_analysis/analyze_energy.py) | `ns3/ns-3-dev/lora_analysis/` | Energy campaign of 2026-09-24: regression against the reference campaigns, the step-by-step attribution chains (η = 2 at that time) on the dense cell and the verification topology, the threshold at each PERmax. | `results/run_dense1k_energie_20260924_205132`, `results/run_holdout_20260924_225801` (present) | `ADROPT_CHANGELOG.md` (energy, 2026-09-24); the final energy figures come from `articol_2/date_ue.py` (`energyTxFloraJ`, exact per transmission) |
 | [`lora_analysis/diag_undershoot.py`](lora_analysis/diag_undershoot.py) | `ns3/ns-3-dev/lora_analysis/` | ADRopt overshoots its own loss target at 4 km once shadowing is added to Rayleigh fading (channels none / Rayleigh / shadowing / both). | `results/run_neddist_*_2026070*` (present) | `ADROPT_REPLICATION_HANDOFF.md` §7 (shadowing undershoot); the final 4 km scenario is article 2, Fig. 3 |
 | [`lora_analysis/paper_plots.py`](lora_analysis/paper_plots.py) | `ns3/ns-3-dev/lora_analysis/` | Paper figures from the June `run_paper_*/paper_sweep.csv` format. Its reference overlay held values not from the paper and was disabled in June. | `run_paper_*` (no longer present) | replaced by `python3 -m lora_analysis snr` (figures 3–4, 99 % CI) |
+| [`analyze_final20.sh`](analyze_final20.sh) | `~/dev/` | Threshold campaign with FEC, R = 20 (k = 1…60): the delivery plateau, where it breaks, the frames against the arm without the lower bound, the marginal price in frames per recovered packet. | `results/run_fec_t_sweep_20260829_212541`, `…_20260904_085211`, `…_20260904_115402` (present) | `SCENARIOS_CATALOG.md` §14; `ADROPT_REPLICATION_HANDOFF.md` §9c |
+| [`analyze_final40.sh`](analyze_final40.sh) | `~/dev/` | The same at R = 40 (k = 1…40, with the tail and the fine block): the test of k_opt ≈ R. | `results/run_fec_t_sweep_20260903_230548`, `…_20260904_071341`, `…_20260904_152653` (present) | same (“direction confirmed, closed form refuted”) |
+| [`fit_r40.sh`](fit_r40.sh) | `~/dev/` | Least-squares fit frames(k) = a + b·e^(−ck) at R = 40, without the arm without the lower bound; the fitted asymptote against that measured arm. | `results/run_fec_t_sweep_20260903_230548` (present) | `ADROPT_REPLICATION_HANDOFF.md` §9c |
+| [`collapse_test.sh`](collapse_test.sh) | `~/dev/` | Nested-model test: one decay C/R shared by the R = 20 and R = 40 campaigns, against two free decays. | `results/run_fec_t_sweep_20260829_212541`, `…_20260903_230548` (present) | same; the arithmetic of the window is `ns-3-dev/scratch/adropt/chk_9e.py` |
+
+The four threshold scripts write their intermediate files in `/tmp`, as they did in September.
 | [`ns-3-dev/check_der.py`](ns-3-dev/check_der.py) | `ns3/ns-3-dev/` | May sanity check of the ranges of `der_extr` / `der_err` after loading. | `results/run_adropt_20260509_154423` (no longer present) | — |
 | [`ns-3-dev/scratch/adropt/chk_9e.py`](ns-3-dev/scratch/adropt/chk_9e.py) | `scratch/adropt/` | Arithmetic of the threshold window: k(θ) = ⌊Rθ/(1−θ)⌋ + 1, the resolution near PER 0.5, the interval of t that selects a given k, the bounds of r and η. | none | `ADROPT_CHANGELOG.md`, `ADROPT_REPLICATION_HANDOFF.md` (threshold derivation) |
 
@@ -54,4 +65,17 @@ kept next to their scripts:
 | [`ned_topology/compare_spread.py`](ned_topology/compare_spread.py) | `ned_topology/` | Extraction pivots (devices × gateways) of the two simulators on the spread topology. | the `ned_summary.csv` of both analyzers (present) | same |
 | [`ned_topology/verify_channel_grid.py`](ned_topology/verify_channel_grid.py) | `ned_topology/` | Checks of the channel-effects grid: run counts, variation across repetitions, the channel actually applied, extraction against ns-3. | `results/run_neddist_{ray,shadow,both}_*`, FLoRa `json_exports/json_20260705_091125_*` (present) | `ADROPT_REPLICATION_HANDOFF.md` (channel-effects grid, 2026-07-05) |
 | [`ned_topology/check_legend_parity.py`](ned_topology/check_legend_parity.py) | `ned_topology/` | The multi-device figures of the two analyzers use the same colours, line styles and markers. | two `ned_summary.csv` given on the command line | the figure code is now one (`lora_analysis/ned.py`) |
-| [`ned_topology/plot_t_sweep.py`](ned_topology/plot_t_sweep.py) | `ned_topology/` | The threshold t = 0.05 / 0.10 / 0.20 on its own axis (delivery in both simulators, frames in ns-3). | `ned_topology/dense1k_plots_{ns3,flora}/dense1k_summary.txt` (present) | `ADROPT_CHANGELOG.md` (the NbTrans floor arms `nbfloor_t0.05/0.10/0.20`, July) |
+| [`ned_topology/plot_t_sweep.py`](ned_topology/plot_t_sweep.py) | `ned_topology/` | The threshold t = 0.05 / 0.10 / 0.20 on its own axis (delivery in both simulators, frames in ns-3). | `ned_topology/dense1k_plots_{ns3,flora}/dense1k_summary.txt` (present) | `ADROPT_CHANGELOG.md` (the NbTrans floor arms `nbfloor_t0.05/0.10/0.20`, July); its figure `t_sweep_nbfloor.png` is in `~/dev/_vechi/curatenie_2026-10-14/ned_topology/` |
+| [`compare_adropt/compare_simulators.py`](compare_adropt/compare_simulators.py) | `compare_adropt/` | ns-3 against FLoRa against the paper: delivery error and loss against SNR, the plateau against the number of gateways, the threshold SNR per gateway count (`comparison_summary.csv`), from the analysis tables of each simulator. | the June SNR sweeps (`plots/run_snr_20260614_202017`, `analysis_results/json_20260615_023012_adropt_snr_sweep_0900`, no longer present); its June figures are in `~/dev/_vechi/curatenie_2026-10-14/compare_adropt/plots/` | `ADROPT_REPLICATION_HANDOFF.md` §6; replaced by `python3 -m lora_analysis snr` (paper figures with the paper's 0.01 threshold) and `prag` (threshold table with the paper's column) |
+
+## Runners
+
+They start simulations: the chains of runs and the pipeline of June and July. The runners they call
+still exist and are documented with their scenarios; these scripts only put them in sequence.
+
+| Script | Former location | What it ran | Log | Recorded in |
+|---|---|---|---|---|
+| [`chain_ned.sh`](chain_ned.sh) | `~/dev/` | Waited for the ns-3 multi-device sweep (`run_ned_sweep.sh`) to end, then started FLoRa's `fastrun-ned.sh` (June). | `~/dev/ned_chain.log` (no longer present) | `ADROPT_REPLICATION_HANDOFF.md` §4 |
+| [`chain_neddist.sh`](chain_neddist.sh) | `~/dev/` | The real-distance multi-device study in both simulators, one after the other (`fastrun-neddist.sh` of each, June). | `neddist_chain.log`, in `~/dev/_vechi/curatenie_2026-10-14/` | `ADROPT_REPLICATION_HANDOFF.md` §5 (multi-ED reference distance) |
+| [`chain_channelgrid.sh`](chain_channelgrid.sh) | `~/dev/` | The channel-effects grid in both simulators, one after the other (`fastrun-channelgrid.sh` of each, July). | `channelgrid.log`, same place | `ADROPT_REPLICATION_HANDOFF.md` §5 (channel-effects grid) |
+| [`run_full_pipeline.sh`](run_full_pipeline.sh) | `~/dev/` | The PHY pre-validation of article 1 in both simulators: one build, then BASE / COLLISION / CAPTURE in ns-3 and in FLoRa, then the same with ADRopt and FEC (June). | `~/dev/pipeline_<date>.log` (no longer present) | article 1; the scenario runners it calls are listed with the PHY pre-validation |

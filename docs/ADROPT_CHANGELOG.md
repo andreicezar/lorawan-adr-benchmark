@@ -1,5 +1,34 @@
 # ADRopt Replication — Change History
 
+## 2026-10-14 — curățenie în `~/dev`
+
+După depozit și după comasarea analizei, și `~/dev`: scripturile rămase în rădăcină, copiile de
+siguranță, jurnalele și ieșirile rătăcite printre scripturi. Niciun rezultat de simulare nu a fost atins;
+s-au șters numai gunoiul care se reface singur și fișierele goale.
+
+- **În `istoric/`** (nemodificate, cu rânduri în `istoric/README.md`):
+  - analiza campaniei pe prag din septembrie: `analyze_final20.sh`, `analyze_final40.sh`, `fit_r40.sh`,
+    `collapse_test.sh`;
+  - lanțurile de rulări din iunie–iulie (`chain_ned.sh`, `chain_neddist.sh`, `chain_channelgrid.sh`) și
+    `run_full_pipeline.sh` (pre-validarea PHY în ambele simulatoare);
+  - `compare_adropt/compare_simulators.py`, ale cărui intrări implicite nu mai există (în locul lui:
+    `snr` și `prag`).
+- **În `_vechi/curatenie_2026-10-14/`**, cu aceeași cale relativă, plus `MANIFEST.tsv` și
+  `anuleaza.sh`:
+  - copiile de siguranță (`*.backup-2334.md`, `.refactor_backup_20260721/`, un `.bak` al rulatorului
+    FLoRa, cele 10 copii intermediare ale constructorului prezentării de stare);
+  - 15 jurnale din iunie–septembrie;
+  - ieșirile rătăcite: figurile din iunie ale comparației, `tools/phy_compare_20260929.csv`,
+    `ned_topology/t_sweep_nbfloor.png`, ieșirile implicite ale ns-3 din rădăcina lui;
+  - `ai-files-used/`, `gemini_plan.md`, `flora_template.ini`, `readslide.py`, `translate_r2.py`;
+  - `flora_filtertest_baseline/`, singura referință rămasă pentru validarea `radioModeFilter`.
+- **Șterse:** 6 foldere `__pycache__`, trei fișiere goale (`null`, `dense1k_rerun.log`,
+  `downlink_starvation/repro.log`), două `:Zone.Identifier`.
+- **Trimiteri actualizate:** handoff-ul (§1, §4, §5, §6, §9c, §9e) și catalogul (§14) arată acum spre
+  `istoric/`.
+- **Neatinse:** toate rezultatele și arhivele lor, sursele FLoRa (cu copiile lor `.bak`), INET,
+  `budget_rebuild/`.
+
 ## 2026-10-14 — analiza FLoRa și comparațiile celor două simulatoare, în același pachet (`~/dev/lora_analysis`)
 
 Pasul al doilea al cerinței de ieri: o singură sursă de scripturi Python, iar fiecare scenariu apelează

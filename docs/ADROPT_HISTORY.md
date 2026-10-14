@@ -17,8 +17,8 @@ cadre; ADR standard la cadența TTN, identic în ambele). Ce se schimbă cu ea, 
 redusă și pe baleiajul SNR, este în **S12**.
 
 **Campania finală (S13).** Din 2026-10-03 ciclul de funcționare de 1%, obligatoriu în UE, se aplică
-în fiecare scenariu. FLoRa îl are oprit implicit pe dispozitive, deci celula densă și baleiajele SNR
-din S2–S12 au rulat în FLoRa fără el (ns-3 îl aplică mereu; topologia de verificare și pornirea din
+în fiecare scenariu. FLoRa original îl aplică numai gateway-ului; pe dispozitive l-am preluat noi din
+AFLoRa (unde e mereu activ), ca opțiune oprită implicit, deci celula densă și baleiajele SNR din S2–S12 au rulat în FLoRa fără el (ns-3 îl aplică mereu; topologia de verificare și pornirea din
 valorile implicite îl aveau în ambele). Campania finală — cadența lucrării, propagarea FLoRa în ambele
 simulatoare, ciclul de 1% pe dispozitive și ADRopt cu limita de 1% în căutare — este în **S13** și
 este sursa documentelor de la 2026-10-03. Figurile rămase pe campaniile inițiale — controlul de
@@ -246,7 +246,7 @@ pentru 4.000 de pachete, față de 4.000 înainte. Biblioteca are aceleași simb
 rezultate în `flora_2809/verificare/`, separat de arhivă): toate cele 10 brațe transmit acum
 repetițiile — ADRopt fără FEC, NbTrans 2,74, **206.706** cadre pentru 100.000 de pachete (înainte 100.004).
 Garda rămâne inertă bit cu bit cu FEC. S9 folosește numai rulările reluate; cele vechi apar doar
-în S9.3, pentru comparație. `flora_analysis/check_nbtrans_tx.py` verifică orice folder.
+în S9.3, pentru comparație. `python3 -m lora_analysis repetitii <folder>` verifică orice folder.
 
 ### 3.3 Plasa de siguranță ridica puterea la maxim (ns-3, găsit 2026-09-25)
 
@@ -343,7 +343,7 @@ standard, cu și fără FEC, 5 repetiții — 6.480 de rulări per simulator (ns
 Tabelul de mai sus e cu **cadența inițială** (redecizie la fiecare cadru). **Cu cadența lucrării**
 (2026-10-01, baleiaj restrâns −26…−12 dB, numai ADRopt cu FEC, 5 repetiții, 580 de rulări per
 simulator; ns-3 `results_redus/run_snr_20261001_005126`, FLoRa `simulations/redus/snr_prag`;
-comparația în `simulations/redus/comparatie_snr_prag.md`, `tools/compare_snr_prag.py`):
+comparația în `simulations/redus/comparatie_snr_prag.md`, `python3 -m lora_analysis prag`):
 
 | Porți | FLoRa inițial → lucrare | ns-3 inițial → lucrare | Lucrarea originală |
 |---|---|---|---|
@@ -931,7 +931,7 @@ ambele efecte PERmax 0,25, puterea strică și cu η = 2. Slăbesc: marja η = 2
 reacordat; η = 0,5 nesemnificativ în ambele; puterea fără gardă nesemnificativă (−0,59 / −0,09),
 garda +0,70 (2,9 σ) / +2,27. Marja fără FEC devine pozitivă în ambele (+0,74 / +0,86, se reproduce);
 pragul la PERmax 0,01 dă +0,36 pp în ns-3 (3,1 σ, la limită). Livrarea absolută a brațelor FLoRa cu
-FEC scade cu 1–3 pp. Comparația: `tools/compare_redus.py --ref-ns3 … --ref-flora …`.
+FEC scade cu 1–3 pp. Comparația: `istoric/tools/compare_redus.py --ref-ns3 … --ref-flora …`.
 
 **Pragul de SNR cu cadența lucrării:** tabelul din S2 (pragurile coboară cu 0–2,5 dB).
 
@@ -942,16 +942,18 @@ cadența lucrării; ADR standard în baleiajul SNR cu cadența lucrării; η rea
 **Unelte:** `ned_topology/gen_redus_inis.py` + `simulations/redus/ruleaza.sh` (FLoRa),
 `scratch/adropt/run_dense1k_redus.sh` (ns-3, `N_DEVICES`, `EXTRA_ARGS` în `run_dense1k_sweep.sh`),
 `ned_topology/gen_snr_prag_ini.py` + `simulations/redus/ruleaza_snr_prag.sh`,
-`tools/compare_redus.py`, `tools/compare_snr_prag.py`. Rezultatele reduse stau în `results_redus/`
+`istoric/tools/compare_redus.py`, `python3 -m lora_analysis prag`. Rezultatele reduse stau în `results_redus/`
 (ns-3) și `simulations/redus/` (FLoRa), separat de `results/`.
 
 ### S13. Campania finală: condițiile UE (2026-10-01 … 10-03) — ambele simulatoare
 
 **De ce.** Cerința din 2026-10-03: ciclul de funcționare de 1%, obligatoriu în UE, se aplică în fiecare
 scenariu, iar ADRopt nu alege configurații care îl încalcă. ns-3 îl aplică mereu (`LorawanMacHelper::EU`,
-sub-banda 868,0–868,6 MHz la 1%); FLoRa îl are oprit implicit (`LoRaMac.ned`, `dutyCycleEnabled =
-default(false)`) și îl porneau numai ini-urile topologiei de verificare și ale pornirii din valorile
-implicite. Celula densă și baleiajele SNR din FLoRa (S2–S12) au rulat deci fără el. Tot acolo propagarea
+sub-banda 868,0–868,6 MHz la 1%); FLoRa original îl aplică numai gateway-ului, iar pe dispozitive
+l-am preluat noi din AFLoRa (unde e mereu activ), ca opțiune oprită implicit (`LoRaMac.ned`,
+`dutyCycleEnabled = default(false)`), pornită numai de ini-urile topologiei de verificare și ale pornirii
+din valorile implicite (verificat pe sursele originale, `~/original/flora` și `~/original/AFLoRa`,
+2026-10-12). Celula densă și baleiajele SNR din FLoRa (S2–S12) au rulat deci fără el. Tot acolo propagarea
 diferea (3.5).
 
 **Condițiile, identice în ambele simulatoare:** cadența lucrării (S12); propagarea FLoRa (2,08 /
@@ -1085,7 +1087,7 @@ documente.
 `ruleaza.sh MOD=ue SET=eta_complet PARTE=fec|nofec REIA=1`, `gen_snr_prag_ini.py --ue`, `ruleaza_snr_prag.sh UE=1`,
 `gen_holdout_nou_inis.py --set p3|dc`, `ruleaza_holdout.sh SET=p3|dc`. Comparațiile:
 `simulations/redus/comparatie_ue_*.md`, `comparatie_p2.md`, `comparatie_p3.md`, `comparatie_p5.md`,
-`comparatie_snr_prag_adrttn.md`; `tools/p2_steps.py`, `tools/compare_snr_prag.py`.
+`comparatie_snr_prag_adrttn.md`; `python3 -m lora_analysis pasi`, `python3 -m lora_analysis prag`.
 
 ### S14. Figurile rămase, în condițiile finale (P6, 2026-10-05) — ambele simulatoare
 
@@ -1199,7 +1201,7 @@ fără prag.
 **Unelte:** `tools/ruleaza_actualizare.sh` (FLoRa + ns-3, jurnal `redus/actualizare.log`),
 `tools/verifica_regula_putere.py`; ns-3 `run_dense1k_redus.sh SET=putere`, `run_ned_dist_sweep.sh`
 (`EXTRA_ARGS`), `run_dense1k_realworld.sh` (`ARMS_ONLY`, `EXTRA_ARGS`); FLoRa `ruleaza.sh SET=putere|rw`,
-`gen_ned4km_ue_ini.py` + `ruleaza_ned4km.sh`; comparația `tools/p2_steps.py --set putere`.
+`gen_ned4km_ue_ini.py` + `ruleaza_ned4km.sh`; comparația `python3 -m lora_analysis pasi --set putere`.
 
 #### S14b. Rezultatele rămase (2026-10-05, seara)
 
@@ -1247,7 +1249,7 @@ Fără FEC, câștigul puterii vine din puterea de pornire: fără control de pu
 100,0 / 99,8 / 100,0 / 100,0 / 75,8 / 75,3 % pornind de la SF7…SF12 (comenzi pierdute la poartă: 0, 0, 0, 172, 495, 368); ns-3 99,9 / 99,8 / 99,9 / 99,9 / 99,5 / 98,8 %.
 Debutul e tot la SF11, ca în campaniile inițiale.
 
-**Garda cu pragul activ** (`tools/verifica_garda_inerta.py`): ns-3 identic în toate repetițiile (densă
+**Garda cu pragul activ** (`python3 -m lora_analysis garda`): ns-3 identic în toate repetițiile (densă
 și verificare); FLoRa identic bit cu bit pe verificare (3/3) și la rep1, rep2 pe celula densă, dar la rep0
 diferă toate dispozitivele, deși codul face garda inertă. Testul de repetabilitate
 (`tools/verifica_repetabilitate_flora.sh`, `redus/repetabilitate/`, 2026-10-06) a reluat rep0 al ambelor
@@ -1263,7 +1265,7 @@ regula lucrării — coboară însă dintr-odată la cea mai mică putere fezabi
 mai mulți pași. Testul la 4 dB (campania 5) nu s-a reluat; r = 0,3 rămâne ales din simulări.
 
 **Unelte:** `tools/ruleaza_scurte.sh`, `tools/ruleaza_putere_permax.sh` (amândouă se reiau de unde au
-rămas), `tools/snr_fara_fec.py`, `tools/p2_steps.py --set verificare_putere|permax`,
+rămas), `python3 -m lora_analysis prag_fara_codare`, `python3 -m lora_analysis pasi --set verificare_putere|permax`,
 `downlink_starvation/reproduce_ue.sh`; Fig. 12 din `articol_2/build_fig_bilant.py`.
 
 
@@ -1582,11 +1584,11 @@ datată). În plus, documentele spun acum explicit condițiile fiecărei compara
    2026-10-05 (S14), cu energia ns-3 pe fiecare emisie. Deschisă: campania pragului în condițiile UE,
    numai dacă devine afirmație centrală.
 9. Fereastra FEC din FLoRa (S15): ~~corecția în cod și verificarea bit cu bit~~ — făcute 2026-10-12,
-   împreună cu reluarea baleiajelor SNR, a 4 km, a downlink-ului și cu campania de 100 de dispozitive (S16).
+   împreună cu reluarea baleiajelor SNR, a 4 km, a downlink-ului, cu campania de 100 de dispozitive (S16),
+   cu reluarea celor 7 rulări oprite și cu rularea de control (nerepetabilitatea FLoRa, S15).
    Rămân: seturile cu codare de 1000 / 500 (S15, „ore rămase”; `omnet/flora_fec128/ruleaza.sh`
-   PARTI=dense1000); cele 7 rulări oprite pe 2026-10-12 (S15); trecerea corecției în `omnet/flora/src`;
-   lista cadrelor FEC primite, salvată de server (nefăcută); apoi documentele. Separat: structura cadrelor
-   FEC (S15) se declară în documente.
+   PARTI=dense1000); trecerea corecției în `omnet/flora/src`; lista cadrelor FEC primite, salvată de server
+   (nefăcută); apoi documentele. Separat: structura cadrelor FEC (S15) se declară în documente.
 
 ## 7. Reproducere
 
