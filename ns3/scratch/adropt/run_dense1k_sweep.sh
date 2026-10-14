@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."          # ns-3 root
 # =============================================================================
 # DENSE URBAN CELL — ns-3 counterpart of FLoRa's adropt_dense1k*.ini family.
 # 1000 EDs at random-but-frozen positions in a 1 km disc (seed 20260705),
-# 1 GW at centre. Frozen positions come from ~/dev/ned_topology/gen_spread_topology.py
+# 1 GW at centre. Frozen positions come from ~/dev/scripturi/ned_topology/gen_spread_topology.py
 # --prefix dense1k, IDENTICAL to FLoRa (dense1k_eds/gws.ini.inc + this CSV).
 # SF7/TP2 start (under-provisioned). Rayleigh + log-normal shadowing σ=3.57
 # (realistic urban).
@@ -42,10 +42,10 @@ cd "$(dirname "$0")/../.."          # ns-3 root
 #   RESULTS_DIR         implicit results; pentru celula redusa foloseste alt folder,
 #                       altfel python3 -m lora_analysis celula o ia drept "ultima rulare"
 # =============================================================================
-TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/ned_topology/dense1k_topology.csv}
+TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/scripturi/ned_topology/dense1k_topology.csv}
 if [[ ! -f "${TOPOLOGY_FILE}" ]]; then
   echo "Error: topology file not found: ${TOPOLOGY_FILE}" >&2
-  echo "Generate it: python3 ~/dev/ned_topology/gen_spread_topology.py --prefix dense1k --n-ed 1000 --r-disc 1000" >&2
+  echo "Generate it: python3 ~/dev/scripturi/ned_topology/gen_spread_topology.py --prefix dense1k --n-ed 1000 --r-disc 1000" >&2
   exit 1
 fi
 

@@ -23,7 +23,7 @@ echo "=== ANALYSIS (DER vs nED) ==="
 # The batch runner above already ran python3 -m lora_analysis ned --sim flora on the export, into
 # analysis_results/<export>/ (der_*_vs_ned_*.png, ned_summary.csv); the ns-3 side is
 # python3 -m lora_analysis ned --input <run_ned_*>. The former ns-3 / FLoRa overlay
-# (ned_topology/analyze_ned.py) is in ~/dev/istoric/ (2026-10-13).
+# (ned_topology/analyze_ned.py) is in ~/dev/scripturi/istoric/ (2026-10-13).
 ED=$(ls -dt json_exports/json_*adropt_ned_fixedsnr*/ 2>/dev/null | head -1)
 if [[ -n "${ED}" ]]; then
   echo "FLoRa: analysis_results/$(basename "${ED%/}")/"

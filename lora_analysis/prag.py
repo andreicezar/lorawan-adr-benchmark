@@ -21,9 +21,9 @@ from collections import defaultdict
 
 from . import flora, ns3, stats
 
-FL_OLD = ("/home/andrei/dev/omnet/flora/simulations/analysis_results/"
+FL_OLD = ("/home/andrei/dev/rezultate/analize/flora/"
           "json_20260806_002142_adropt_snr_sweep_4596/adropt_analysis.csv")
-NS_OLD = "/home/andrei/dev/ns3/ns-3-dev/results/run_snr_*"
+NS_OLD = "/home/andrei/dev/rezultate/ns3/results/run_snr_*"
 PAPER = {1: -21.5, 2: -22.5, 4: -24.0, 8: -25.0}
 GWS = [1, 2, 4, 8]
 

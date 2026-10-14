@@ -30,11 +30,11 @@ python3 -m lora_analysis <analysis> [--sim ns3|flora] [options]      # python3 -
 Importing the package does not load matplotlib, so scripts that only need numbers stay fast:
 
 ```python
-import sys; sys.path.insert(0, "/home/andrei/dev")
+import sys; sys.path.insert(0, "/home/andrei/dev/scripturi")
 from lora_analysis import flora, ns3, stats
 
 n3 = ns3.arms(["results_redus/run_dense1k_n1000_ue_plflora_final_20261003_125429"])
-fl = flora.arms("/home/andrei/dev/omnet/flora/simulations/redus/n1000_ue")
+fl = flora.arms("/home/andrei/dev/rezultate/flora/redus/n1000_ue")
 s = stats.step(n3["adropt_eta8"], n3["adropt"])      # {"d", "s", "tx", "e", "ident"}
 ```
 
@@ -74,8 +74,12 @@ flora` without `--run` reads `simulations/results`; its default output depends o
 - From the ns-3 root, where `lora_analysis` is a link to this package (`ns3/install.sh` creates it in a
   fresh ns-3 tree).
 - From `omnet/flora/simulations`, where `lora_analysis` is a link too (relative folders such as
-  `redus/n1000_ue` are then the same as before).
-- From anywhere else with `PYTHONPATH=/home/andrei/dev`.
+  `redus/n1000_ue` are then the same as before; in `~/dev` they are links to `~/dev/rezultate/flora/`).
+- From anywhere else with `PYTHONPATH` set to the folder that holds the package (in `~/dev`:
+  `PYTHONPATH=/home/andrei/dev/scripturi`).
+
+In `~/dev` the package reads the results from `~/dev/rezultate/` (`flora.REZ`, `ns3` run folders under
+`rezultate/ns3/`); `flora.SIM` is the FLoRa folder with the inis and the runners.
 
 The older form used by the ns-3 runners in `scratch/` and `fastrun-*.sh` still works:
 
@@ -122,7 +126,7 @@ and `auto` guesses the scenario.
   (`snr`, `ned`, `phy`).
 - FLoRa: `run_flora_batch_export_and_analyze.sh` (`phy`, `snr`, `ned`, `pierderi` with `--sim flora`),
   `fastrun-ned.sh`, `analyze_all_scenarios.sh`, `recover_and_analyze.sh`, `run_all_flora_scenarios.sh`
-  (`celula --sim flora`), `redus/ruleaza_holdout.sh` (`repetitii`), `downlink_starvation/reproduce*.sh`
+  (`celula --sim flora`), `ruleaza_redus_holdout.sh` (`repetitii`), `downlink_starvation/reproduce*.sh`
   (`downlink`).
 - The comparison runners in `tools/` (`ruleaza_ue.sh`, `ruleaza_p5.sh`, `ruleaza_putere_permax.sh`,
   `ruleaza_actualizare.sh`, `ruleaza_scurte.sh`): `pasi`, `eta`, `prag`, `prag_fara_codare`, `garda`.

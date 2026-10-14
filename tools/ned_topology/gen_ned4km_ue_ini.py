@@ -45,7 +45,7 @@ ue = ["**.loRaNodes[*].LoRaNic.mac.dutyCycleEnabled = true",
       "**.networkServer.app[0].adrOptDutyCycleBudget = 3s"]
 # imediat dupa [General]: in OMNeT++ prima linie potrivita castiga
 text = sub_once(r"(?m)^\[General\][ \t]*$", lambda m: "[General]\n" + "\n".join(ue), text, "[General]")
-head = ("# --- generat de ~/dev/ned_topology/gen_ned4km_ue_ini.py din adropt_ned_chan_both.ini si "
+head = ("# --- generat de ~/dev/scripturi/ned_topology/gen_ned4km_ue_ini.py din adropt_ned_chan_both.ini si "
         "adropt_ned_channel_base.ini.inc (nu edita de mana) ---\n"
         "# 4 km, o poarta, nED 1..200, ADRopt si standard cu FEC, limita UE de 1%; iesiri in "
         "simulations/redus/ned4km_ue/\n")

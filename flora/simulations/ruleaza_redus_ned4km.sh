@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Scenariul de 4 km in FLoRa (P6, 2026-10-05), in conditiile campaniei finale: o poarta,
 # 1 / 10 / 50 / 100 / 200 de dispozitive la 4 km, Rayleigh + umbrire, ADRopt si standard cu FEC,
-# limita UE de 1%. Genereaza examples/redus_ned4km_ue.ini (~/dev/ned_topology/gen_ned4km_ue_ini.py)
+# limita UE de 1%. Genereaza examples/redus_ned4km_ue.ini (~/dev/scripturi/ned_topology/gen_ned4km_ue_ini.py)
 # si il ruleaza direct cu opp_run, JOBS in paralel. Iesiri: simulations/redus/ned4km_ue/.
 #
 # Folosire (din simulations/):
-#   JOBS=9 bash redus/ruleaza_ned4km.sh 2>&1 | tee -a redus/ned4km_ue.log
+#   JOBS=9 bash ruleaza_redus_ned4km.sh 2>&1 | tee -a redus/ned4km_ue.log
 #   DRY_RUN=1 ...   numara rularile si iese
 #   REIA=1 ...      numai rularile fara .sca
 set -uo pipefail
-cd "$(dirname "$0")/.."            # simulations/
+cd "$(dirname "$0")"               # simulations/
 SIM=$PWD
 JOBS=${JOBS:-9}
 OUT=$SIM/redus/ned4km_ue
@@ -23,7 +23,7 @@ log() { echo "[$(date '+%d.%m %H:%M:%S')] $*"; }
 
 command -v opp_run >/dev/null || { log "EROARE: opp_run lipseste din PATH"; exit 1; }
 command -v parallel >/dev/null || { log "EROARE: GNU parallel lipseste"; exit 1; }
-python3 /home/andrei/dev/ned_topology/gen_ned4km_ue_ini.py || exit 1
+python3 /home/andrei/dev/scripturi/ned_topology/gen_ned4km_ue_ini.py || exit 1
 mkdir -p "$OUT/logs"
 cd examples
 runs=$(opp_run -s -u Cmdenv -c General -f "$INI" -n "$NED_PATH" -q runnumbers 2>/dev/null | tr -cs '0-9' ' ')

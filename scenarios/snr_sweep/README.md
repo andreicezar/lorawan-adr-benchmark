@@ -35,7 +35,7 @@ These results feed the replication figure and table of article 2 and the replica
 | | |
 |---|---|
 | Configuration | [`tools/ned_topology/gen_snr_prag_ini.py`](../../tools/ned_topology/gen_snr_prag_ini.py) → `flora/simulations/examples/redus_snr_prag*.ini` |
-| Runner | [`flora/simulations/redus/ruleaza_snr_prag.sh`](../../flora/simulations/redus/ruleaza_snr_prag.sh): `UE=1`, `METODA=adrttn`, `FARA_FEC=1`, `JOBS` |
+| Runner | [`flora/simulations/ruleaza_redus_snr_prag.sh`](../../flora/simulations/ruleaza_redus_snr_prag.sh): `UE=1`, `METODA=adrttn`, `FARA_FEC=1`, `JOBS` |
 | With the corrected FEC decoder | [`flora/fec128/ruleaza.sh`](../../flora/fec128/ruleaza.sh) `PARTI=snr_ue` → `redus/snr_prag[_adrttn]_ue_fec128/` |
 | Output | `simulations/redus/snr_prag[_adrttn]_ue/`, `snr_fara_fec[_adrttn]_ue/` |
 

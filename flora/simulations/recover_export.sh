@@ -8,7 +8,7 @@ source "$OMNETPP_ROOT/setenv"
 set -u
 
 SIM_DIR="/home/andrei/dev/omnet/flora/simulations"
-RESULTS_DIR="$SIM_DIR/results"
+RESULTS_DIR="$(readlink -f "$SIM_DIR/results")"   # in ~/dev e o legatura spre ~/dev/rezultate/; readlink -f da calea reala (find nu intra intr-o legatura data ca punct de plecare)
 EXPORTER="$SIM_DIR/complete_export_all_scenarios.sh"
 
 BASE_JSON="$SIM_DIR/json_exports/json_20260607_141146_omnetpp-scenario-base-adropt_3453"

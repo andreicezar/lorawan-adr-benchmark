@@ -142,7 +142,7 @@ struct Params
     double shadowingSigmaDb = 0.0;
 
     // FROZEN topology mode: path to a spread_topology.csv (see
-    // ~/dev/ned_topology/gen_spread_topology.py). ED rows give the first
+    // ~/dev/scripturi/ned_topology/gen_spread_topology.py). ED rows give the first
     // nDevices positions (heterogeneous links, random-but-frozen, IDENTICAL to
     // FLoRa's spread_*.ini.inc); GW rows (for_ngw == nGateways) give the GW
     // ring. Empty = disabled. Mutually exclusive with meanSnrDb/edGwDistanceM.

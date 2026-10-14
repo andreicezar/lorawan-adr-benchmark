@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starea reluarii cu fereastra FEC corectata: memorie, procese, rulari terminate pe set.
-R=/home/andrei/dev/omnet/flora/simulations/redus
+R=/home/andrei/dev/rezultate/flora/redus
 date '+%H:%M:%S'
 free -m | awk 'NR<=3'
 echo "procese opp_run: $(pgrep -c opp_run)"

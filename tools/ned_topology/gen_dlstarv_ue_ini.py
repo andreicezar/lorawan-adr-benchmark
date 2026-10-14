@@ -36,7 +36,7 @@ ue = ["**.loRaNodes[*].LoRaNic.mac.dutyCycleEnabled = true",
       "**.networkServer.app[0].adrOptDutyCycleBudget = 3s"]
 # imediat dupa [General]: in OMNeT++ prima linie potrivita castiga
 text = sub_once(r"(?m)^\[General\][ \t]*$", lambda m: "[General]\n" + "\n".join(ue), text, "[General]")
-head = ("# --- generat de ~/dev/ned_topology/gen_dlstarv_ue_ini.py din adropt_downlink_starvation.ini "
+head = ("# --- generat de ~/dev/scripturi/ned_topology/gen_dlstarv_ue_ini.py din adropt_downlink_starvation.ini "
         "(nu edita de mana) ---\n# limita UE de 1%; iesiri in simulations/redus/dlstarv_ue/\n")
 open(DST, "w", encoding="utf-8").write(head + text)
 print("scris %s: nED 1 / 50 / 200 x SF initial 7..12 = 18 rulari" % os.path.basename(DST))

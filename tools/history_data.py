@@ -8,12 +8,12 @@ lora_analysis.ns3.run si lora_analysis.flora.run, ca in toate celelalte analize.
 import glob, json, os, sys
 from multiprocessing import Pool
 
-sys.path.insert(0, "/home/andrei/dev")
+sys.path.insert(0, "/home/andrei/dev/scripturi")
 from lora_analysis import flora, ns3  # noqa: E402
 
-FL = flora.SIM   # rularile FLoRa ("src" e fata de el; articol_2/prezentare/.../date_stare.py il foloseste)
+FL = flora.REZ   # rularile FLoRa ("src" e fata de el; articol_2/prezentare/.../date_stare.py il foloseste)
 
-NS = "/home/andrei/dev/ns3/ns-3-dev/results/"
+NS = "/home/andrei/dev/rezultate/ns3/results/"
 CAMP = {
     "BAZA_0718": "run_dense1k_20260718_223159",
     "T049_0914": "run_dense1k_20260914_212339",

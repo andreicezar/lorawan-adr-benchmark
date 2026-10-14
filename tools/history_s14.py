@@ -4,7 +4,7 @@
 import sys
 
 sys.path.insert(0, "/home/andrei/dev/articol_2")
-sys.path.insert(0, "/home/andrei/dev")
+sys.path.insert(0, "/home/andrei/dev/scripturi")
 import date_ue as U  # noqa: E402
 from lora_analysis import ns3  # noqa: E402
 
@@ -49,7 +49,7 @@ verdictele de putere din campaniile inițiale compară doi algoritmi diferiți.
 `TxPowerPaperRule` / `--adrTxPowerPaperRule`, FLoRa `adrOptTxPowerPaperRule`; o pornește `MOD=ue`):
 (SF, NbTrans) se aleg la puterea maximă — ToA minim, apoi PER prezis mai mic, apoi SF mai mic; orice
 configurație în afară de (SF7, 1) primește puterea maximă; la (SF7, 1), cea mai mică putere care atinge
-ținta, dacă garda nu blochează scăderea. Verificată cu `tools/verifica_regula_putere.py` (100 de
+ținta, dacă garda nu blochează scăderea. Verificată cu `scripturi/tools/verifica_regula_putere.py` (100 de
 dispozitive, fără FEC): cu regula, niciun dispozitiv în afara (SF7, 1) sub 14 dBm, în ambele; cu regula
 oprită (control invers, `redus/verificare_putere/control/`), 26 din 26 în ns-3 și 39 din 40 în FLoRa.
 
@@ -153,18 +153,18 @@ pentru ADR standard, gateway-ul emite de 2,6–3,1 ori mai multe comenzi (`GW_fo
 putere; fără FEC, ADRopt + limită. Garda rămâne corecția potrivită dacă se folosește control de putere
 fără prag.
 
-**Unelte:** `tools/ruleaza_actualizare.sh` (FLoRa + ns-3, jurnal `redus/actualizare.log`),
-`tools/verifica_regula_putere.py`; ns-3 `run_dense1k_redus.sh SET=putere`, `run_ned_dist_sweep.sh`
+**Unelte:** `scripturi/tools/ruleaza_actualizare.sh` (FLoRa + ns-3, jurnal `redus/actualizare.log`),
+`scripturi/tools/verifica_regula_putere.py`; ns-3 `run_dense1k_redus.sh SET=putere`, `run_ned_dist_sweep.sh`
 (`EXTRA_ARGS`), `run_dense1k_realworld.sh` (`ARMS_ONLY`, `EXTRA_ARGS`); FLoRa `ruleaza.sh SET=putere|rw`,
-`gen_ned4km_ue_ini.py` + `ruleaza_ned4km.sh`; comparația `python3 -m lora_analysis pasi --set putere`.
+`gen_ned4km_ue_ini.py` + `ruleaza_redus_ned4km.sh`; comparația `python3 -m lora_analysis pasi --set putere`.
 """)
     s14b(B, A)
     return "\n".join(out) + "\n"
 
 
 def s14b(B, A):
-    """Rezultatele ramase, reluate in seara de 2026-10-05 (tools/ruleaza_scurte.sh,
-    tools/ruleaza_putere_permax.sh)."""
+    """Rezultatele ramase, reluate in seara de 2026-10-05 (scripturi/tools/ruleaza_scurte.sh,
+    scripturi/tools/ruleaza_putere_permax.sh)."""
     A("""#### S14b. Rezultatele rămase (2026-10-05, seara)
 
 **Baleiajul SNR fără codare** (un dispozitiv, o poartă, −30…+10 dB; Tabelul I):
@@ -221,7 +221,7 @@ Debutul e tot la SF11, ca în campaniile inițiale.
 **Garda cu pragul activ** (`python3 -m lora_analysis garda`): ns-3 identic în toate repetițiile (densă
 și verificare); FLoRa identic bit cu bit pe verificare (3/3) și la rep1, rep2 pe celula densă, dar la rep0
 diferă toate dispozitivele, deși codul face garda inertă. Testul de repetabilitate
-(`tools/verifica_repetabilitate_flora.sh`, `redus/repetabilitate/`, 2026-10-06) a reluat rep0 al ambelor
+(`scripturi/tools/verifica_repetabilitate_flora.sh`, `redus/repetabilitate/`, 2026-10-06) a reluat rep0 al ambelor
 brațe: pow reluat = pow de dinainte, powguard reluat = pow reluat (0 scalari diferiți), dar powguard
 reluat ≠ powguard din P6 (11.153 de scalari). Garda e deci inertă și în FLoRa; rularea P6 powguard rep0
 nu se reproduce pe sine (aceeași configurație, același binar). FLoRa nu reproduce întotdeauna aceeași
@@ -233,9 +233,9 @@ regula lucrării — coboară însă dintr-odată la cea mai mică putere fezabi
 (`edcfg/`), numai 32%% dintre reduceri sunt de un pas și 15%% de 12 dB; cu garda r = 0,3, 98%% sunt de
 mai mulți pași. Testul la 4 dB (campania 5) nu s-a reluat; r = 0,3 rămâne ales din simulări.
 
-**Unelte:** `tools/ruleaza_scurte.sh`, `tools/ruleaza_putere_permax.sh` (amândouă se reiau de unde au
+**Unelte:** `scripturi/tools/ruleaza_scurte.sh`, `scripturi/tools/ruleaza_putere_permax.sh` (amândouă se reiau de unde au
 rămas), `python3 -m lora_analysis prag_fara_codare`, `python3 -m lora_analysis pasi --set verificare_putere|permax`,
-`downlink_starvation/reproduce_ue.sh`; Fig. 12 din `articol_2/build_fig_bilant.py`.
+`scripturi/downlink_starvation/reproduce_ue.sh`; Fig. 12 din `articol_2/build_fig_bilant.py`.
 """ % tuple([B.ro(fl[(200, s)]["der"], 1) for s in U.DL_SF]
             + [", ".join(str(fl[(200, s)]["drop"]) for s in U.DL_SF),
                " / ".join(B.ro(ns[(200, s)]["der"], 1) for s in U.DL_SF)]))

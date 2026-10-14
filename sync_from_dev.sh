@@ -6,25 +6,32 @@
 #   bash sync_from_dev.sh                 # DEV defaults to ~/dev
 #   DEV=/path/to/dev bash sync_from_dev.sh
 #
+# Since 2026-10-14 ~/dev has one folder per kind (see its README.md): documente/, scripturi/, rezultate/,
+# articol_1/, articol_2/ and the simulators ns3/ and omnet/, which stayed in place. Their former result
+# folders are links into ~/dev/rezultate/; this script never follows them.
+#
 # What goes where (repo  <-  working tree):
-#   lora_analysis/              <- $DEV/lora_analysis                     the analysis package (single source)
-#   istoric/                    <- $DEV/istoric                           historical analyzers, unchanged
+#   lora_analysis/              <- $DEV/scripturi/lora_analysis           the analysis package (single source)
+#   istoric/                    <- $DEV/scripturi/istoric                 historical analyzers and runners, unchanged
 #   ns3/lorawan/                <- $DEV/ns3/ns-3-dev/src/lorawan          complete ns-3 LoRaWAN module
 #   ns3/scratch/<scenario>/     <- $DEV/ns3/ns-3-dev/scratch/<scenario>   our scenarios and their runners
 #   ns3/scripts/                <- $DEV/ns3/ns-3-dev/{fastrun-*.sh,clear_results.sh}
 #   flora/                      <- $DEV/omnet/flora                       OMNeT++ project files
 #   flora/src/                  <- $DEV/omnet/flora_fec128/src            FLoRa sources, with the FEC window fix
-#   flora/simulations/          <- $DEV/omnet/flora/simulations           ini/ned/xml, runners; lora_analysis is a
-#                                                                         link to the package, as in $DEV
+#   flora/simulations/          <- $DEV/omnet/flora/simulations           ini/ned/xml and runners (the reduced-cell
+#                                                                         runners ruleaza_redus*.sh included);
+#                                                                         lora_analysis is a link to the package,
+#                                                                         as in $DEV
 #   flora/fec128/               <- $DEV/omnet/flora_fec128                runner and checks for the fixed build
-#   tools/                      <- $DEV/tools                             campaign runners, analyzers, history
-#   tools/ned_topology/         <- $DEV/ned_topology                      topologies and .ini generators
+#   tools/                      <- $DEV/scripturi/tools                   campaign runners, analyzers, history
+#   tools/ned_topology/         <- $DEV/scripturi/ned_topology            topologies and .ini generators
 #   tools/data/                 <- $DEV/articol_2/{date_ue,date_n100}.py  result loaders shared by the analyzers
-#   tools/downlink_starvation/  <- $DEV/downlink_starvation               reproduction of the downlink difference
-#   docs/                       <- $DEV/ADROPT_{REPLICATION_HANDOFF,HISTORY,CHANGELOG}.md
+#   tools/downlink_starvation/  <- $DEV/scripturi/downlink_starvation     reproduction of the downlink difference
+#   docs/                       <- $DEV/documente/ADROPT_{REPLICATION_HANDOFF,HISTORY,CHANGELOG}.md
 set -euo pipefail
 DEV=${DEV:-$HOME/dev}
 REPO=$(cd "$(dirname "$0")" && pwd)
+SCR=$DEV/scripturi
 NS3=$DEV/ns3/ns-3-dev
 OMN=$DEV/omnet
 
@@ -43,7 +50,7 @@ code() {
   "${RSYNC[@]}" "${JUNK[@]}" "$@" "${CODE[@]}" "$src/" "$dst/"
 }
 
-# top-level files of a directory that match the given patterns (no subdirectories)
+# top-level files of a directory that match the given patterns (no subdirectories, no links)
 top() {
   local src=$1 dst=$2; shift 2
   mkdir -p "$dst"
@@ -65,8 +72,8 @@ top "$NS3" "$REPO/ns3/scripts" 'fastrun-*.sh' 'clear_results.sh'
 rm -f "$REPO/ns3/scripts/check_der.py"
 
 # ---------------------------------------------------------------- analysis package (ns-3 links to it)
-code "$DEV/lora_analysis" "$REPO/lora_analysis"
-code "$DEV/istoric" "$REPO/istoric"
+code "$SCR/lora_analysis" "$REPO/lora_analysis"
+code "$SCR/istoric" "$REPO/istoric"
 rm -rf "$REPO/ns3/lora_analysis"          # its former place, inside the ns-3 tree (until 2026-10-13)
 
 # ---------------------------------------------------------------- FLoRa
@@ -75,11 +82,14 @@ top "$OMN/flora" "$REPO/flora" '.cproject' '.gitignore' '.nedfolders' '.oppbuild
 # the fixed source tree; generated message classes (*_m.cc/h), the generated src/Makefile,
 # the built library/binary and backups stay out
 code "$OMN/flora_fec128/src" "$REPO/flora/src" --exclude='*_m.cc' --exclude='*_m.h' --include='run_flora'
-# simulations: only the configuration, topologies and runners; every results/archive folder stays out
+# simulations: only the configuration, topologies and runners; the result folders (links into
+# ~/dev/rezultate/) are not copied
 SIM=$OMN/flora/simulations
 top "$SIM" "$REPO/flora/simulations" '*.ini' '*.ned' '*.xml' '*.sh' '*.py' 'run'
 code "$SIM/examples" "$REPO/flora/simulations/examples"
-code "$SIM/redus" "$REPO/flora/simulations/redus" --exclude='*.md'      # comparatie_*.md are results
+# the reduced-cell runners left redus/ on 2026-10-14 (redus/ is now a link to the results) and are copied
+# above as ruleaza_redus*.sh; the inverse control that sat in redus/verificare_putere/ is in istoric/
+rm -rf "$REPO/flora/simulations/redus"
 # the FLoRa analyzer moved into lora_analysis (2026-10-14: python3 -m lora_analysis <analysis> --sim flora);
 # paper_plots.py went to istoric/, and top() keeps files it no longer copies
 rm -rf "$REPO/flora/simulations/flora_analysis"
@@ -97,17 +107,17 @@ SKIP_TOPO=(article_figures.py explainer_figures.py)
 skip() { local f; for f in "$@"; do printf -- '--exclude=%s\n' "$f"; done; }
 mapfile -t EX_TOOLS < <(skip "${SKIP_TOOLS[@]}")
 mapfile -t EX_TOPO < <(skip "${SKIP_TOPO[@]}")
-code "$DEV/tools" "$REPO/tools" --filter='P ned_topology/' --filter='P data/' --filter='P downlink_starvation/' \
+code "$SCR/tools" "$REPO/tools" --filter='P ned_topology/' --filter='P data/' --filter='P downlink_starvation/' \
      "${EX_TOOLS[@]}"
-code "$DEV/ned_topology" "$REPO/tools/ned_topology" --exclude='*_plots*/' "${EX_TOPO[@]}" \
+code "$SCR/ned_topology" "$REPO/tools/ned_topology" --exclude='*_plots*/' "${EX_TOPO[@]}" \
      --include='*.json' --include='*.csv'
 for f in "${SKIP_TOOLS[@]}"; do rm -f "$REPO/tools/$f"; done
 for f in "${SKIP_TOPO[@]}"; do rm -f "$REPO/tools/ned_topology/$f"; done
 top "$DEV/articol_2" "$REPO/tools/data" 'date_ue.py' 'date_n100.py'
-code "$DEV/downlink_starvation" "$REPO/tools/downlink_starvation"
+code "$SCR/downlink_starvation" "$REPO/tools/downlink_starvation"
 
 # ---------------------------------------------------------------- project documentation
-top "$DEV" "$REPO/docs" 'ADROPT_REPLICATION_HANDOFF.md' 'ADROPT_HISTORY.md' 'ADROPT_CHANGELOG.md'
+top "$DEV/documente" "$REPO/docs" 'ADROPT_REPLICATION_HANDOFF.md' 'ADROPT_HISTORY.md' 'ADROPT_CHANGELOG.md'
 
 echo "synced from $DEV into $REPO"
 echo "review: git -C $REPO status --short | head; git -C $REPO diff --stat | tail -3"

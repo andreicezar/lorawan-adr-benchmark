@@ -2,7 +2,7 @@
 # Baleiajul SNR RESTRANS in ns-3 (zona pragului DER < 0,01): -26..-12 dB in pasi de 0,5,
 # 1/2/4/8 porti, numai cu FEC, 5 repetitii, cadenta curenta a codului -> results_redus/run_snr_*.
 # Aceleasi setari ca rularea ADRopt din 2026-10-01 (results_redus/run_snr_20261001_005126);
-# pereche cu FLoRa redus/ruleaza_snr_prag.sh.
+# pereche cu FLoRa ruleaza_redus_snr_prag.sh.
 #
 # Folosire (din radacina ns-3):
 #   METODA=adrttn bash scratch/adropt/run_snr_prag.sh     P4 (2026-10-02): ADR standard cu FEC

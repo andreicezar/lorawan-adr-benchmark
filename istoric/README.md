@@ -5,8 +5,12 @@ they read are not part of it), so they were moved out of the active code when th
 condensed into [`lora_analysis/`](../lora_analysis/README.md): the ns-3 ones on 2026-10-13, the
 FLoRa ones on 2026-10-14. The scripts left in the root of `~/dev` (the threshold campaign of
 September, the chains of runs of June and July) followed on 2026-10-14, when `~/dev` was cleaned up;
-they sit in the root of this folder, as they did in `~/dev`. All are kept **unchanged** and
-**not maintained**.
+they sit in the root of this folder, as they did in `~/dev`. When `~/dev` was reorganized by type
+(also 2026-10-14: results in `~/dev/rezultate/`, scripts in `~/dev/scripturi/`, this folder included), the
+four scripts that sat inside result folders came here too: the runners of the September FLoRa sets
+(`flora_2609/`, `flora_2809/`), the inverse control of the power rule (`verificare_putere/`) and the vector
+check (`verify_vec_out/`). All are kept **unchanged** and
+**not maintained**; the paths written inside them are those of their time.
 - The ns-3 ones ran against the code of 2026-10-12, which is in commit `f35577e1` of the
   `restructurare` branch and in `~/dev/_vechi/comasare_ns3_2026-10-13/`.
 - The FLoRa ones ran against the code of 2026-10-13, which is in commit `001f6e3a` and in
@@ -51,6 +55,7 @@ The four threshold scripts write their intermediate files in `/tmp`, as they did
 | [`flora_analysis/paper_plots_simulations.py`](flora_analysis/paper_plots_simulations.py) | `omnet/flora/simulations/paper_plots.py` | An older copy of the same, for the May `adropt_fec_min` exports. | `json_exports/json_202605*` | same |
 | [`flora_analysis/inspect_trace_vectors.py`](flora_analysis/inspect_trace_vectors.py) | `omnet/flora/simulations/flora_analysis/tools/` | Which `trace_*` vectors a JSON export holds (a check of the vector export behind the loss breakdown). | any PHY export | the loss breakdown is `python3 -m lora_analysis pierderi --sim flora` |
 | [`tools/flora_radio_frames.py`](tools/flora_radio_frames.py) | `tools/` | Frames on air per dense-cell arm of the August archive (`LoRaTransmissionCreated:count` against `LoRa_AppPacketSent:count`). | `full_rerun_archive_clean/` (present) | the physical frames are now `lora_analysis.flora.run` (`tx` = Σ `numSent`) |
+| [`verify_vec_out/analyze.py`](verify_vec_out/analyze.py) | `omnet/flora/simulations/verify_vec_out/` | One ADRopt configuration's exported scalars and vectors: delivery from the scalar against its reconstruction from the vector, time on air of the final configuration against the trajectory average; appends to `toa_der_summary.csv` next to itself. | the exports written by `verify_adropt_vectors.sh`, in `~/dev/rezultate/flora/verify_vec_out/` (present) | `ADROPT_REPLICATION_HANDOFF.md` §6 (vector verification) |
 
 ## Both simulators
 
@@ -70,7 +75,8 @@ The four threshold scripts write their intermediate files in `/tmp`, as they did
 
 ## Runners
 
-They start simulations: the chains of runs and the pipeline of June and July. The runners they call
+They start simulations: the chains of runs and the pipeline of June and July, the runners of the September
+FLoRa sets. The runners they call
 still exist and are documented with their scenarios; these scripts only put them in sequence.
 
 | Script | Former location | What it ran | Log | Recorded in |
@@ -79,3 +85,6 @@ still exist and are documented with their scenarios; these scripts only put them
 | [`chain_neddist.sh`](chain_neddist.sh) | `~/dev/` | The real-distance multi-device study in both simulators, one after the other (`fastrun-neddist.sh` of each, June). | `neddist_chain.log`, in `~/dev/_vechi/curatenie_2026-10-14/` | `ADROPT_REPLICATION_HANDOFF.md` §5 (multi-ED reference distance) |
 | [`chain_channelgrid.sh`](chain_channelgrid.sh) | `~/dev/` | The channel-effects grid in both simulators, one after the other (`fastrun-channelgrid.sh` of each, July). | `channelgrid.log`, same place | `ADROPT_REPLICATION_HANDOFF.md` §5 (channel-effects grid) |
 | [`run_full_pipeline.sh`](run_full_pipeline.sh) | `~/dev/` | The PHY pre-validation of article 1 in both simulators: one build, then BASE / COLLISION / CAPTURE in ns-3 and in FLoRa, then the same with ADRopt and FEC (June). | `~/dev/pipeline_<date>.log` (no longer present) | article 1; the scenario runners it calls are listed with the PHY pre-validation |
+| [`flora_2609/noapte.sh`](flora_2609/noapte.sh) | `omnet/flora/simulations/flora_2609/` | The FLoRa verification campaign of 2026-09-25/26: four groups one after the other (power and guard, no coding, PERmax 0.25, η with coding), each copied into its folder and analysed. It expects to sit in its result folder. | `noapte.log`, in `~/dev/rezultate/flora/flora_2609/` | `ADROPT_REPLICATION_HANDOFF.md` §9g.5 |
+| [`verificare_putere/control.sh`](verificare_putere/control.sh) | `omnet/flora/simulations/redus/verificare_putere/control/` | The inverse control of `tools/verifica_regula_putere.py` (2026-10-05): the same two short runs with the paper's power rule off, so that devices outside (SF7, 1) must appear below 14 dBm; otherwise the check could not tell the rules apart. | its outputs stay in `~/dev/rezultate/flora/redus/verificare_putere/control/` | `ADROPT_HISTORY.md` (the power rule: 26 of 26 in ns-3, 39 of 40 in FLoRa) |
+| [`flora_2809/verificare.sh`](flora_2809/verificare.sh) | `omnet/flora/simulations/flora_2809/` | The FLoRa rerun of the verification topology after the fix of 2026-09-28 (NbTrans repetitions lost when the device duty cycle was on): 5 arms × 2 coding modes × 3 repetitions, same inis and seeds as the archive. It expects to sit in its result folder. | `verificare.log`, in `~/dev/rezultate/flora/flora_2809/` | `ADROPT_HISTORY.md` (verification topology) |

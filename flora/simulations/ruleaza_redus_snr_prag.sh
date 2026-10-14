@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Baleiajul SNR RESTRANS in FLoRa (zona pragului DER < 0,01, o singura metoda, numai cu FEC), cu
 # cadenta curenta a codului. Genereaza examples/redus_snr_prag[_adrttn].ini
-# (~/dev/ned_topology/gen_snr_prag_ini.py) si il ruleaza direct cu opp_run, JOBS in paralel.
+# (~/dev/scripturi/ned_topology/gen_snr_prag_ini.py) si il ruleaza direct cu opp_run, JOBS in paralel.
 # Iesiri: simulations/redus/snr_prag/ (ADRopt) sau simulations/redus/snr_prag_adrttn/.
 #
 # Folosire (din simulations/):
-#   JOBS=12 bash redus/ruleaza_snr_prag.sh 2>&1 | tee -a redus/snr_prag.log            ADRopt (2026-10-01)
-#   METODA=adrttn JOBS=6 bash redus/ruleaza_snr_prag.sh 2>&1 | tee -a redus/snr_prag_adrttn.log   P4
+#   JOBS=12 bash ruleaza_redus_snr_prag.sh 2>&1 | tee -a redus/snr_prag.log            ADRopt (2026-10-01)
+#   METODA=adrttn JOBS=6 bash ruleaza_redus_snr_prag.sh 2>&1 | tee -a redus/snr_prag_adrttn.log   P4
 #   UE=1 ...        limita UE de 1% (dispozitiv si, la ADRopt, cautarea) -> redus/snr_prag[_adrttn]_ue/
 #   FARA_FEC=1 ...  fara codare, -30..+10 dB, o poarta (Tabelul I) -> redus/snr_fara_fec[_adrttn][_ue]/
 #   DRY_RUN=1 ...   numara rularile si iese
 set -uo pipefail
-cd "$(dirname "$0")/.."            # simulations/
+cd "$(dirname "$0")"               # simulations/
 SIM=$PWD
 JOBS=${JOBS:-12}
 METODA=${METODA:-adropt}
@@ -36,7 +36,7 @@ log() { echo "[$(date '+%d.%m %H:%M:%S')] $*"; }
 
 command -v opp_run >/dev/null || { log "EROARE: opp_run lipseste din PATH"; exit 1; }
 command -v parallel >/dev/null || { log "EROARE: GNU parallel lipseste"; exit 1; }
-python3 /home/andrei/dev/ned_topology/gen_snr_prag_ini.py --metoda "$METODA" "${GEN_UE[@]}" || exit 1
+python3 /home/andrei/dev/scripturi/ned_topology/gen_snr_prag_ini.py --metoda "$METODA" "${GEN_UE[@]}" || exit 1
 mkdir -p "$OUT/logs"
 cd examples
 runs=$(opp_run -s -u Cmdenv -c General -f "$INI" -n "$NED_PATH" -q runnumbers 2>/dev/null | tr -cs '0-9' ' ')

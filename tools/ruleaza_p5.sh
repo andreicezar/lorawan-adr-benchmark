@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # P5 (2026-10-02): ADRopt cu limita ciclului de 1% in cautare (adrDutyCycleBudget = 3 s, adica
 # 1% x 300 s), pe topologia de verificare, in ambele simulatoare, cu aceleasi setari ca P3; apoi
-# comparatia cu bratele P3 -> omnet/flora/simulations/redus/comparatie_p5.md.
+# comparatia cu bratele P3 -> rezultate/flora/redus/comparatie_p5.md.
 #
 # Pasii (scriptul se opreste la prima eroare):
 #   1. rulari scurte de referinta cu binarele VECHI (ADRopt fara limita, fara FEC, 10 000 s);
@@ -11,9 +11,9 @@
 #      (la SF12 un cadru de 28 de octeti dureaza 1,65 s, deci incape o singura transmisie in 3 s);
 #   5. P5: ns-3 (18 rulari) si FLoRa (18 rulari, 6 in paralel);
 #   6. comparatia.
-# Verificarile se scriu in omnet/flora/simulations/redus/p5_verificare/.
+# Verificarile se scriu in rezultate/flora/redus/p5_verificare/.
 #
-# Folosire:  bash ~/dev/tools/ruleaza_p5.sh 2>&1 | tee -a ~/dev/omnet/flora/simulations/redus/p5.log
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_p5.sh 2>&1 | tee -a ~/dev/rezultate/flora/redus/p5.log
 set -uo pipefail
 NS=/home/andrei/dev/ns3/ns-3-dev
 SIM=/home/andrei/dev/omnet/flora/simulations
@@ -38,8 +38,8 @@ ref() {
 }
 
 log "1/6 referinta cu binarele vechi"
-python3 /home/andrei/dev/ned_topology/gen_holdout_nou_inis.py > /dev/null || die "generatorul P3"
-python3 /home/andrei/dev/ned_topology/gen_holdout_nou_inis.py --set dc > /dev/null || die "generatorul P5"
+python3 /home/andrei/dev/scripturi/ned_topology/gen_holdout_nou_inis.py > /dev/null || die "generatorul P3"
+python3 /home/andrei/dev/scripturi/ned_topology/gen_holdout_nou_inis.py --set dc > /dev/null || die "generatorul P5"
 rm -rf "$CHK"; mkdir -p "$CHK"
 ref inainte stock holdout_nou_stock.ini 10000 || die "referinta veche, vezi $CHK/inainte/"
 
@@ -89,11 +89,11 @@ PY
 log "5/6 P5 ns-3 (18 rulari)"
 (cd "$NS" && SET=dc NUM_JOBS=6 bash scratch/adropt/run_holdout_nou.sh) || die "P5 ns-3"
 log "5/6 P5 FLoRa (18 rulari, 6 in paralel)"
-(cd "$SIM" && SET=dc JOBS=6 bash redus/ruleaza_holdout.sh) || die "P5 FLoRa"
+(cd "$SIM" && SET=dc JOBS=6 bash ruleaza_redus_holdout.sh) || die "P5 FLoRa"
 
 log "6/6 comparatia -> redus/comparatie_p5.md"
 cd /home/andrei/dev && python3 -m lora_analysis pasi --set p5 \
-  --ns3 ns3/ns-3-dev/results_redus/run_holdout_nou_plflora_* ns3/ns-3-dev/results_redus/run_holdout_dc_plflora_* \
-  --flora omnet/flora/simulations/redus/holdout_nou > "$SIM/redus/comparatie_p5.md" 2>&1
+  --ns3 rezultate/ns3/results_redus/run_holdout_nou_plflora_* rezultate/ns3/results_redus/run_holdout_dc_plflora_* \
+  --flora rezultate/flora/redus/holdout_nou > "$SIM/redus/comparatie_p5.md" 2>&1
 cat "$SIM/redus/comparatie_p5.md"
 log "gata"

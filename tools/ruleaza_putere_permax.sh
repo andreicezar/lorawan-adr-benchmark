@@ -20,7 +20,7 @@
 # Reluare: aceeasi comanda continua de unde a ramas; se sare ce e complet, iar in FLoRa se reiau
 # numai rularile neterminate (REIA=1). O rulare intrerupta se reia de la inceput.
 #
-# Folosire:  bash ~/dev/tools/ruleaza_putere_permax.sh   (jurnal: ~/dev/omnet/flora/simulations/redus/putere_permax.log)
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_putere_permax.sh   (jurnal: ~/dev/rezultate/flora/redus/putere_permax.log)
 #   PARTI="putere" ...   numai partile date (implicit amandoua)
 #   DRY_RUN=1 ...        arata ce e complet si ce s-ar rula, apoi iese (fara compilare)
 set -uo pipefail
@@ -103,7 +103,7 @@ if fa putere flora_putere "FLoRa: putere"; then
       echo 4 > "$PROC"; log "garda s-a terminat: puterea in FLoRa trece la 4 procese" ) &
     VEGHE=$!
   fi
-  JOBS=$PROC SET=putere REIA=1 bash redus/ruleaza_holdout.sh
+  JOBS=$PROC SET=putere REIA=1 bash ruleaza_redus_holdout.sh
   [[ -n "$VEGHE" ]] && kill "$VEGHE" 2>/dev/null
 fi
 if fa permax flora_permax "FLoRa: permax"; then
@@ -112,7 +112,7 @@ if fa permax flora_permax "FLoRa: permax"; then
     while garda_ruleaza; do sleep 60; done
   fi
   log "FLoRa: pragul la PERmax 0,25 (6 rulari, 3 procese)"
-  N=1000 MOD=ue SET=permax REIA=1 JOBS=3 bash redus/ruleaza.sh
+  N=1000 MOD=ue SET=permax REIA=1 JOBS=3 bash ruleaza_redus.sh
 fi
 
 if [[ "$DRY_RUN" == "1" ]]; then

@@ -58,7 +58,7 @@
 set -uo pipefail
 cd /home/andrei/dev/ns3/ns-3-dev
 
-TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/ned_topology/dense1k_topology.csv}
+TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/scripturi/ned_topology/dense1k_topology.csv}
 [[ -f "${TOPOLOGY_FILE}" ]] || { echo "missing topology: ${TOPOLOGY_FILE}" >&2; exit 1; }
 
 N_DEVICES=${N_DEVICES:-200}

@@ -74,7 +74,7 @@ make MODE=release -j"$(nproc)"
 
 - ns-3 campaigns: `ns3/scratch/adropt/run_*.sh` (for example `run_snr_prag.sh`, `run_dense1k_redus.sh`,
   `run_holdout_nou.sh`).
-- FLoRa campaigns: `flora/simulations/redus/ruleaza*.sh`; with the corrected FEC decoder,
+- FLoRa campaigns: `flora/simulations/ruleaza_redus*.sh` (the reduced cells); with the corrected FEC decoder,
   `flora/fec128/ruleaza.sh`.
 - Both simulators: `tools/ruleaza_*.sh`.
 - Analysis only: `tools/ruleaza_analizoarele*.sh` runs every analysis of every scenario; one analysis:
@@ -89,22 +89,24 @@ Per scenario (what to run in each simulator, what it produces, how long it takes
 ## Paths
 
 The scripts were written for a working tree at `~/dev` and use absolute paths
-(`/home/andrei/dev/...`). This repository mirrors that tree as follows:
+(`/home/andrei/dev/...`). Since 2026-10-14 that tree has one folder per kind: `documente/`, `scripturi/`,
+`rezultate/`, the articles and the simulators `ns3/` and `omnet/`. This repository mirrors it as follows:
 
 | In this repository | In the working tree |
 |---|---|
-| `lora_analysis/`, `istoric/` | `~/dev/lora_analysis/` (linked from `~/dev/ns3/ns-3-dev/lora_analysis` and `~/dev/omnet/flora/simulations/lora_analysis`), `~/dev/istoric/` |
+| `lora_analysis/`, `istoric/` | `~/dev/scripturi/lora_analysis/` (linked from `~/dev/ns3/ns-3-dev/lora_analysis` and `~/dev/omnet/flora/simulations/lora_analysis`), `~/dev/scripturi/istoric/` |
 | `ns3/lorawan/` | `~/dev/ns3/ns-3-dev/src/lorawan/` |
 | `ns3/scratch/`, `ns3/scripts/` | `~/dev/ns3/ns-3-dev/{scratch,.}/` |
 | `flora/` | `~/dev/omnet/flora/` (sources from `~/dev/omnet/flora_fec128/src/`) |
 | `flora/fec128/` | `~/dev/omnet/flora_fec128/` |
-| `tools/`, `tools/ned_topology/` | `~/dev/tools/`, `~/dev/ned_topology/` |
+| `tools/`, `tools/ned_topology/` | `~/dev/scripturi/tools/`, `~/dev/scripturi/ned_topology/` |
 | `tools/data/` | `~/dev/articol_2/` (`date_ue.py`, `date_n100.py`) |
-| `tools/downlink_starvation/` | `~/dev/downlink_starvation/` |
-| `docs/` | `~/dev/*.md` |
+| `tools/downlink_starvation/` | `~/dev/scripturi/downlink_starvation/` |
+| `docs/` | `~/dev/documente/` (`ADROPT_*.md`) |
 
-To run the scripts elsewhere, recreate that layout or adjust the paths. Results go to the simulators'
-own result folders (`results*/`, `simulations/redus/<set>/`), never into this repository.
+To run the scripts elsewhere, recreate that layout or adjust the paths. The simulators write into their own
+result folders (`results*/`, `simulations/results/`, `simulations/redus/<set>/`); in `~/dev` these are links
+into `~/dev/rezultate/`, which holds every result. None of it comes into this repository.
 
 ## Updating the repository
 

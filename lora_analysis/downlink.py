@@ -19,7 +19,7 @@ SFS = [7, 8, 9, 10, 11, 12]
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python3 -m lora_analysis downlink",
                                  description="blocarea downlink-ului: FLoRa fata de ns-3, pe SF initial")
-    ap.add_argument("--flora", default=os.path.expanduser("~/dev/omnet/flora/simulations/results"))
+    ap.add_argument("--flora", default=os.path.expanduser("~/dev/rezultate/flora/results"))
     ap.add_argument("--ns3", default="/tmp/dlstarv_ns3")
     a = ap.parse_args(argv)
     fl = flora.dlstarv(a.flora)

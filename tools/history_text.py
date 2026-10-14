@@ -29,9 +29,9 @@ def build(B):
     # ================================================================ antet
     A("""# ADRopt — istoric complet și inventar: ce avem și ce nu avem
 
-**Stare la 2026-10-12.** Generat de `tools/build_history.py` (tabele) și `tools/history_text.py`
+**Stare la 2026-10-12.** Generat de `scripturi/tools/build_history.py` (tabele) și `scripturi/tools/history_text.py`
 (text) direct din rezultatele brute ale ambelor simulatoare; **nu se editează de mână** — orice
-corectură se face în generator, apoi `cd ~/dev && python3 tools/build_history.py`.
+corectură se face în generator, apoi `cd ~/dev && python3 scripturi/tools/build_history.py`.
 
 Documentul acesta răspunde la o singură întrebare: *ce putem afirma, exact, pe baza a tot ce am
 rulat?* Relația cu celelalte două documente: `ADROPT_CHANGELOG.md` este jurnalul datat al
@@ -173,7 +173,7 @@ topologiei 20260705), 500 de dispozitive pe topologia de verificare (disc de 2 k
 300 s, pornire SF7/2 dBm (SF12/14 dBm la pornirea din valorile implicite), 3 repetiții pe braț
 cu aceleași semințe (0, 1, 2) în ambele simulatoare.
 
-**ns-3** (`~/dev/ns3/ns-3-dev/results/`):
+**ns-3** (`~/dev/rezultate/ns3/results/`):
 
 | Cheie | Folder | Durata simulată | Ce conține |
 |---|---|---|---|
@@ -272,7 +272,7 @@ biblioteca veche (deci celula densă FLoRa nu se schimbă); cu ciclul pornit, 4.
 pentru 4.000 de pachete, față de 4.000 înainte. Biblioteca are aceleași simboluri, inclusiv
 `evaluateADROpt`.
 
-**Reluat 2026-09-28** (`flora_2809/verificare.sh`, 30 de rulări, 08:57–11:26, 6 în paralel;
+**Reluat 2026-09-28** (`scripturi/istoric/flora_2809/verificare.sh`, 30 de rulări, 08:57–11:26, 6 în paralel;
 rezultate în `flora_2809/verificare/`, separat de arhivă): toate cele 10 brațe transmit acum
 repetițiile — ADRopt fără FEC, NbTrans %s, **%s** cadre pentru 100.000 de pachete (înainte %s).
 Garda rămâne inertă bit cu bit cu FEC. S9 folosește numai rulările reluate; cele vechi apar doar
@@ -832,7 +832,7 @@ downlink (semne opuse = modelul de downlink); avantajul de coborâre al ADRopt, 
 """ % B.ro(B.m(B.flo("rw_stock_gw1"), "cmds"), 2))
 
     # ---------------- S11
-    A("""### S11. Saturarea downlink-ului în FLoRa (2026-06-29, reprodus în `~/dev/downlink_starvation/`)
+    A("""### S11. Saturarea downlink-ului în FLoRa (2026-06-29, reprodus în `~/dev/scripturi/downlink_starvation/`)
 
 FLoRa trimite comanda ADR pe canalul și SF-ul uplink-ului (RX1), iar poarta are ciclu de
 funcționare; ns-3 folosește RX2 dedicat. La nED = 200 cu SF de start ≥ 11, dispozitivele FLoRa
@@ -875,7 +875,7 @@ ambele efecte PERmax 0,25, puterea strică și cu η = 2. Slăbesc: marja η = 2
 reacordat; η = 0,5 nesemnificativ în ambele; puterea fără gardă nesemnificativă (−0,59 / −0,09),
 garda +0,70 (2,9 σ) / +2,27. Marja fără FEC devine pozitivă în ambele (+0,74 / +0,86, se reproduce);
 pragul la PERmax 0,01 dă +0,36 pp în ns-3 (3,1 σ, la limită). Livrarea absolută a brațelor FLoRa cu
-FEC scade cu 1–3 pp. Comparația: `istoric/tools/compare_redus.py --ref-ns3 … --ref-flora …`.
+FEC scade cu 1–3 pp. Comparația: `scripturi/istoric/tools/compare_redus.py --ref-ns3 … --ref-flora …`.
 
 **Pragul de SNR cu cadența lucrării:** tabelul din S2 (pragurile coboară cu 0–2,5 dB).
 
@@ -883,10 +883,10 @@ FEC scade cu 1–3 pp. Comparația: `istoric/tools/compare_redus.py --ref-ns3 �
 cadenței (verdict, la 500 de dispozitive). **Nu avem:** cifrele celulei de 1.000 de dispozitive cu
 cadența lucrării; ADR standard în baleiajul SNR cu cadența lucrării; η reacordat.
 
-**Unelte:** `ned_topology/gen_redus_inis.py` + `simulations/redus/ruleaza.sh` (FLoRa),
+**Unelte:** `scripturi/ned_topology/gen_redus_inis.py` + `simulations/ruleaza_redus.sh` (FLoRa),
 `scratch/adropt/run_dense1k_redus.sh` (ns-3, `N_DEVICES`, `EXTRA_ARGS` în `run_dense1k_sweep.sh`),
-`ned_topology/gen_snr_prag_ini.py` + `simulations/redus/ruleaza_snr_prag.sh`,
-`istoric/tools/compare_redus.py`, `python3 -m lora_analysis prag`. Rezultatele reduse stau în `results_redus/`
+`scripturi/ned_topology/gen_snr_prag_ini.py` + `simulations/ruleaza_redus_snr_prag.sh`,
+`scripturi/istoric/tools/compare_redus.py`, `python3 -m lora_analysis prag`. Rezultatele reduse stau în `results_redus/`
 (ns-3) și `simulations/redus/` (FLoRa), separat de `results/`.
 """)
 
@@ -1070,7 +1070,7 @@ datată). În plus, documentele spun acum explicit condițiile fiecărei compara
 ## 7. Reproducere
 
 ```bash
-cd ~/dev && python3 tools/build_history.py            # acest document
+cd ~/dev && python3 scripturi/tools/build_history.py            # acest document
 cd ~/dev/ns3/ns-3-dev && python3 lora_analysis/analyze_loss_causes.py --run results/run_dense1k_cauze_20260927_215155
 cd ~/dev/articol_2 && python3 date_bilant.py          # cifrele din documente (cadre fizice, Σ sentPackets)
 cd ~/dev/articol_2 && python3 date_ue.py              # campania finală (S13): toate cifrele
@@ -1090,8 +1090,8 @@ import sys as _sys  # noqa: E402
 _sys.path.insert(0, "/home/andrei/dev/articol_2")
 import date_ue as U  # noqa: E402
 
-_NS = "/home/andrei/dev/ns3/ns-3-dev/"
-_FL = "/home/andrei/dev/omnet/flora/simulations/"
+_NS = "/home/andrei/dev/rezultate/ns3/"      # caile din tabel se scriu fata de radacinile rezultatelor
+_FL = "/home/andrei/dev/rezultate/flora/"
 
 
 def _db(x):
@@ -1330,10 +1330,10 @@ documente.
             "fără limită (FLoRa și fără ciclul dispozitivelor)" if m == "adropt" else "FLoRa fără ciclul dispozitivelor"),
                                                  _os.path.relpath(nsd, _NS), _os.path.relpath(fld, _FL)))
     A("""
-**Unelte:** `tools/ruleaza_ue.sh` (FLoRa + ns-3), `tools/ruleaza_p5.sh`; ns-3 `run_dense1k_redus.sh MOD=ue`,
+**Unelte:** `scripturi/tools/ruleaza_ue.sh` (FLoRa + ns-3), `scripturi/tools/ruleaza_p5.sh`; ns-3 `run_dense1k_redus.sh MOD=ue`,
 `run_snr_prag.sh UE=1 METODA=adropt|adrttn`, `run_holdout_nou.sh SET=p3|dc`; FLoRa `gen_redus_inis.py --mod ue`,
-`ruleaza.sh MOD=ue SET=eta_complet PARTE=fec|nofec REIA=1`, `gen_snr_prag_ini.py --ue`, `ruleaza_snr_prag.sh UE=1`,
-`gen_holdout_nou_inis.py --set p3|dc`, `ruleaza_holdout.sh SET=p3|dc`. Comparațiile:
+`ruleaza_redus.sh MOD=ue SET=eta_complet PARTE=fec|nofec REIA=1`, `gen_snr_prag_ini.py --ue`, `ruleaza_redus_snr_prag.sh UE=1`,
+`gen_holdout_nou_inis.py --set p3|dc`, `ruleaza_redus_holdout.sh SET=p3|dc`. Comparațiile:
 `simulations/redus/comparatie_ue_*.md`, `comparatie_p2.md`, `comparatie_p3.md`, `comparatie_p5.md`,
 `comparatie_snr_prag_adrttn.md`; `python3 -m lora_analysis pasi`, `python3 -m lora_analysis prag`.
 """)

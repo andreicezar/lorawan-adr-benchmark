@@ -83,7 +83,7 @@ for src, dst, subs in JOBS:
         text, n = re.subn(pat, repl, text)
         if n != want:
             sys.exit("%s -> %s: tiparul %r se potriveste de %d ori, astept %d" % (src, dst, pat, n, want))
-    head = "# --- generat de ~/dev/ned_topology/gen_eta_inis.py din %s (nu edita de mana) ---\n" % src
+    head = "# --- generat de ~/dev/scripturi/ned_topology/gen_eta_inis.py din %s (nu edita de mana) ---\n" % src
     # sursa poate fi ea insasi generata: nu adunam antete
     text = re.sub(r"\A(# --- generat de [^\n]*\n)+", "", text)
     open(os.path.join(EX, dst), "w", encoding="utf-8").write(head + text)

@@ -5,8 +5,8 @@ scenarios of article 1 (formerly tools/compare_phy_scenarios.py).
     python3 -m lora_analysis phy_compara [--ns3-base-dir ...] [--flora-base-dir ...] [--csv out.csv]
 
 Reads the per-run aggregated CSVs that each side's analysis produces:
-  ns-3:  ~/dev/ns3/ns-3-dev/results/{run_base_*,run_2ed_collision_*,run_capture_full_*}/{base,collision,capture}_summary.csv
-  FLoRa: ~/dev/omnet/flora/simulations/analysis_results/json_*_omnetpp-scenario-{base,collision,capture}_*/LogDistance/detailed.csv
+  ns-3:  ~/dev/rezultate/ns3/results/{run_base_*,run_2ed_collision_*,run_capture_full_*}/{base,collision,capture}_summary.csv
+  FLoRa: ~/dev/rezultate/analize/flora/json_*_omnetpp-scenario-{base,collision,capture}_*/LogDistance/detailed.csv
          (python3 -m lora_analysis phy --sim flora)
 
 Per scenario: merge on the shared sweep keys, compute |Δ| summary stats
@@ -28,8 +28,8 @@ import pandas as pd
 # Discovery — latest run dir per scenario
 # ---------------------------------------------------------------------------
 
-NS3_RESULTS = Path("~/dev/ns3/ns-3-dev/results").expanduser()
-FLORA_ANALYSIS = Path("~/dev/omnet/flora/simulations/analysis_results").expanduser()
+NS3_RESULTS = Path("~/dev/rezultate/ns3/results").expanduser()
+FLORA_ANALYSIS = Path("~/dev/rezultate/analize/flora").expanduser()
 
 NS3_GLOBS = {
     "base": "run_base_*",

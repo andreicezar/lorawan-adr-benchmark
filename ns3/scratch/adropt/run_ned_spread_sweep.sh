@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."          # ns-3 root
 # SPREAD (heterogeneous) multi-ED sweep — FROZEN RANDOM topology.
 # EDs at random-but-frozen positions (uniform disc R=4000 m, seed=20260705),
 # IDENTICAL in both simulators: generated once by
-# ~/dev/ned_topology/gen_spread_topology.py; ns-3 reads spread_topology.csv,
+# ~/dev/scripturi/ned_topology/gen_spread_topology.py; ns-3 reads spread_topology.csv,
 # FLoRa includes spread_eds/gws.ini.inc. Each ED has its own distance/SNR.
 #
 # Axes (override via env):
@@ -16,7 +16,7 @@ cd "$(dirname "$0")/../.."          # ns-3 root
 #   (stochastic channel => set REPEAT=3)  RUN_TAG tags the results dir.
 #   SKIP_BUILD=1 to skip the build (caller built already).
 # =============================================================================
-TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/ned_topology/spread_topology.csv}
+TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/scripturi/ned_topology/spread_topology.csv}
 read -ra N_DEVICES  <<< "${N_DEVICES:-10 50 100 200}"
 read -ra N_GATEWAYS <<< "${N_GATEWAYS:-1 2 4 8}"
 read -ra ADR_TYPES  <<< "${ADR_TYPES:-ns3::AdrOptComponent ns3::AdrComponent}"

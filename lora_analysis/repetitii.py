@@ -21,8 +21,8 @@ from . import flora
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python3 -m lora_analysis repetitii",
                                  description="repetitiile NbTrans: transmisii fizice / pachete, pe brat (FLoRa)")
-    ap.add_argument("folders", nargs="*", default=["flora_2809/verificare"],
-                    help="folderele cu .sca (implicit flora_2809/verificare)")
+    ap.add_argument("folders", nargs="*", default=[os.path.join(flora.REZ, "flora_2809/verificare")],
+                    help="folderele cu .sca (implicit ~/dev/rezultate/flora/flora_2809/verificare)")
     dirs = ap.parse_args(argv).folders
     arms = defaultdict(list)
     for d in dirs:

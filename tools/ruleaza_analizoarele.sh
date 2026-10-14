@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Toate analizoarele specifice fiecarui scenariu, pe toate seturile campaniei finale (2026-10-06), in
 # ambele simulatoare. Numai analiza: nu ruleaza nicio simulare.
-# Iesiri: ~/dev/plots/campania_finala/<scenariu>/ (grafice + .txt), jurnal ~/dev/plots/campania_finala/analizoare.log
+# Iesiri: ~/dev/rezultate/analize/campania_finala/<scenariu>/ (grafice + .txt), jurnal ~/dev/rezultate/analize/campania_finala/analizoare.log
 #
 # Scenarii si analizoare (python3 -m lora_analysis <analiza>; ns-3 din radacina ns-3, FLoRa cu --sim flora
 # din omnet/flora/simulations; comparatiile celor doua simulatoare din orice folder):
@@ -17,17 +17,17 @@
 #   downlink       downlink (Fig. 12 vine din articol_2/build_fig_bilant.py)
 #   verificari     garda, jurnalul de repetabilitate, articol_2/date_ue.py
 # Nu se aplica (seturile lor nu exista in campania finala), cu motivul in README.txt din folderul de
-# iesire: analizoarele din ~/dev/istoric/ (README.md acolo), pierderi, phy_compara, phy_rezultate.
+# iesire: analizoarele din ~/dev/scripturi/istoric/ (README.md acolo), pierderi, phy_compara, phy_rezultate.
 #
-# Folosire:  bash ~/dev/tools/ruleaza_analizoarele.sh      PARTI="densa_n1000 verificare" ... numai acelea
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_analizoarele.sh      PARTI="densa_n1000 verificare" ... numai acelea
 set -uo pipefail
 DEV=/home/andrei/dev
 NS=$DEV/ns3/ns-3-dev
 NR=results_redus
 SIM=$DEV/omnet/flora/simulations
-P=$DEV/plots/campania_finala
+P=$DEV/rezultate/analize/campania_finala
 PARTI=" ${PARTI:-densa_n500 densa_n1000 verificare pornire_flota snr_cu_codare snr_fara_codare 4km downlink verificari} "
-export PYTHONPATH="$DEV${PYTHONPATH:+:$PYTHONPATH}"   # python3 -m lora_analysis din orice folder
+export PYTHONPATH="$DEV/scripturi${PYTHONPATH:+:$PYTHONPATH}"   # python3 -m lora_analysis din orice folder
 mkdir -p "$P"
 exec > >(tee -a "$P/analizoare.log") 2>&1
 log() { echo "[$(date '+%d.%m %H:%M:%S')] $*"; }
@@ -125,7 +125,7 @@ fi
 
 snr_flora() {  # <folder .sca> <nume> <iesire>
   local J=$SIM/json_exports/json_20261006_$2
-  bash $DEV/tools/exporta_json_flora.sh "$SIM/redus/$1" "$J" && \
+  bash $DEV/scripturi/tools/exporta_json_flora.sh "$SIM/redus/$1" "$J" && \
     (cd "$SIM" && python3 -m lora_analysis snr --sim flora --input "$J" --output "$3")
 }
 if are snr_cu_codare; then
@@ -186,7 +186,7 @@ are graficele analizorului si un rezumat .txt; fisierele .txt de la nivelul scen
 verdicte (σ = diferenta mediilor / (s_pooled · √(2/n)); semnificativ = |σ| ≥ 3).
 
 Analizoare care nu se aplica, cu motivul:
-  ~/dev/istoric/           analizoarele campaniilor initiale (energia din 24.09, 4 km cu canale separate,
+  ~/dev/scripturi/istoric/           analizoarele campaniilor initiale (energia din 24.09, 4 km cu canale separate,
                            formatul run_paper_* din iunie, calibrarea celulei reduse, baleiajul fara codare
                            din august, topologia imprastiata); fiecare, cu motivul, in istoric/README.md
   lora_analysis pierderi, phy_compara, phy_rezultate; istoric/tools/compare_adropt.py

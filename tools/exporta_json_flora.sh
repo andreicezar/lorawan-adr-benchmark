@@ -4,7 +4,7 @@
 # Acelasi format ca json_exports/ din campaniile initiale (complete_export_all_scenarios.sh), fara
 # vectori (rularile campaniei finale nu inregistreaza vectori). 2026-10-06.
 #
-# Folosire:  bash ~/dev/tools/exporta_json_flora.sh <folder cu .sca> <folder json>   (JOBS=8 implicit)
+# Folosire:  bash ~/dev/scripturi/tools/exporta_json_flora.sh <folder cu .sca> <folder json>   (JOBS=8 implicit)
 # Fisierele deja exportate se sar, deci comanda se poate relua.
 set -uo pipefail
 SRC=$1

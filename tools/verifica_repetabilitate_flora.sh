@@ -12,7 +12,7 @@
 #   - daca amandoua se reproduc, diferenta de la rep0 ramane de explicat.
 # Porneste singur dupa campania PERmax (memoria: 2 rulari x ~2 GB); durata ~1,5-2 h.
 #
-# Folosire:  bash ~/dev/tools/verifica_repetabilitate_flora.sh   (jurnal: redus/repetabilitate.log)
+# Folosire:  bash ~/dev/scripturi/tools/verifica_repetabilitate_flora.sh   (jurnal: redus/repetabilitate.log)
 #   DRY_RUN=1 ...   verifica intrarile, arata ce s-ar rula si iese
 set -uo pipefail
 SIM=/home/andrei/dev/omnet/flora/simulations

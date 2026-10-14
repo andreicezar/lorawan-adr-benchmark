@@ -69,7 +69,7 @@ if not 1 <= a.n <= 1000:
 
 tag = "n%d_%s" % (a.n, a.mod)
 over = [
-    "# --- generat de ~/dev/ned_topology/gen_redus_inis.py --n %d --mod %s (nu edita de mana) ---" % (a.n, a.mod),
+    "# --- generat de ~/dev/scripturi/ned_topology/gen_redus_inis.py --n %d --mod %s (nu edita de mana) ---" % (a.n, a.mod),
     "# celula densa redusa: primele %d dispozitive din topologia inghetata; restul identic cu originalul" % a.n,
     "**.numberOfNodes = %d" % a.n,
     "**.loRaNodes[*].app[0].timeToFirstPacket = 10s + 300s * ancestorIndex(1) / %d" % a.n,

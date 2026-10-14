@@ -176,11 +176,10 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 | `analyze_all_scenarios.sh` | Runs the right analysis for every scenario of the August re-run (`celula`, `downlink`, `snr`, `ned`). |
 | `recover_and_analyze.sh`, `recover_export.sh` | Recovery of the exports and analysis after a failed archive step (August re-run). |
 | `verify_adropt_vectors.sh` | One ADRopt SNR point with vector recording, exported to JSON. |
-| `redus/ruleaza.sh` | Dense-cell campaigns with N devices (generates the configurations, runs, resumes with `REIA=1`). |
-| `redus/ruleaza_holdout.sh` | Verification topology with frozen corrections, final campaign. |
-| `redus/ruleaza_ned4km.sh` | 4 km study, final campaign. |
-| `redus/ruleaza_snr_prag.sh` | SNR sweep in the threshold region, final campaign. |
-| `redus/verificare_putere/control/control.sh` | Reverse control of the power-rule check: the same runs with the rule switched off. |
+| `ruleaza_redus.sh` | Dense-cell campaigns with N devices (generates the configurations, runs, resumes with `REIA=1`). |
+| `ruleaza_redus_holdout.sh` | Verification topology with frozen corrections, final campaign. |
+| `ruleaza_redus_ned4km.sh` | 4 km study, final campaign. |
+| `ruleaza_redus_snr_prag.sh` | SNR sweep in the threshold region, final campaign. |
 
 ### FEC-window fix (`flora/fec128/`)
 

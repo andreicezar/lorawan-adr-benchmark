@@ -4,7 +4,7 @@
 # (d=500 m, nED {1,50,200} x initialSF {7,8,9,10,11,12}) IN PARALLEL and prints
 # a comparison grid: for which initial SF does FLoRa lock/collapse? ns-3 never.
 #
-# Usage:  bash ~/dev/downlink_starvation/reproduce.sh
+# Usage:  bash ~/dev/scripturi/downlink_starvation/reproduce.sh
 set -uo pipefail
 FLORA=~/dev/omnet/flora
 NS3=~/dev/ns3/ns-3-dev
@@ -46,4 +46,4 @@ wait
 echo " ns-3 done."
 
 echo "############## COMPARISON ##############"
-PYTHONPATH=/home/andrei/dev python3 -m lora_analysis downlink   # lora_analysis/downlink.py
+PYTHONPATH=/home/andrei/dev/scripturi python3 -m lora_analysis downlink   # lora_analysis/downlink.py

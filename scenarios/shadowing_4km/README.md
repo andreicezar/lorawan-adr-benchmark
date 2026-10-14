@@ -31,7 +31,7 @@ Used in article 2 Fig. 3 and on the shadowing slide.
 | | |
 |---|---|
 | Configuration | [`tools/ned_topology/gen_ned4km_ue_ini.py`](../../tools/ned_topology/gen_ned4km_ue_ini.py) → `examples/redus_ned4km_ue.ini` |
-| Runner | [`flora/simulations/redus/ruleaza_ned4km.sh`](../../flora/simulations/redus/ruleaza_ned4km.sh), with `JOBS`, `REIA=1` |
+| Runner | [`flora/simulations/ruleaza_redus_ned4km.sh`](../../flora/simulations/ruleaza_redus_ned4km.sh), with `JOBS`, `REIA=1` |
 | With the corrected FEC decoder | [`flora/fec128/ruleaza.sh`](../../flora/fec128/ruleaza.sh) `PARTI=scurte` (done) → `redus/ned4km_ue_fec128/` |
 | Output | `simulations/redus/ned4km_ue/` |
 

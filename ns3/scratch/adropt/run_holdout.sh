@@ -33,7 +33,7 @@ cd "$(dirname "$0")/../.."          # ns-3 root
 # 2026-10-01 (P3): bratele eta8 si eta8_t0.05 (ARMS_EXTRA) se ruleaza numai cand sunt numite
 # in ARMS_ONLY; fara ARMS_ONLY raman cele 5 brate de mai jos. Folosit de run_holdout_nou.sh.
 # =============================================================================
-TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/ned_topology/holdout_topology.csv}
+TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/scripturi/ned_topology/holdout_topology.csv}
 SIM_TIME=${SIM_TIME:-65000}
 REPEAT=${REPEAT:-3}
 NUM_JOBS=${NUM_JOBS:-3}
@@ -41,7 +41,7 @@ read -ra FEC_MODES <<< "${FEC_MODES:-false true}"
 
 if [[ ! -f "${TOPOLOGY_FILE}" ]]; then
   echo "Error: topology not found: ${TOPOLOGY_FILE}" >&2
-  echo "Generate: python3 ~/dev/ned_topology/gen_spread_topology.py --prefix holdout --n-ed 500 --r-disc 2000 --r-gw 2000 --seed 20260721" >&2
+  echo "Generate: python3 ~/dev/scripturi/ned_topology/gen_spread_topology.py --prefix holdout --n-ed 500 --r-disc 2000 --r-gw 2000 --seed 20260721" >&2
   exit 1
 fi
 

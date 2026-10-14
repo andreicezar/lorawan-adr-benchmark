@@ -24,11 +24,11 @@ set -uo pipefail
 
 SIM_DIR="/home/andrei/dev/omnet/flora/simulations"
 RUNNER="$SIM_DIR/run_flora_batch_export_and_analyze.sh"
-RES="$SIM_DIR/results"
+RES="$(readlink -f "$SIM_DIR/results")"   # in ~/dev e o legatura spre ~/dev/rezultate/; readlink -f da calea reala (find nu intra intr-o legatura data ca punct de plecare)
 EX="$SIM_DIR/examples"
 
 ARCHIVE="${ARCHIVE:-$SIM_DIR/full_rerun_archive}"   # NOT under results/ -> safe from clean_results
-LOG="$SIM_DIR/full_rerun.log"
+LOG="$SIM_DIR/logs/full_rerun.log"
 LIGHT_JOBS="${LIGHT_JOBS:-$(nproc 2>/dev/null || echo 8)}"   # few-ED runs: parallelize freely
 HEAVY_JOBS="${HEAVY_JOBS:-3}"                                # 1000-ED runs: ~3 GB each on 12 GB
 
@@ -87,12 +87,12 @@ fi
 mkdir -p "$ARCHIVE"
 
 # --- one-time safety backup of the canonical data the article depends on -----
-BACKUP="$SIM_DIR/pre_rerun_backup"
+BACKUP="$(readlink -f "$SIM_DIR/pre_rerun_backup")"
 if [[ "$DRY_RUN" == "0" && ! -d "$BACKUP" ]]; then
   echo "[$(ts)] backing up saved_dense1k/ + analysis_results/ -> $BACKUP"
   mkdir -p "$BACKUP"
   cp -r "$RES/saved_dense1k"     "$BACKUP/" 2>/dev/null || true
-  cp -r "$SIM_DIR/analysis_results" "$BACKUP/" 2>/dev/null || true
+  cp -rL "$SIM_DIR/analysis_results" "$BACKUP/" 2>/dev/null || true
 fi
 
 # NOTE: must be find-based, never `ls dir/*.sca`. results/ can hold >20k files,
@@ -146,7 +146,7 @@ analyze_dense_families () {
   if [[ $n -eq 0 ]]; then echo "  nothing to analyze" | tee -a "$LOG"; return; fi
   local scen
   for scen in dense1k holdout rw; do
-    # python3 -m lora_analysis celula --sim flora, din simulations/ (legatura spre ~/dev/lora_analysis)
+    # python3 -m lora_analysis celula --sim flora, din simulations/ (legatura spre ~/dev/scripturi/lora_analysis)
     if (cd "$SIM_DIR" && python3 -m lora_analysis celula --sim flora --results "$stage" --scenario "$scen") >> "$LOG" 2>&1; then
       echo "[$(ts)]   analyze --scenario $scen  OK" | tee -a "$LOG"
     else

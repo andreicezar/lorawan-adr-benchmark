@@ -9,10 +9,10 @@
 #        fiecare), apoi REIA pentru ce a oprit memoria
 #   ns-3 (in paralel, 3 procese; ADRopt cu limita in cautare): baleiajul SNR ADRopt + FEC (580),
 #     P1 la 500 (30), P2 la 1000 (24). ADR standard din ns-3 nu se schimba (limita era aplicata).
-#   La sfarsit, comparatiile in omnet/flora/simulations/redus/comparatie_ue_*.md.
+#   La sfarsit, comparatiile in rezultate/flora/redus/comparatie_ue_*.md.
 # Topologia de verificare (P3, P5) avea deja limita in ambele simulatoare: nu se reface.
 #
-# Folosire:  bash ~/dev/tools/ruleaza_ue.sh 2>&1 | tee -a ~/dev/omnet/flora/simulations/redus/ue.log
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_ue.sh 2>&1 | tee -a ~/dev/rezultate/flora/redus/ue.log
 #   DRY_RUN=1 ...   numara rularile din fiecare pas si iese
 set -uo pipefail
 NS=/home/andrei/dev/ns3/ns-3-dev
@@ -38,18 +38,18 @@ NS3=$!
 
 cd "$SIM" || exit 1
 log "FLoRa 1/5: baleiajul SNR ADRopt + FEC cu limita"
-METODA=adropt UE=1 JOBS=6 bash redus/ruleaza_snr_prag.sh
+METODA=adropt UE=1 JOBS=6 bash ruleaza_redus_snr_prag.sh
 log "FLoRa 2/5: baleiajul SNR ADR standard + FEC"
-METODA=adrttn UE=1 JOBS=6 bash redus/ruleaza_snr_prag.sh
+METODA=adrttn UE=1 JOBS=6 bash ruleaza_redus_snr_prag.sh
 log "FLoRa 3/5: P1 la 500 de dispozitive"
-N=500 MOD=ue SET=eta_complet JOBS=6 bash redus/ruleaza.sh
+N=500 MOD=ue SET=eta_complet JOBS=6 bash ruleaza_redus.sh
 log "FLoRa 4/5: P2 la 1000 de dispozitive, cu FEC"
-N=1000 MOD=ue SET=final PARTE=fec JOBS=6 bash redus/ruleaza.sh
+N=1000 MOD=ue SET=final PARTE=fec JOBS=6 bash ruleaza_redus.sh
 log "FLoRa 5/5: P2 la 1000 de dispozitive, fara FEC (3 in paralel)"
-N=1000 MOD=ue SET=final PARTE=nofec JOBS=3 bash redus/ruleaza.sh
+N=1000 MOD=ue SET=final PARTE=nofec JOBS=3 bash ruleaza_redus.sh
 log "FLoRa: reiau ce a oprit memoria"
-N=500 MOD=ue SET=eta_complet REIA=1 JOBS=3 bash redus/ruleaza.sh
-N=1000 MOD=ue SET=final REIA=1 JOBS=2 bash redus/ruleaza.sh
+N=500 MOD=ue SET=eta_complet REIA=1 JOBS=3 bash ruleaza_redus.sh
+N=1000 MOD=ue SET=final REIA=1 JOBS=2 bash ruleaza_redus.sh
 
 log "astept ns-3"
 wait "$NS3"
@@ -57,17 +57,17 @@ wait "$NS3"
 
 log "comparatiile -> redus/comparatie_ue_*.md"
 cd /home/andrei/dev
-P4NS=ns3/ns-3-dev/results_redus/run_snr_20261002_185713      # ADR standard + FEC, ns-3 (P4)
+P4NS=rezultate/ns3/results_redus/run_snr_20261002_185713      # ADR standard + FEC, ns-3 (P4)
 python3 -m lora_analysis prag --metoda adropt \
-  --ref-ns3 ns3/ns-3-dev/results_redus/run_snr_20261001_005126 --ref-flora "$R/snr_prag" \
-  --ns3-nou ns3/ns-3-dev/results_redus/snr_ue/run_snr_* --flora-nou "$R/snr_prag_ue" \
+  --ref-ns3 rezultate/ns3/results_redus/run_snr_20261001_005126 --ref-flora "$R/snr_prag" \
+  --ns3-nou rezultate/ns3/results_redus/snr_ue/run_snr_* --flora-nou "$R/snr_prag_ue" \
   > "$R/comparatie_ue_snr_adropt.md" 2>&1
 python3 -m lora_analysis prag --metoda adrttn \
   --ref-ns3 $P4NS --ref-flora "$R/snr_prag_adrttn" --ns3-nou $P4NS --flora-nou "$R/snr_prag_adrttn_ue" \
   > "$R/comparatie_ue_snr_adrttn.md" 2>&1
-python3 -m lora_analysis eta --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n500_ue_plflora_eta_* \
+python3 -m lora_analysis eta --ns3 rezultate/ns3/results_redus/run_dense1k_n500_ue_plflora_eta_* \
   --flora "$R/n500_ue" > "$R/comparatie_ue_p1.md" 2>&1
-python3 -m lora_analysis pasi --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_final_* \
+python3 -m lora_analysis pasi --ns3 rezultate/ns3/results_redus/run_dense1k_n1000_ue_plflora_final_* \
   --flora "$R/n1000_ue" > "$R/comparatie_ue_p2.md" 2>&1
 for f in "$R"/comparatie_ue_*.md; do echo; echo "=== $(basename "$f")"; cat "$f"; done
 log "gata"

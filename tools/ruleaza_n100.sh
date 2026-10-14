@@ -9,12 +9,12 @@
 #   verificare  topologia de verificare: seturile p3, dc, putere (run_holdout.sh, ca run_holdout_nou.sh)
 # Pornirea flotei si verificarea au --nDevices fixat in runner (1000 / 500): il suprascriem prin
 # EXTRA_ARGS, care vine ultimul pe linia de comanda (ns-3 pastreaza ultima valoare).
-# Iesiri: ns3/ns-3-dev/results_redus/run_*n100*_<data>/ (folder nou la fiecare rulare; analiza ia
+# Iesiri: rezultate/ns3/results_redus/run_*n100*_<data>/ (folder nou la fiecare rulare; analiza ia
 # cel mai nou, articol_2/date_n100.py).
 #
 # Folosire (oriunde):
-#   J=10 bash ~/dev/tools/ruleaza_n100.sh 2>&1 | tee -a ~/dev/ns3/ns-3-dev/results_redus/n100.log
-#   DRY_RUN=1 bash ~/dev/tools/ruleaza_n100.sh        # numara rularile
+#   J=10 bash ~/dev/scripturi/tools/ruleaza_n100.sh 2>&1 | tee -a ~/dev/rezultate/ns3/results_redus/n100.log
+#   DRY_RUN=1 bash ~/dev/scripturi/tools/ruleaza_n100.sh        # numara rularile
 set -uo pipefail
 cd /home/andrei/dev/ns3/ns-3-dev
 J=${J:-10}

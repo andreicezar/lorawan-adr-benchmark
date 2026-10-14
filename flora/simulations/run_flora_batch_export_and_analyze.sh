@@ -28,11 +28,11 @@ export PATH="$OMNETPP_ROOT/bin:$PATH"
 SIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ_ROOT="$(cd "$SIM_DIR/.." && pwd)"
 EXAMPLES_DIR="$SIM_DIR/examples"
-RESULTS_DIR="$SIM_DIR/results"
+RESULTS_DIR="$(readlink -f "$SIM_DIR/results")"   # in ~/dev e o legatura spre ~/dev/rezultate/; readlink -f da calea reala (find nu intra intr-o legatura data ca punct de plecare)
 ALT_RESULTS_DIR="$SIM_DIR/examples/results"
-JSON_BASE="$SIM_DIR/json_exports"
-ANALYSIS_BASE="$SIM_DIR/analysis_results"
-LOG_BASE="$SIM_DIR/logs"
+JSON_BASE="$(readlink -f "$SIM_DIR/json_exports")"
+ANALYSIS_BASE="$(readlink -f "$SIM_DIR/analysis_results")"
+LOG_BASE="$(readlink -f "$SIM_DIR/logs")"
 EXPORTER="$SIM_DIR/complete_export_all_scenarios.sh"
 
 FLORA_SRC="$PROJ_ROOT/src"
@@ -67,7 +67,7 @@ fi
 NED_PATH=".:..:$FLORA_SRC:$INET_SRC"
 
 # Analyzer package: simulations/lora_analysis, a link to the single analysis package of both
-# simulators (~/dev/lora_analysis)
+# simulators (~/dev/scripturi/lora_analysis)
 FLORA_ANALYSIS_DIR_DEFAULT="$SIM_DIR/lora_analysis"
 
 mkdir -p "$JSON_BASE" "$ANALYSIS_BASE"
@@ -407,7 +407,7 @@ clean_results() {
   # restores the old delete-everything behaviour.
   local d dest=""
   if [[ "${ARCHIVE_RESULTS:-1}" == "1" ]]; then
-    dest="$SIM_DIR/results_archive/${BATCH_ID:-$(date +%Y%m%d_%H%M%S)}"
+    dest="$(readlink -f "$SIM_DIR/results_archive")/${BATCH_ID:-$(date +%Y%m%d_%H%M%S)}"
   fi
   for d in "$RESULTS_DIR" "$ALT_RESULTS_DIR"; do
     [[ -d "$d" ]] || continue

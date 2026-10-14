@@ -58,10 +58,10 @@ repeat = 3
 **.loRaGW[*].packetForwarder.indexNumber = 0
 **.LoRaGWNic.radio.iAmGateway = true
 **.loRaGW[*].**.initFromDisplayString = false
-include /home/andrei/dev/ned_topology/dense1k_gws.ini.inc
+include /home/andrei/dev/scripturi/ned_topology/dense1k_gws.ini.inc
 
 **.loRaNodes[*].**.initFromDisplayString = false
-include /home/andrei/dev/ned_topology/dense1k_eds.ini.inc
+include /home/andrei/dev/scripturi/ned_topology/dense1k_eds.ini.inc
 
 #============================== REAL-WORLD START ==============================
 **.loRaNodes[*].**.initialLoRaSF = 12

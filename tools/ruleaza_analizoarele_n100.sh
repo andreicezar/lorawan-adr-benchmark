@@ -4,7 +4,7 @@
 # ca tools/ruleaza_analizoarele.sh, pe folderele noi:
 #   ns-3   results_redus/run_*n100*  (tools/ruleaza_n100.sh; se ia cel mai nou folder cu rezultate)
 #   FLoRa  redus/n100_ue_fec128, redus/holdout_n100_fec128, redus/<set>_fec128 (omnet/flora_fec128/ruleaza.sh)
-# Iesiri: ~/dev/plots/campania_n100/<scenariu>/, jurnal analizoare.log acolo.
+# Iesiri: ~/dev/rezultate/analize/campania_n100/<scenariu>/, jurnal analizoare.log acolo.
 #
 # Parti (PARTI="..."; implicit toate):
 #   densa_n100      P1 + P2 + putere + PERmax + garda: celula (ns-3; FLoRa --sim flora
@@ -15,15 +15,15 @@
 #                   prag fata de ns-3
 #   downlink_fec128 downlink pe dlstarv_ue_fec128
 #   prezentare      articol_2/prezentare/stare_2026-10-12/genereaza.sh (cifre, figuri, deck)
-# Folosire:  bash ~/dev/tools/ruleaza_analizoarele_n100.sh        PARTI="densa_n100 prezentare" ... numai acelea
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_analizoarele_n100.sh        PARTI="densa_n100 prezentare" ... numai acelea
 set -uo pipefail
 DEV=/home/andrei/dev
 NS=$DEV/ns3/ns-3-dev
 NR=results_redus
 SIM=$DEV/omnet/flora/simulations
-P=$DEV/plots/campania_n100
+P=$DEV/rezultate/analize/campania_n100
 PARTI=" ${PARTI:-densa_n100 verificare_n100 flota_n100 snr_fec128 downlink_fec128 prezentare} "
-export PYTHONPATH="$DEV${PYTHONPATH:+:$PYTHONPATH}"   # python3 -m lora_analysis din orice folder
+export PYTHONPATH="$DEV/scripturi${PYTHONPATH:+:$PYTHONPATH}"   # python3 -m lora_analysis din orice folder
 mkdir -p "$P"
 exec > >(tee -a "$P/analizoare.log") 2>&1
 log() { echo "[$(date '+%d.%m %H:%M:%S')] $*"; }
@@ -103,7 +103,7 @@ fi
 
 snr_flora() {  # <folder .sca, relativ la redus/> <iesire>
   local J=$SIM/json_exports/json_20261012_$1
-  bash $DEV/tools/exporta_json_flora.sh "$SIM/redus/$1" "$J" && \
+  bash $DEV/scripturi/tools/exporta_json_flora.sh "$SIM/redus/$1" "$J" && \
     (cd "$SIM" && python3 -m lora_analysis snr --sim flora --input "$J" --output "$2")
 }
 if are snr_fec128; then

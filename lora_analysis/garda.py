@@ -20,9 +20,9 @@ import os
 
 from . import flora, ns3
 
-NS = "/home/andrei/dev/ns3/ns-3-dev/results_redus/"
+NS = "/home/andrei/dev/rezultate/ns3/results_redus/"
 REF_NS = NS + "run_dense1k_n1000_ue_energie_20261005_132910"
-FL = flora.SIM + "/redus/n1000_ue/"
+FL = flora.REZ + "/redus/n1000_ue/"
 
 
 def main(argv=None):

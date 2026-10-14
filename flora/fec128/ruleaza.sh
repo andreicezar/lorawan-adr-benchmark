@@ -22,7 +22,7 @@
 #   DRY_RUN=1  numara rularile pe ini si iese
 #
 # Folosire:
-#   PARTI="snr_ue scurte n100" bash ~/dev/omnet/flora_fec128/ruleaza.sh 2>&1 | tee -a ~/dev/omnet/flora/simulations/redus/fec128.log
+#   PARTI="snr_ue scurte n100" bash ~/dev/omnet/flora_fec128/ruleaza.sh 2>&1 | tee -a ~/dev/rezultate/flora/redus/fec128.log
 #   REIA=1 PARTI=snr_ue bash ~/dev/omnet/flora_fec128/ruleaza.sh      # continua ce a ramas
 set -uo pipefail
 SIM=/home/andrei/dev/omnet/flora/simulations
@@ -97,7 +97,7 @@ log "FLoRa cu fereastra FEC corectata: parti {${PARTI# }}"
 are snr_ue && parte snr_ue "$JOBS" "" redus_snr_prag_ue.ini redus_snr_prag_adrttn_ue.ini
 are scurte && parte scurte "$JOBS" "" redus_ned4km_ue.ini redus_dlstarv_ue.ini
 if are n100; then
-  python3 /home/andrei/dev/ned_topology/gen_n100_inis.py || exit 1
+  python3 /home/andrei/dev/scripturi/ned_topology/gen_n100_inis.py || exit 1
   mapfile -t N100 < <(grep -v '^$' "$SIM/examples/n100.lista")
   parte n100 "$JOBS" "" "${N100[@]}"
 fi

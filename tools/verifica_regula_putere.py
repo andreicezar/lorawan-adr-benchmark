@@ -11,8 +11,8 @@ dispozitive, 13 000 s (~43 de cadre: doua decizii ADRopt), ADRopt + putere FARA 
 impinge multe dispozitive peste (SF7, 1), deci verificarea deosebeste regulile).
 FLoRa: ini-ul generat cu gen_redus_inis.py --n 100 --mod ue; .sca confirma si parametrul.
 
-    python3 ~/dev/tools/verifica_regula_putere.py      # iesire 0 = regula se aplica in ambele
-Rezultatele: omnet/flora/simulations/redus/verificare_putere/.
+    python3 ~/dev/scripturi/tools/verifica_regula_putere.py      # iesire 0 = regula se aplica in ambele
+Rezultatele: rezultate/flora/redus/verificare_putere/.
 """
 import collections
 import glob
@@ -21,13 +21,13 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, "/home/andrei/dev")
+sys.path.insert(0, "/home/andrei/dev/scripturi")
 from lora_analysis import flora as F, ns3 as N3  # noqa: E402
 
 DEV = "/home/andrei/dev"
 NS = DEV + "/ns3/ns-3-dev"
 SIM = DEV + "/omnet/flora/simulations"
-OUT = SIM + "/redus/verificare_putere"
+OUT = DEV + "/rezultate/flora/redus/verificare_putere"
 FLORA_SRC = DEV + "/omnet/flora/src"
 INET_SRC = DEV + "/omnet/inet4.4/src"
 OMNET = "/home/andrei/tools/omnetpp-6.2.0"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Viteza rularilor dense reluate fata de rularile originale: timpul simulat atins la acelasi timp
 # scurs (din liniile de progres Cmdenv). Raport < 1 = reluarea e mai lenta.
-R=/home/andrei/dev/omnet/flora/simulations/redus
+R=/home/andrei/dev/rezultate/flora/redus
 for f in "$R"/n1000_ue_fec128/logs/*.log; do
   b=$(basename "$f")
   o="$R/n1000_ue/logs/$b"

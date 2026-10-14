@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Genereaza ADROPT_HISTORY.md: fiecare scenariu, fiecare rezultat, ce avem si ce nu.
 
-Folosire:  cd ~/dev && python3 tools/build_history.py
-Tabelele se calculeaza la fiecare rulare din datele brute (tools/history_data.py), deci
+Folosire:  cd ~/dev && python3 scripturi/tools/build_history.py
+Tabelele se calculeaza la fiecare rulare din datele brute (scripturi/tools/history_data.py), deci
 cifrele nu se scriu de mana. Textul explicativ sta aici, langa tabelele pe care le comenteaza.
 Corecturile se fac in acest fisier, niciodata in ADROPT_HISTORY.md.
 
@@ -20,11 +20,11 @@ import statistics as st
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, "/home/andrei/dev")
+sys.path.insert(0, "/home/andrei/dev/scripturi")
 import history_data as hd  # noqa: E402
 from lora_analysis import stats  # noqa: E402
 
-OUT = "/home/andrei/dev/ADROPT_HISTORY.md"
+OUT = "/home/andrei/dev/documente/ADROPT_HISTORY.md"
 
 NS3 = hd.ns3_all()
 FLO = hd.flora_all()

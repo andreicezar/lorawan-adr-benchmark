@@ -2,12 +2,12 @@
 # P3 (2026-10-01): topologia de verificare (holdout: 500 de dispozitive, disc de 2 km) in FLoRa,
 # cu cadenta noua si corectiile INGHETATE (eta = 8 din P1, t = 0,05). Brate: standard, ADRopt,
 # + eta 8, + eta 8 + t 0,05; fara FEC si cu FEC; 3 repetitii = 24 de rulari.
-# Ini-urile: ~/dev/ned_topology/gen_holdout_nou_inis.py. Iesiri: simulations/redus/holdout_nou/.
+# Ini-urile: ~/dev/scripturi/ned_topology/gen_holdout_nou_inis.py. Iesiri: simulations/redus/holdout_nou/.
 # Ciclul de functionare al dispozitivelor e activ in aceste ini-uri, deci la sfarsit se verifica
 # repetitiile NbTrans (python3 -m lora_analysis repetitii), ca dupa reparatia din 2026-09-28.
 #
 # Folosire (din simulations/):
-#   JOBS=6 bash redus/ruleaza_holdout.sh 2>&1 | tee -a redus/holdout_nou.log
+#   JOBS=6 bash ruleaza_redus_holdout.sh 2>&1 | tee -a redus/holdout_nou.log
 #   DRY_RUN=1 ...   numara rularile si iese
 #   REIA=1 ...      numai rularile neterminate (jurnalul lor nu are "Calling finish()"), ca in
 #                   ruleaza.sh; NUMAI dupa ce rularea principala s-a oprit
@@ -20,7 +20,7 @@
 #   JOBS            poate fi si un fisier cu numarul de procese: GNU parallel il reciteste dupa
 #                   fiecare rulare terminata (asa il schimba tools/ruleaza_putere_permax.sh)
 set -uo pipefail
-cd "$(dirname "$0")/.."            # simulations/
+cd "$(dirname "$0")"               # simulations/
 SIM=$PWD
 JOBS=${JOBS:-6}
 SET=${SET:-p3}
@@ -56,7 +56,7 @@ if [[ "$SET" == "putere" ]]; then
   [[ "${DRY_RUN:-0}" == "1" || "$FLORA_SRC/libflora.so" -nt "$FLORA_SRC/LoRa/NetworkServerApp.cc" ]] \
     || { log "EROARE: libflora.so e mai veche decat NetworkServerApp.cc — compileaza intai"; exit 1; }
 fi
-python3 /home/andrei/dev/ned_topology/gen_holdout_nou_inis.py --set "$SET" || exit 1
+python3 /home/andrei/dev/scripturi/ned_topology/gen_holdout_nou_inis.py --set "$SET" || exit 1
 mkdir -p "$OUT/logs"
 
 JOBLIST=$OUT/rulari$SUF.txt

@@ -15,7 +15,7 @@ LIBSO="$PROJ_ROOT/out/clang-debug/src/libflora.so"    # or clang-release if you 
 # ----- paths anchored to simulations/ -----
 SIM_DIR="$(cd "$(dirname "$0")" && pwd)"
 EXAMPLES_DIR="$SIM_DIR/examples"
-RESULTS_DIR="$SIM_DIR/results"
+RESULTS_DIR="$(readlink -f "$SIM_DIR/results")"   # in ~/dev e o legatura spre ~/dev/rezultate/; readlink -f da calea reala (find nu intra intr-o legatura data ca punct de plecare)
 FLORA_SRC="$SIM_DIR/../src"
 INET_SRC="$SIM_DIR/../../inet4.4/src"
 EXPORTER="$SIM_DIR/complete_export_all_scenarios.sh"   # proven exporter

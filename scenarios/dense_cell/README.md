@@ -49,7 +49,7 @@ showed that it keeps 13 of the 17 verdicts of the 1000-device cell.
 | | |
 |---|---|
 | Configuration | [`tools/ned_topology/gen_redus_inis.py`](../../tools/ned_topology/gen_redus_inis.py) `--n <N> --mod ue` → `flora/simulations/examples/redus_n<N>_ue*.ini`; 100 devices: [`gen_n100_inis.py`](../../tools/ned_topology/gen_n100_inis.py) |
-| Runner | [`flora/simulations/redus/ruleaza.sh`](../../flora/simulations/redus/ruleaza.sh) with `N`, `MOD=ue`, `SET` as in ns-3; `PARTE=fec\|nofec`, `REIA=1` resumes unfinished runs, `DRY_RUN=1` |
+| Runner | [`flora/simulations/ruleaza_redus.sh`](../../flora/simulations/ruleaza_redus.sh) with `N`, `MOD=ue`, `SET` as in ns-3; `PARTE=fec\|nofec`, `REIA=1` resumes unfinished runs, `DRY_RUN=1` |
 | With the corrected FEC decoder | [`flora/fec128/ruleaza.sh`](../../flora/fec128/ruleaza.sh): `PARTI=n100` (done), `PARTI=dense1000` (to run) |
 | Output | `simulations/redus/n<N>_ue/` |
 | Memory | without coding, at 1000 devices, one FLoRa process reaches about 2.9 GB, so 3 run in parallel |
@@ -98,7 +98,7 @@ generates the η-plan configurations of the full cell.
 **Power rule:**
 - [`tools/verifica_regula_putere.py`](../../tools/verifica_regula_putere.py): checks the rule in both
   implementations.
-- [`flora/simulations/redus/verificare_putere/control/control.sh`](../../flora/simulations/redus/verificare_putere/control/control.sh):
+- [`istoric/verificare_putere/control.sh`](../../istoric/verificare_putere/control.sh):
   its reverse control, with the rule switched off.
 
 **Frames:** [`istoric/tools/flora_radio_frames.py`](../../istoric/tools/flora_radio_frames.py) counted

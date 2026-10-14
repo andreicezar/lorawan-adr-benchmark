@@ -1,8 +1,8 @@
 # ADRopt — istoric complet și inventar: ce avem și ce nu avem
 
-**Stare la 2026-10-12.** Generat de `tools/build_history.py` (tabele) și `tools/history_text.py`
+**Stare la 2026-10-12.** Generat de `scripturi/tools/build_history.py` (tabele) și `scripturi/tools/history_text.py`
 (text) direct din rezultatele brute ale ambelor simulatoare; **nu se editează de mână** — orice
-corectură se face în generator, apoi `cd ~/dev && python3 tools/build_history.py`.
+corectură se face în generator, apoi `cd ~/dev && python3 scripturi/tools/build_history.py`.
 
 Documentul acesta răspunde la o singură întrebare: *ce putem afirma, exact, pe baza a tot ce am
 rulat?* Relația cu celelalte două documente: `ADROPT_CHANGELOG.md` este jurnalul datat al
@@ -149,7 +149,7 @@ topologiei 20260705), 500 de dispozitive pe topologia de verificare (disc de 2 k
 300 s, pornire SF7/2 dBm (SF12/14 dBm la pornirea din valorile implicite), 3 repetiții pe braț
 cu aceleași semințe (0, 1, 2) în ambele simulatoare.
 
-**ns-3** (`~/dev/ns3/ns-3-dev/results/`):
+**ns-3** (`~/dev/rezultate/ns3/results/`):
 
 | Cheie | Folder | Durata simulată | Ce conține |
 |---|---|---|---|
@@ -242,7 +242,7 @@ biblioteca veche (deci celula densă FLoRa nu se schimbă); cu ciclul pornit, 4.
 pentru 4.000 de pachete, față de 4.000 înainte. Biblioteca are aceleași simboluri, inclusiv
 `evaluateADROpt`.
 
-**Reluat 2026-09-28** (`flora_2809/verificare.sh`, 30 de rulări, 08:57–11:26, 6 în paralel;
+**Reluat 2026-09-28** (`scripturi/istoric/flora_2809/verificare.sh`, 30 de rulări, 08:57–11:26, 6 în paralel;
 rezultate în `flora_2809/verificare/`, separat de arhivă): toate cele 10 brațe transmit acum
 repetițiile — ADRopt fără FEC, NbTrans 2,74, **206.706** cadre pentru 100.000 de pachete (înainte 100.004).
 Garda rămâne inertă bit cu bit cu FEC. S9 folosește numai rulările reluate; cele vechi apar doar
@@ -890,7 +890,7 @@ corecțiile nu adaugă nimic (sau scad la 1 poartă). **Avem:** limita de fezabi
 downlink (semne opuse = modelul de downlink); avantajul de coborâre al ADRopt, numai ns-3.
 **Nu avem:** vreun efect al corecțiilor la aderare.
 
-### S11. Saturarea downlink-ului în FLoRa (2026-06-29, reprodus în `~/dev/downlink_starvation/`)
+### S11. Saturarea downlink-ului în FLoRa (2026-06-29, reprodus în `~/dev/scripturi/downlink_starvation/`)
 
 FLoRa trimite comanda ADR pe canalul și SF-ul uplink-ului (RX1), iar poarta are ciclu de
 funcționare; ns-3 folosește RX2 dedicat. La nED = 200 cu SF de start ≥ 11, dispozitivele FLoRa
@@ -931,7 +931,7 @@ ambele efecte PERmax 0,25, puterea strică și cu η = 2. Slăbesc: marja η = 2
 reacordat; η = 0,5 nesemnificativ în ambele; puterea fără gardă nesemnificativă (−0,59 / −0,09),
 garda +0,70 (2,9 σ) / +2,27. Marja fără FEC devine pozitivă în ambele (+0,74 / +0,86, se reproduce);
 pragul la PERmax 0,01 dă +0,36 pp în ns-3 (3,1 σ, la limită). Livrarea absolută a brațelor FLoRa cu
-FEC scade cu 1–3 pp. Comparația: `istoric/tools/compare_redus.py --ref-ns3 … --ref-flora …`.
+FEC scade cu 1–3 pp. Comparația: `scripturi/istoric/tools/compare_redus.py --ref-ns3 … --ref-flora …`.
 
 **Pragul de SNR cu cadența lucrării:** tabelul din S2 (pragurile coboară cu 0–2,5 dB).
 
@@ -939,10 +939,10 @@ FEC scade cu 1–3 pp. Comparația: `istoric/tools/compare_redus.py --ref-ns3 �
 cadenței (verdict, la 500 de dispozitive). **Nu avem:** cifrele celulei de 1.000 de dispozitive cu
 cadența lucrării; ADR standard în baleiajul SNR cu cadența lucrării; η reacordat.
 
-**Unelte:** `ned_topology/gen_redus_inis.py` + `simulations/redus/ruleaza.sh` (FLoRa),
+**Unelte:** `scripturi/ned_topology/gen_redus_inis.py` + `simulations/ruleaza_redus.sh` (FLoRa),
 `scratch/adropt/run_dense1k_redus.sh` (ns-3, `N_DEVICES`, `EXTRA_ARGS` în `run_dense1k_sweep.sh`),
-`ned_topology/gen_snr_prag_ini.py` + `simulations/redus/ruleaza_snr_prag.sh`,
-`istoric/tools/compare_redus.py`, `python3 -m lora_analysis prag`. Rezultatele reduse stau în `results_redus/`
+`scripturi/ned_topology/gen_snr_prag_ini.py` + `simulations/ruleaza_redus_snr_prag.sh`,
+`scripturi/istoric/tools/compare_redus.py`, `python3 -m lora_analysis prag`. Rezultatele reduse stau în `results_redus/`
 (ns-3) și `simulations/redus/` (FLoRa), separat de `results/`.
 
 ### S13. Campania finală: condițiile UE (2026-10-01 … 10-03) — ambele simulatoare
@@ -1082,10 +1082,10 @@ documente.
 - SNR adropt, fără limită (FLoRa și fără ciclul dispozitivelor): ns-3 `results_redus/run_snr_20261001_005126`; FLoRa `redus/snr_prag`
 - SNR adrttn, FLoRa fără ciclul dispozitivelor: ns-3 `results_redus/run_snr_20261002_185713`; FLoRa `redus/snr_prag_adrttn`
 
-**Unelte:** `tools/ruleaza_ue.sh` (FLoRa + ns-3), `tools/ruleaza_p5.sh`; ns-3 `run_dense1k_redus.sh MOD=ue`,
+**Unelte:** `scripturi/tools/ruleaza_ue.sh` (FLoRa + ns-3), `scripturi/tools/ruleaza_p5.sh`; ns-3 `run_dense1k_redus.sh MOD=ue`,
 `run_snr_prag.sh UE=1 METODA=adropt|adrttn`, `run_holdout_nou.sh SET=p3|dc`; FLoRa `gen_redus_inis.py --mod ue`,
-`ruleaza.sh MOD=ue SET=eta_complet PARTE=fec|nofec REIA=1`, `gen_snr_prag_ini.py --ue`, `ruleaza_snr_prag.sh UE=1`,
-`gen_holdout_nou_inis.py --set p3|dc`, `ruleaza_holdout.sh SET=p3|dc`. Comparațiile:
+`ruleaza_redus.sh MOD=ue SET=eta_complet PARTE=fec|nofec REIA=1`, `gen_snr_prag_ini.py --ue`, `ruleaza_redus_snr_prag.sh UE=1`,
+`gen_holdout_nou_inis.py --set p3|dc`, `ruleaza_redus_holdout.sh SET=p3|dc`. Comparațiile:
 `simulations/redus/comparatie_ue_*.md`, `comparatie_p2.md`, `comparatie_p3.md`, `comparatie_p5.md`,
 `comparatie_snr_prag_adrttn.md`; `python3 -m lora_analysis pasi`, `python3 -m lora_analysis prag`.
 
@@ -1101,7 +1101,7 @@ verdictele de putere din campaniile inițiale compară doi algoritmi diferiți.
 `TxPowerPaperRule` / `--adrTxPowerPaperRule`, FLoRa `adrOptTxPowerPaperRule`; o pornește `MOD=ue`):
 (SF, NbTrans) se aleg la puterea maximă — ToA minim, apoi PER prezis mai mic, apoi SF mai mic; orice
 configurație în afară de (SF7, 1) primește puterea maximă; la (SF7, 1), cea mai mică putere care atinge
-ținta, dacă garda nu blochează scăderea. Verificată cu `tools/verifica_regula_putere.py` (100 de
+ținta, dacă garda nu blochează scăderea. Verificată cu `scripturi/tools/verifica_regula_putere.py` (100 de
 dispozitive, fără FEC): cu regula, niciun dispozitiv în afara (SF7, 1) sub 14 dBm, în ambele; cu regula
 oprită (control invers, `redus/verificare_putere/control/`), 26 din 26 în ns-3 și 39 din 40 în FLoRa.
 
@@ -1198,10 +1198,10 @@ pentru ADR standard, gateway-ul emite de 2,6–3,1 ori mai multe comenzi (`GW_fo
 putere; fără FEC, ADRopt + limită. Garda rămâne corecția potrivită dacă se folosește control de putere
 fără prag.
 
-**Unelte:** `tools/ruleaza_actualizare.sh` (FLoRa + ns-3, jurnal `redus/actualizare.log`),
-`tools/verifica_regula_putere.py`; ns-3 `run_dense1k_redus.sh SET=putere`, `run_ned_dist_sweep.sh`
+**Unelte:** `scripturi/tools/ruleaza_actualizare.sh` (FLoRa + ns-3, jurnal `redus/actualizare.log`),
+`scripturi/tools/verifica_regula_putere.py`; ns-3 `run_dense1k_redus.sh SET=putere`, `run_ned_dist_sweep.sh`
 (`EXTRA_ARGS`), `run_dense1k_realworld.sh` (`ARMS_ONLY`, `EXTRA_ARGS`); FLoRa `ruleaza.sh SET=putere|rw`,
-`gen_ned4km_ue_ini.py` + `ruleaza_ned4km.sh`; comparația `python3 -m lora_analysis pasi --set putere`.
+`gen_ned4km_ue_ini.py` + `ruleaza_redus_ned4km.sh`; comparația `python3 -m lora_analysis pasi --set putere`.
 
 #### S14b. Rezultatele rămase (2026-10-05, seara)
 
@@ -1252,7 +1252,7 @@ Debutul e tot la SF11, ca în campaniile inițiale.
 **Garda cu pragul activ** (`python3 -m lora_analysis garda`): ns-3 identic în toate repetițiile (densă
 și verificare); FLoRa identic bit cu bit pe verificare (3/3) și la rep1, rep2 pe celula densă, dar la rep0
 diferă toate dispozitivele, deși codul face garda inertă. Testul de repetabilitate
-(`tools/verifica_repetabilitate_flora.sh`, `redus/repetabilitate/`, 2026-10-06) a reluat rep0 al ambelor
+(`scripturi/tools/verifica_repetabilitate_flora.sh`, `redus/repetabilitate/`, 2026-10-06) a reluat rep0 al ambelor
 brațe: pow reluat = pow de dinainte, powguard reluat = pow reluat (0 scalari diferiți), dar powguard
 reluat ≠ powguard din P6 (11.153 de scalari). Garda e deci inertă și în FLoRa; rularea P6 powguard rep0
 nu se reproduce pe sine (aceeași configurație, același binar). FLoRa nu reproduce întotdeauna aceeași
@@ -1264,9 +1264,9 @@ regula lucrării — coboară însă dintr-odată la cea mai mică putere fezabi
 (`edcfg/`), numai 32% dintre reduceri sunt de un pas și 15% de 12 dB; cu garda r = 0,3, 98% sunt de
 mai mulți pași. Testul la 4 dB (campania 5) nu s-a reluat; r = 0,3 rămâne ales din simulări.
 
-**Unelte:** `tools/ruleaza_scurte.sh`, `tools/ruleaza_putere_permax.sh` (amândouă se reiau de unde au
+**Unelte:** `scripturi/tools/ruleaza_scurte.sh`, `scripturi/tools/ruleaza_putere_permax.sh` (amândouă se reiau de unde au
 rămas), `python3 -m lora_analysis prag_fara_codare`, `python3 -m lora_analysis pasi --set verificare_putere|permax`,
-`downlink_starvation/reproduce_ue.sh`; Fig. 12 din `articol_2/build_fig_bilant.py`.
+`scripturi/downlink_starvation/reproduce_ue.sh`; Fig. 12 din `articol_2/build_fig_bilant.py`.
 
 
 ### S15. Codarea în FLoRa: fereastra efectivă era 32, nu 128 (corectată 2026-10-12) — și structura cadrelor față de lucrare
@@ -1347,7 +1347,7 @@ ns-3 cu 1–2,5 dB mai conservator, FLoRa cu 1,5–2,5 dB.
 **Seturile FLoRa cu codare ale campaniei finale** (`enableFEC = true`, fereastra 128; *ore* = suma
 duratelor rulărilor originale; *reluate* = rulări corectate terminate în `<set>_fec128/`):
 
-| Set (`omnet/flora/simulations/redus/`) | rulări | cu codare | surse per dispozitiv | surse acoperite de decodorul vechi % | ore | reluate | ore rămase |
+| Set (`rezultate/flora/redus/`) | rulări | cu codare | surse per dispozitiv | surse acoperite de decodorul vechi % | ore | reluate | ore rămase |
 |---|---|---|---|---|---|---|---|
 | `n1000_ue` | 69 | 24 | 101 | 31,7 | 40,2 | 0 | 40,2 |
 | `n500_ue` | 33 | 18 | 101 | 31,7 | 5,5 | 0 | 5,5 |
@@ -1391,8 +1391,8 @@ cu codare, în ambele simulatoare).
 **De ce.** Ca toată campania finală să fie refăcută cu decodorul FLoRa corectat într-o singură zi: aceleași
 scenarii și setări (celula, marja P1, puterea, garda, PERmax, pornirea flotei, topologia de verificare), cu
 N = 100 în loc de 1000 (500 la marjă și la verificare). FLoRa: 141 de rulări (`omnet/flora_fec128/ruleaza.sh`
-PARTI=n100, ini-uri `ned_topology/gen_n100_inis.py`); ns-3: `tools/ruleaza_n100.sh`; analiza
-`tools/ruleaza_analizoarele_n100.sh` → `~/dev/plots/campania_n100/`. **Prețul:** încărcarea canalului e de
+PARTI=n100, ini-uri `scripturi/ned_topology/gen_n100_inis.py`); ns-3: `scripturi/tools/ruleaza_n100.sh`; analiza
+`scripturi/tools/ruleaza_analizoarele_n100.sh` → `~/dev/rezultate/analize/campania_n100/`. **Prețul:** încărcarea canalului e de
 ~10 ori mai mică; la calibrare (S12) 500 de dispozitive păstrau toate cele 13 verdicte ale celulei dense, 250
 pierdeau efectele de contenție. Verdictele de aici sunt ale unei celule de 100 de dispozitive.
 
@@ -1593,7 +1593,7 @@ datată). În plus, documentele spun acum explicit condițiile fiecărei compara
 ## 7. Reproducere
 
 ```bash
-cd ~/dev && python3 tools/build_history.py            # acest document
+cd ~/dev && python3 scripturi/tools/build_history.py            # acest document
 cd ~/dev/ns3/ns-3-dev && python3 lora_analysis/analyze_loss_causes.py --run results/run_dense1k_cauze_20260927_215155
 cd ~/dev/articol_2 && python3 date_bilant.py          # cifrele din documente (cadre fizice, Σ sentPackets)
 cd ~/dev/articol_2 && python3 date_ue.py              # campania finală (S13): toate cifrele

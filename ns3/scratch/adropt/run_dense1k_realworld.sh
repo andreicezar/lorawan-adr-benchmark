@@ -15,7 +15,7 @@ cd "$(dirname "$0")/../.."          # ns-3 root
 #   EXTRA_ARGS="..."  argumente adaugate la fiecare rulare (propagarea FLoRa, limita UE in cautare)
 #   RUN_TAG           adaugat la numele folderului; DRY_RUN=1 numara rularile si iese
 # =============================================================================
-TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/ned_topology/dense1k_topology.csv}
+TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/scripturi/ned_topology/dense1k_topology.csv}
 SIM_TIME=${SIM_TIME:-65000}
 REPEAT=${REPEAT:-3}
 NUM_JOBS=${NUM_JOBS:-3}

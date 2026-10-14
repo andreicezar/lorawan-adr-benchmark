@@ -28,8 +28,8 @@ import numpy as np
 import pandas as pd
 
 DEV = Path.home() / "dev"
-NS3 = DEV / "ns3/ns-3-dev"
-FL = DEV / "omnet/flora/simulations/analysis_results"
+NS3 = DEV / "rezultate/ns3"   # rularile ns-3
+FL = DEV / "rezultate/analize/flora"
 
 DEFAULTS = {
     "ns3_collision": NS3 / "results/run_2ed_collision_20260720_225606",

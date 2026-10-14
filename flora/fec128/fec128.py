@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, "/home/andrei/dev")
+sys.path.insert(0, "/home/andrei/dev/scripturi")
 from lora_analysis.flora import values as parse  # noqa: E402
 
 SIM = "/home/andrei/dev/omnet/flora/simulations"

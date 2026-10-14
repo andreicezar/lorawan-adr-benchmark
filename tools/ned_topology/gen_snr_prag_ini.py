@@ -79,7 +79,7 @@ if A.fara_fec:
     descr = "baleiaj SNR fara codare: -30..+10 dB, o poarta, numai %s" % NAME
 else:
     descr = "baleiaj SNR restrans: -26..-12 dB, numai %s cu FEC" % NAME
-head = ("# --- generat de ~/dev/ned_topology/gen_snr_prag_ini.py din adropt_snr_sweep.ini (nu edita de mana) ---\n"
+head = ("# --- generat de ~/dev/scripturi/ned_topology/gen_snr_prag_ini.py din adropt_snr_sweep.ini (nu edita de mana) ---\n"
         "# %s; iesiri in simulations/redus/%s%s/\n" % (descr, BAZA, SUF))
 open(DST, "w", encoding="utf-8").write(head + text)
 ngw = 1 if A.fara_fec else 4

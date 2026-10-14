@@ -17,8 +17,8 @@ import statistics as st
 
 from . import flora, ns3, stats
 
-NS = "/home/andrei/dev/ns3/ns-3-dev/results_redus/snr_fara_fec_ue/"
-FL = flora.SIM + "/redus/"
+NS = "/home/andrei/dev/rezultate/ns3/results_redus/snr_fara_fec_ue/"
+FL = flora.REZ + "/redus/"
 
 
 def points_ns3(method):

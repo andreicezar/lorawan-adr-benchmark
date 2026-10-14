@@ -34,8 +34,9 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-SIM = "/home/andrei/dev/omnet/flora/simulations"
-RESULTS = SIM + "/results"
+SIM = "/home/andrei/dev/omnet/flora/simulations"   # ini-urile, topologiile si rulatoarele FLoRa
+REZ = "/home/andrei/dev/rezultate/flora"           # rezultatele FLoRa: .sca, seturile reduse, exporturile JSON
+RESULTS = REZ + "/results"
 REP = re.compile(r"(.+)-rep(\d+)\.sca$")
 PACKETS_PER_ED = 200  # numberOfPacketsToSend in adropt_dense1k*.ini / adropt_holdout_*.ini
 
@@ -202,7 +203,7 @@ def extract(path):
 
 def run(path):
     """Cifrele unei rulari, None daca numele fisierului nu e al unui brat (label_of): label, rep, src (fata
-    de SIM), der (%), e_ed (J pe dispozitiv), tx (cadre fizice), nGW, nb / sf / cmds / tp (medii pe
+    de REZ), der (%), e_ed (J pe dispozitiv), tx (cadre fizice), nGW, nb / sf / cmds / tp (medii pe
     dispozitiv), at14 (% la 14 dBm), nDev; cu cadre, si coll / sens / rxok (% din cadre la porti),
     down (comenzi trimise), dropDC (comenzi pierdute din cauza ciclului portii)."""
     m = REP.match(os.path.basename(path))
@@ -245,7 +246,7 @@ def run(path):
             if mod.endswith("LoRaGWNic.radio"):
                 gw["rxStarted"] += float(s.get("LoRaGWRadioReceptionStarted:count", 0))
                 gw["rxOk"] += float(s.get("LoRaGWRadioReceptionFinishedCorrect:count", 0))
-    out = {"label": lbl, "rep": int(m.group(2)), "src": os.path.relpath(path, SIM),
+    out = {"label": lbl, "rep": int(m.group(2)), "src": os.path.relpath(os.path.realpath(path), REZ),
            "der": 100.0 * der, "e_ed": e / n if n else None, "tx": tx, "nGW": ngw,
            "nb": nb / nn if nn else None, "sf": sf / nn if nn else None,
            "cmds": cmds / nn if nn else None, "at14": 100.0 * at14 / nn if nn else None,
@@ -282,11 +283,11 @@ def energy(path):
 
 def energy_arms(roots):
     """{brat: [{"rep", "raw", "der", "e_ed", "e_pkt", "at14"}]} din <radacina>/*/*.sca (un subfolder pe
-    brat, ca arhiva din august); radacinile relative sunt fata de SIM. raw = (livrarea, energia), pentru
+    brat, ca arhiva din august); radacinile relative sunt fata de REZ. raw = (livrarea, energia), pentru
     identitatea bit cu bit; e_pkt in mJ pe pachet livrat. Se opreste daca un brat nu are exact 3
     repetitii, ca sa nu amestece generatii de date."""
     out = defaultdict(list)
-    files = [s for root in roots for s in sorted(glob.glob(os.path.join(SIM, root, "*", "*.sca")))]
+    files = [s for root in roots for s in sorted(glob.glob(os.path.join(REZ, root, "*", "*.sca")))]
     for sca in files:
         m = REP.match(os.path.basename(sca))
         if not m:

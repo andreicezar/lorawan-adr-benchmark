@@ -39,13 +39,13 @@ import statistics as st
 import sys
 from functools import lru_cache
 
-sys.path.insert(0, "/home/andrei/dev/tools")
-sys.path.insert(0, "/home/andrei/dev")
+sys.path.insert(0, "/home/andrei/dev/scripturi/tools")
+sys.path.insert(0, "/home/andrei/dev/scripturi")
 import history_data as hd  # noqa: E402,F401  (prezentarea de stare foloseste U.hd.FL)
 from lora_analysis import flora as F, lora, ns3 as N3, stats  # noqa: E402
 
-NS = "/home/andrei/dev/ns3/ns-3-dev/results_redus/"
-FL = "/home/andrei/dev/omnet/flora/simulations/redus/"
+NS = "/home/andrei/dev/rezultate/ns3/results_redus/"
+FL = "/home/andrei/dev/rezultate/flora/redus/"
 DIRS = {
     "P1": ([NS + "run_dense1k_n500_ue_plflora_eta_20261003_112523",
             NS + "run_dense1k_n500_ue_plflora_eta_plasa_20261003_110210"], FL + "n500_ue"),

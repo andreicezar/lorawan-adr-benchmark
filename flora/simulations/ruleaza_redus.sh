@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Celula densa REDUSA in FLoRa: aceleasi scenarii ca adropt_dense1k*, cu N dispozitive in loc
 # de 1000 (primele N din topologia inghetata). Genereaza ini-urile cu
-# ~/dev/ned_topology/gen_redus_inis.py si le ruleaza direct cu opp_run, JOBS in paralel.
+# ~/dev/scripturi/ned_topology/gen_redus_inis.py si le ruleaza direct cu opp_run, JOBS in paralel.
 # Iesiri: simulations/redus/n<N>_<MOD>/ — results/ ramane neatins, deci analizoarele celulei
 # complete nu vad aceste rulari.
 #
@@ -25,15 +25,15 @@
 #   JOBS    procese in paralel (implicit 6)
 #
 # Folosire (din simulations/):
-#   N=500 MOD=vechi bash redus/ruleaza.sh 2>&1 | tee -a redus/n500_vechi.log       calibrarea
-#   N=500 MOD=nou SET=eta bash redus/ruleaza.sh 2>&1 | tee -a redus/n500_nou_eta.log   P1
+#   N=500 MOD=vechi bash ruleaza_redus.sh 2>&1 | tee -a redus/n500_vechi.log       calibrarea
+#   N=500 MOD=nou SET=eta bash ruleaza_redus.sh 2>&1 | tee -a redus/n500_nou_eta.log   P1
 #   DRY_RUN=1 ...   numara rularile si iese
 #   FILTRU=1 ...    **.LoRaMedium.radioModeFilter = true — NEVALIDAT, implicit oprit
 #   REIA=1 ...      numai rularile neterminate (jurnalul lor nu are "Calling finish()"), de ex.
 #                   dupa o oprire OOM; NUMAI dupa ce rularea principala s-a oprit (2026-10-02:
 #                   fara FEC, la 1000 de dispozitive, un proces ajunge la ~2,9 GB; 6 in paralel nu incap)
 set -uo pipefail
-cd "$(dirname "$0")/.."            # simulations/
+cd "$(dirname "$0")"               # simulations/
 SIM=$PWD
 N=${N:-250}; MOD=${MOD:-vechi}; SET=${SET:-calibrare}; JOBS=${JOBS:-6}
 TAG=n${N}_${MOD}
@@ -48,32 +48,32 @@ log() { echo "[$(date '+%d.%m %H:%M:%S')] $*"; }
 case "$SET" in
   calibrare) INIS_ARG=() ;;
   eta)
-    python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
+    python3 /home/andrei/dev/scripturi/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k_eta8.ini,adropt_dense1k_eta16.ini,adropt_dense1k_eta32.ini,adropt_dense1k_nofec_eta8.ini,adropt_dense1k_nofec_eta16.ini,adropt_dense1k_nofec_eta32.ini") ;;
   final)
     # P2: standard, ADRopt, + eta 8, + eta 8 + t 0,05, cu si fara FEC (24 de rulari)
-    python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
+    python3 /home/andrei/dev/scripturi/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k.ini,adropt_dense1k_eta8.ini,adropt_dense1k_eta8_t0.05.ini,adropt_dense1k_nofec_adrttn.ini,adropt_dense1k_nofec_stock.ini,adropt_dense1k_nofec_eta8.ini,adropt_dense1k_nofec_eta8_t0.05.ini") ;;
   eta_complet)
     # P1 intreg (eta 0 / 2 / 8 / 16 / 32, cu si fara FEC); adropt_dense1k.ini aduce si ADR standard cu FEC
-    python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
+    python3 /home/andrei/dev/scripturi/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k.ini,adropt_dense1k_eta2.ini,adropt_dense1k_eta8.ini,adropt_dense1k_eta16.ini,adropt_dense1k_eta32.ini,adropt_dense1k_nofec_stock.ini,adropt_dense1k_nofec_eta2.ini,adropt_dense1k_nofec_eta8.ini,adropt_dense1k_nofec_eta16.ini,adropt_dense1k_nofec_eta32.ini") ;;
   putere)
     # P6 (2026-10-05): bratele cu control de putere, cu FEC (9 rulari)
-    python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
+    python3 /home/andrei/dev/scripturi/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k_pow.ini,adropt_dense1k_powguard_r0.3.ini,adropt_dense1k_eta8_t0.05_powguard.ini") ;;
   rw)
     # P6: pornirea flotei, fara FEC, 1 / 2 / 4 porti (27 de rulari)
-    python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
+    python3 /home/andrei/dev/scripturi/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k_rw_adrttn.ini,adropt_dense1k_rw_stock.ini,adropt_dense1k_rw_eta8_t0.05.ini") ;;
   garda)
     # 2026-10-05: + marja + prag + putere fara garda (3 rulari, cu FEC); trebuie sa reproduca
     # bit cu bit bratul cu garda (python3 -m lora_analysis garda)
-    python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
+    python3 /home/andrei/dev/scripturi/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k_eta8_t0.05_pow.ini") ;;
   permax)
     # 2026-10-05: pragul la PERmax 0,25, fara FEC, cu eta = 8 (6 rulari)
-    python3 /home/andrei/dev/ned_topology/gen_eta_inis.py || exit 1
+    python3 /home/andrei/dev/scripturi/ned_topology/gen_eta_inis.py || exit 1
     INIS_ARG=(--inis "adropt_dense1k_nofec_eta8_pm0.25.ini,adropt_dense1k_nofec_eta8_t0.05_pm0.25.ini") ;;
   *) log "EROARE: SET trebuie sa fie calibrare, eta, eta_complet, final, putere, rw, garda sau permax"; exit 1 ;;
 esac
@@ -83,7 +83,7 @@ SUFL=$SET; [[ "$PARTE" != "toate" ]] && SUFL=${SET}_$PARTE
 
 command -v opp_run >/dev/null || { log "EROARE: opp_run lipseste din PATH"; exit 1; }
 command -v parallel >/dev/null || { log "EROARE: GNU parallel lipseste"; exit 1; }
-python3 /home/andrei/dev/ned_topology/gen_redus_inis.py --n "$N" --mod "$MOD" "${INIS_ARG[@]}" || exit 1
+python3 /home/andrei/dev/scripturi/ned_topology/gen_redus_inis.py --n "$N" --mod "$MOD" "${INIS_ARG[@]}" || exit 1
 mkdir -p "$OUT/logs"
 
 # lista de rulari: fiecare ini generat ACUM (lista scrisa de generator) x numerele de rulare

@@ -6,9 +6,10 @@
 # scenario, and rebuilds the dense1k/holdout/rw arm-comparison plots.
 set -uo pipefail
 SIM=/home/andrei/dev/omnet/flora/simulations
-R="$SIM/results"
-ARCHIVE="$SIM/full_rerun_archive_clean"
-AN="python3 -m lora_analysis celula --sim flora"   # din $SIM: lora_analysis e o legatura spre ~/dev/lora_analysis
+# in ~/dev e o legatura spre ~/dev/rezultate/; readlink -f da calea reala (find nu intra intr-o legatura data ca punct de plecare)
+R="$(readlink -f "$SIM/results")"
+ARCHIVE="$(readlink -f "$SIM/full_rerun_archive_clean")"
+AN="python3 -m lora_analysis celula --sim flora"   # din $SIM: lora_analysis e o legatura spre ~/dev/scripturi/lora_analysis
 
 # scenario prefix -> archive subdir name
 declare -A GROUP=(

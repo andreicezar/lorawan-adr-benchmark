@@ -1,5 +1,74 @@
 # ADRopt Replication — Change History
 
+## 2026-10-14 — `~/dev` pe tipuri: `documente/`, `scripturi/`, `rezultate/`
+
+Cerința: „o locație unde avem toate rezultatele, una pentru scripturi și tot așa”. Harta e în `~/dev/README.md`.
+Simulatoarele au rămas pe loc: build-urile lor țin căi absolute, deci mutarea ar fi cerut recompilarea.
+
+- **Structura nouă:**
+  - `documente/`: handoff-ul, istoricul datelor, acest jurnal, catalogul, raportul UTCN, derivarea, lucrarea
+    ADRopt, cu figurile și constructorii lor;
+  - `scripturi/`: `lora_analysis/`, `tools/`, `ned_topology/`, `downlink_starvation/`, `istoric/`;
+  - `rezultate/`: `ns3/` (rulările), `flora/` (rulările, seturile reduse, exporturile, arhivele), `analize/`
+    (ce scot analizoarele);
+  - pe loc: `articol_1/`, `articol_2/`, `ns3/`, `omnet/`, `_vechi/`. `budget_rebuild/` a ieșit din `~/dev`, în
+    `~/budget_rebuild`.
+- **Căile vechi și cele noi.** Secțiunile de mai jos din acest jurnal folosesc căile vechi.
+
+  | Înainte | Acum |
+  |---|---|
+  | `ns3/ns-3-dev/results/`, `results_redus/` | `rezultate/ns3/results/`, `results_redus/` |
+  | `ns3/ns-3-dev/plots/` | `rezultate/analize/ns3/` |
+  | `omnet/flora/simulations/` `results/`, `redus/`, `json_exports/`, `results_archive/`, `failed_runs/`, `logs/`, `verify_vec_out/`, `flora_2609/`, `flora_2809/`, `full_rerun_archive_clean/`, `pre_rerun_backup/`, `sca_backup/` | `rezultate/flora/`, cu aceleași nume |
+  | `omnet/flora/simulations/analysis_results/` | `rezultate/analize/flora/` |
+  | `omnet/flora/simulations/plots/` | `rezultate/analize/flora_plots/` |
+  | `omnet/flora/simulations/analyze_all.log`, `full_rerun.log`, `full_rerun.out` | `rezultate/flora/logs/` |
+  | `omnet/flora/simulations/downlink_starvation_table.txt` | `rezultate/analize/flora/` |
+  | `plots/campania_finala/`, `plots/campania_n100/` | `rezultate/analize/campania_finala/`, `campania_n100/` |
+  | `ned_topology/{dense1k,holdout}_plots*/`, `ned_plots/` | `rezultate/analize/ned_topology/` |
+  | `lora_analysis/`, `tools/`, `ned_topology/`, `downlink_starvation/`, `istoric/` | `scripturi/`, cu aceleași nume |
+  | `omnet/flora/simulations/redus/ruleaza.sh`, `ruleaza_holdout.sh`, `ruleaza_ned4km.sh`, `ruleaza_snr_prag.sh` | `omnet/flora/simulations/ruleaza_redus.sh`, `ruleaza_redus_holdout.sh`, `ruleaza_redus_ned4km.sh`, `ruleaza_redus_snr_prag.sh` |
+  | `flora_2609/noapte.sh`, `flora_2809/verificare.sh`, `verify_vec_out/analyze.py`, `redus/verificare_putere/control/control.sh` | `scripturi/istoric/` (`flora_2609/`, `flora_2809/`, `verify_vec_out/`, `verificare_putere/`) |
+  | `ADROPT_*.md`, `SCENARIOS_CATALOG.md` (+ `_figs/`), `CHANNEL_EFFECTS_EXPLAINER.md` (+ `explainer_figs/`), `FOLLOWON_ARTICLE_OUTLINES.md`, `article_figs/`, `paper_figs/`, raportul UTCN și derivarea (+ constructorii, `node_modules/`), lucrarea ADRopt | `documente/` |
+
+- **Simulatoarele nu se schimbă.** Fiecare folder de rezultate mutat din `ns3/ns-3-dev/` și din
+  `omnet/flora/simulations/` a rămas acolo ca legătură spre locul nou. Ini-urile FLoRa scriu tot în `../results/`
+  și `../redus/<set>/`, rulatoarele ns-3 tot în `results/`, iar datele ajung în `rezultate/`. Nimic nu se
+  recompilează.
+- **Codul și documentele arată locurile noi** (rescrise 260 de fișiere, plus câteva modificări manuale):
+  - analiza: `flora.REZ` = `~/dev/rezultate/flora`, iar câmpul `src` al rulărilor e relativ la el (aceleași
+    șiruri ca înainte); `flora.SIM` rămâne folderul ini-urilor;
+  - `PYTHONPATH` și `sys.path` = `~/dev/scripturi`; legăturile `lora_analysis` din ns-3 și din FLoRa arată spre
+    `scripturi/lora_analysis`;
+  - cele 176 de ini-uri FLoRa care includ topologii: `~/dev/scripturi/ned_topology/…`; la fel generatoarele lor;
+  - rulatoarele FLoRa care dau `find` / `cp` pe folderele de rezultate le rezolvă cu `readlink -f`. Altfel ar fi
+    fost un defect tăcut: `find` nu intră într-o legătură dată ca punct de plecare, deci arhivarea lui `results/`
+    și exportul JSON n-ar fi găsit nimic;
+  - `repetitii` fără argumente citește `~/dev/rezultate/flora/flora_2809/verificare` din orice folder, nu numai din
+    `simulations/`;
+  - `articol_1/analiza/crosssf_*.py` scriu tabelul în `rezultate/analize/articol_1/`, nu în rădăcina `~/dev`;
+  - în documente, numele scripturilor care nu mai există (pomenite în secțiunile datate) au rămas cum erau.
+- **Verificare** (nicio simulare): aceleași analize pe structura veche și pe cea nouă.
+  - Datele: campania finală, celula cu 100 de dispozitive, arhiva din august, exporturile JSON.
+  - Analizele:
+    - ns-3: `celula`, `snr`, `ned`, `phy`, `pierderi`, `cauze`, `putere`, `campanii`;
+    - FLoRa: `celula`, `repetitii`, `snr`, `ned`, `phy`, `pierderi`;
+    - comparațiile celor două simulatoare;
+    - `date_ue.py`, `date_bilant.py`, datele prezentării de stare, `history_data.py` și istoricul.
+  - A doua trecere a rulat cu legăturile din simulatoare scoase, ca o cale veche rămasă să dea eroare, nu să
+    treacă prin legătură. Așa s-au găsit trei locuri care lipeau `results/...` la rădăcina simulatorului
+    (`phy_rezultate`, datele prezentării de stare, căile din tabelele istoricului); sunt reparate.
+  - Rezultat: 369 din 371 de fișiere identice. Celelalte două diferă intenționat:
+    - `repetitii` fără argumente găsește acum setul din orice folder;
+    - în `ADROPT_HISTORY.md` s-au schimbat numai căile, iar documentul regenerat e identic cu cel din
+      `documente/`.
+  - Verificări statice:
+    - niciun `include` lipsă în cele 176 de ini-uri;
+    - `bash -n` și compilarea Python pe toate fișierele schimbate;
+    - nicio trimitere spre locurile vechi, în afara arhivelor și a numelor istorice.
+- **Anulare:** `_vechi/reorganizare_2026-10-14/`: `MANIFEST.tsv` (fiecare mutare), `anuleaza.sh` (pune
+  folderele la loc), `fisiere/` (fiecare fișier rescris, cum era).
+
 ## 2026-10-14 — curățenie în `~/dev`
 
 După depozit și după comasarea analizei, și `~/dev`: scripturile rămase în rădăcină, copiile de

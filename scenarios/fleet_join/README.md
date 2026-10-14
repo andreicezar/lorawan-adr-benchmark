@@ -40,7 +40,7 @@ networks, so the two results are read as the edges of an interval.
 | | |
 |---|---|
 | Fleet join, configurations | final: [`gen_redus_inis.py`](../../tools/ned_topology/gen_redus_inis.py) set `rw`; initial: [`gen_rw_inis.sh`](../../tools/ned_topology/gen_rw_inis.sh) |
-| Fleet join, runner | [`flora/simulations/redus/ruleaza.sh`](../../flora/simulations/redus/ruleaza.sh) `N=1000 MOD=ue SET=rw`, `JOBS=3` (about 2.9 GB per process) → `simulations/redus/n1000_ue/dense1k_rw_*` |
+| Fleet join, runner | [`flora/simulations/ruleaza_redus.sh`](../../flora/simulations/ruleaza_redus.sh) `N=1000 MOD=ue SET=rw`, `JOBS=3` (about 2.9 GB per process) → `simulations/redus/n1000_ue/dense1k_rw_*` |
 | Downlink, configuration | [`tools/ned_topology/gen_dlstarv_ue_ini.py`](../../tools/ned_topology/gen_dlstarv_ue_ini.py) → `examples/redus_dlstarv_ue.ini`, run by `reproduce_ue.sh` → `simulations/redus/dlstarv_ue/` |
 | With the corrected FEC decoder | [`flora/fec128/ruleaza.sh`](../../flora/fec128/ruleaza.sh) `PARTI=scurte` (the downlink grid; done) |
 

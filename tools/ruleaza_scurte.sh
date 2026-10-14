@@ -17,7 +17,7 @@
 # FLoRa reia numai rularile neterminate (REIA=1: jurnalul fara "Calling finish()"). O rulare intrerupta
 # se reia de la inceput (simulatoarele nu salveaza starea pe parcurs).
 #
-# Folosire:  bash ~/dev/tools/ruleaza_scurte.sh   (jurnal: ~/dev/omnet/flora/simulations/redus/scurte.log)
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_scurte.sh   (jurnal: ~/dev/rezultate/flora/redus/scurte.log)
 #   PARTI="snr garda" ...   numai partile date (implicit toate trei)
 #   DRY_RUN=1 ...           arata ce e complet si ce s-ar rula, apoi iese (fara compilare)
 set -uo pipefail
@@ -95,7 +95,7 @@ NS3=
 if [[ "$DRY_RUN" == "1" ]]; then (ns3_parte); else (ns3_parte) & NS3=$!; fi
 
 cd "$SIM" || exit 1
-flora_garda() { N=1000 MOD=ue SET=garda REIA=1 JOBS=3 bash redus/ruleaza.sh; }
+flora_garda() { N=1000 MOD=ue SET=garda REIA=1 JOBS=3 bash ruleaza_redus.sh; }
 FLG=
 if fa garda flora_garda "FLoRa: garda"; then
   log "FLoRa: garda, rularile neterminate (in fundal)"
@@ -104,11 +104,11 @@ fi
 for m in adropt adrttn; do
   fa snr flora_snr_$m "FLoRa: SNR fara FEC, $m" || continue
   log "FLoRa: SNR fara FEC, $m (405 rulari)"
-  FARA_FEC=1 UE=1 METODA=$m JOBS=5 bash redus/ruleaza_snr_prag.sh
+  FARA_FEC=1 UE=1 METODA=$m JOBS=5 bash ruleaza_redus_snr_prag.sh
 done
 if fa downlink downlink "blocarea downlink-ului"; then
   log "blocarea downlink-ului: FLoRa + ns-3 (18 + 18 rulari)"
-  JOBS=4 bash /home/andrei/dev/downlink_starvation/reproduce_ue.sh
+  JOBS=4 bash /home/andrei/dev/scripturi/downlink_starvation/reproduce_ue.sh
 fi
 if [[ -n "$FLG" ]]; then
   wait "$FLG"

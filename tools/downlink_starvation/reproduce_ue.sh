@@ -5,10 +5,10 @@
 #   - ciclul UE de 1% pe dispozitive (FLoRa; ns-3 il aplica mereu) si ADRopt cu limita de 3 s;
 #   - propagarea FLoRa si in ns-3 (2,08 cu 103,139 dB la 100 m);
 #   - cadenta lucrarii (implicita in cod).
-# Iesiri: FLoRa omnet/flora/simulations/redus/dlstarv_ue/, ns-3 ns3/ns-3-dev/results_redus/dlstarv_ue_<data>/
+# Iesiri: FLoRa rezultate/flora/redus/dlstarv_ue/, ns-3 rezultate/ns3/results_redus/dlstarv_ue_<data>/
 # (reproduce.sh, cu iesirile in results/ si /tmp, ramane neatins).
 #
-# Folosire:  bash ~/dev/downlink_starvation/reproduce_ue.sh 2>&1 | tee -a ~/dev/omnet/flora/simulations/redus/dlstarv_ue.log
+# Folosire:  bash ~/dev/scripturi/downlink_starvation/reproduce_ue.sh 2>&1 | tee -a ~/dev/rezultate/flora/redus/dlstarv_ue.log
 #   JOBS=n      procese in paralel (implicit 6)
 #   DRY_RUN=1   arata ce s-ar rula si iese
 set -uo pipefail
@@ -23,7 +23,7 @@ throttle() { while [ "$(jobs -rp | wc -l)" -ge "$J" ]; do wait -n; done; }
 export PATH=/home/andrei/tools/omnetpp-6.2.0/bin:$PATH
 export LD_LIBRARY_PATH=/home/andrei/tools/omnetpp-6.2.0/lib:$NS3/build/lib:${LD_LIBRARY_PATH:-}
 
-python3 /home/andrei/dev/ned_topology/gen_dlstarv_ue_ini.py || exit 1
+python3 /home/andrei/dev/scripturi/ned_topology/gen_dlstarv_ue_ini.py || exit 1
 BIN="$(find "$NS3/build/scratch/adropt" -maxdepth 1 -name 'ns3*-adropt-*' -type f -executable | head -1)"
 [[ -n "$BIN" ]] || { log "EROARE: lipseste binarul ns-3 adropt"; exit 1; }
 log "FLoRa: 18 rulari -> redus/dlstarv_ue/; ns-3: 18 rulari -> $(basename "$OUTN")/; $J in paralel"
@@ -51,4 +51,4 @@ for n in 1 50 200; do
 done
 wait
 log "gata: $(ls "$OUTF"/*.sca 2>/dev/null | wc -l) fisiere .sca FLoRa, $(ls "$OUTN"/ns3_*.csv 2>/dev/null | grep -vc _nodes) rezumate ns-3"
-PYTHONPATH=/home/andrei/dev python3 -m lora_analysis downlink --flora "$OUTF" --ns3 "$OUTN"   # lora_analysis/downlink.py
+PYTHONPATH=/home/andrei/dev/scripturi python3 -m lora_analysis downlink --flora "$OUTF" --ns3 "$OUTN"   # lora_analysis/downlink.py

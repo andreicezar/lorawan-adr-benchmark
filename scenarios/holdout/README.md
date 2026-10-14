@@ -44,7 +44,7 @@ with those values frozen, on a topology they were not tuned on?
 | | |
 |---|---|
 | Configuration | [`tools/ned_topology/gen_holdout_nou_inis.py`](../../tools/ned_topology/gen_holdout_nou_inis.py) → `examples/holdout_nou*.ini`; 100 devices: `holdout_n100*.ini` from [`gen_n100_inis.py`](../../tools/ned_topology/gen_n100_inis.py) |
-| Runner | [`flora/simulations/redus/ruleaza_holdout.sh`](../../flora/simulations/redus/ruleaza_holdout.sh), with `SET=dc`, `SET=putere`, `REIA=1`; at the end it checks that the NbTrans repetitions were transmitted (`python3 -m lora_analysis repetitii`) |
+| Runner | [`flora/simulations/ruleaza_redus_holdout.sh`](../../flora/simulations/ruleaza_redus_holdout.sh), with `SET=dc`, `SET=putere`, `REIA=1`; at the end it checks that the NbTrans repetitions were transmitted (`python3 -m lora_analysis repetitii`) |
 | With the corrected FEC decoder | [`flora/fec128/ruleaza.sh`](../../flora/fec128/ruleaza.sh) `PARTI=dense1000` includes the 27 runs with coding of this set |
 | Output | `simulations/redus/holdout_nou/` |
 

@@ -8,7 +8,7 @@
 #       x adrMethod {adropt,adrttn} x fec=true x repeat=3 -> 360 runs per ini.
 # Mirrors ns-3 fastrun-channelgrid.sh. 300 frames, deterministic even-spaced
 # ED timing, initialSF=12 (realistic; NOTE: at nED=200 FLoRa's known downlink
-# starvation applies — see ~/dev/downlink_starvation/README.md).
+# starvation applies — see ~/dev/scripturi/downlink_starvation/README.md).
 #==============================================================================
 network = flora.simulations.LoRaNetworkTest
 cmdenv-express-mode = true

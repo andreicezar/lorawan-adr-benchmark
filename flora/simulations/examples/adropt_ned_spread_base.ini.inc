@@ -2,7 +2,7 @@
 # SHARED BASE for the SPREAD (heterogeneous) multi-ED study.
 # EDs at FROZEN RANDOM positions (uniform disc R=4000 m, seed=20260705) — the
 # same positions in both simulators, generated ONCE:
-#   ~/dev/ned_topology/gen_spread_topology.py  ->  spread_eds/gws.ini.inc (FLoRa)
+#   ~/dev/scripturi/ned_topology/gen_spread_topology.py  ->  spread_eds/gws.ini.inc (FLoRa)
 #                                              ->  spread_topology.csv    (ns-3)
 # Each ED has its OWN distance/SNR (352..3991 m): ADRopt must assign per-ED
 # configs; near-far, capture and mixed-SF contention appear.
@@ -51,10 +51,10 @@ sim-time-limit = 95000s
 **.loRaGW[*].packetForwarder.indexNumber = 0
 **.LoRaGWNic.radio.iAmGateway = true
 **.loRaGW[*].**.initFromDisplayString = false
-include /home/andrei/dev/ned_topology/spread_gws.ini.inc
+include /home/andrei/dev/scripturi/ned_topology/spread_gws.ini.inc
 
 **.loRaNodes[*].**.initFromDisplayString = false
-include /home/andrei/dev/ned_topology/spread_eds.ini.inc
+include /home/andrei/dev/scripturi/ned_topology/spread_eds.ini.inc
 
 #==============================================================================
 # LORA RADIO INITIAL STATE

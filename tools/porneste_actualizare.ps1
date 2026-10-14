@@ -6,8 +6,8 @@ $sig = '[DllImport("kernel32.dll")] public static extern uint SetThreadExecution
 $k = Add-Type -MemberDefinition $sig -Name Treaz -Namespace Adropt -PassThru
 $null = $k::SetThreadExecutionState([uint32]2147483649)   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
 $host.UI.RawUI.WindowTitle = "ADRopt P6 - simulari in curs (nu inchide)"
-Write-Host "Jurnal: ~/dev/omnet/flora/simulations/redus/actualizare.log"
-wsl.exe -d ubuntu-22.04 -- bash /home/andrei/dev/tools/ruleaza_actualizare.sh
+Write-Host "Jurnal: ~/dev/rezultate/flora/redus/actualizare.log"
+wsl.exe -d ubuntu-22.04 -- bash /home/andrei/dev/scripturi/tools/ruleaza_actualizare.sh
 $null = $k::SetThreadExecutionState([uint32]2147483648)   # ES_CONTINUOUS: renunta la cerere
 $host.UI.RawUI.WindowTitle = "ADRopt P6 - gata"
 Write-Host "Gata. Fereastra se poate inchide."

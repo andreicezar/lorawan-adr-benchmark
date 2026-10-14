@@ -38,14 +38,14 @@ import numpy as np  # noqa: E402
 
 from . import flora, ns3  # noqa: E402
 
-DEFAULT_RESULTS = "/home/andrei/dev/ns3/ns-3-dev/results"
-DEFAULT_OUT = "/home/andrei/dev/ned_topology/dense1k_plots_ns3"
+DEFAULT_RESULTS = "/home/andrei/dev/rezultate/ns3/results"
+DEFAULT_OUT = "/home/andrei/dev/rezultate/analize/ned_topology/dense1k_plots_ns3"
 FLORA_RESULTS = flora.RESULTS
 FLORA_OUT = {
-    "dense1k": "/home/andrei/dev/ned_topology/dense1k_plots_flora",
-    "holdout": "/home/andrei/dev/ned_topology/holdout_plots_flora",
-    "rw": "/home/andrei/dev/ned_topology/dense1k_plots_flora_rw",
-    "all": "/home/andrei/dev/ned_topology/dense1k_plots",   # toate bratele intr-un folder (vechi)
+    "dense1k": "/home/andrei/dev/rezultate/analize/ned_topology/dense1k_plots_flora",
+    "holdout": "/home/andrei/dev/rezultate/analize/ned_topology/holdout_plots_flora",
+    "rw": "/home/andrei/dev/rezultate/analize/ned_topology/dense1k_plots_flora_rw",
+    "all": "/home/andrei/dev/rezultate/analize/ned_topology/dense1k_plots",   # toate bratele intr-un folder (vechi)
 }
 SIMNAME = {"ns3": "ns-3", "flora": "FLoRa"}
 

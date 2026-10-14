@@ -94,7 +94,7 @@ for arm, src, subs in JOBS:
         if n != want:
             sys.exit("%s -> %s: tiparul %r se potriveste de %d ori, astept %d" % (src, arm, pat, n, want))
     dst = "holdout_nou_%s.ini" % arm
-    head = "# --- generat de ~/dev/ned_topology/gen_holdout_nou_inis.py din %s (nu edita de mana) ---\n" % src
+    head = "# --- generat de ~/dev/scripturi/ned_topology/gen_holdout_nou_inis.py din %s (nu edita de mana) ---\n" % src
     open(os.path.join(EX, dst), "w", encoding="utf-8").write(head + text)
     made.append(dst)
     print("scris", dst)

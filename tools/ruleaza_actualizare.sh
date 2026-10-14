@@ -15,8 +15,8 @@
 # ~2,9 GB pe proces), apoi REIA pentru ce a oprit memoria. Durata estimata: ns-3 ~3,5 h;
 # FLoRa ~4 h pentru 1 + 2 si ~20 h pentru 3.
 #
-# Folosire:  bash ~/dev/tools/ruleaza_actualizare.sh
-#            (jurnalul: ~/dev/omnet/flora/simulations/redus/actualizare.log; ns-3: actualizare_ns3_*.log)
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_actualizare.sh
+#            (jurnalul: ~/dev/rezultate/flora/redus/actualizare.log; ns-3: actualizare_ns3_*.log)
 #   PARTI="putere ned4km" ...   numai partile date (implicit toate trei)
 #   DRY_RUN=1 ...               numara rularile si iese (fara compilare si verificare)
 set -uo pipefail
@@ -41,7 +41,7 @@ if [[ "$DRY_RUN" != "1" ]]; then
     || { log "EROARE: compilarea FLoRa (redus/actualizare_build_flora.log)"; exit 1; }
   if are putere; then
     log "verific regula de putere in ambele porturi"
-    if ! python3 /home/andrei/dev/tools/verifica_regula_putere.py; then
+    if ! python3 /home/andrei/dev/scripturi/tools/verifica_regula_putere.py; then
       log "ATENTIE: regula de putere nu se aplica; sar bratele cu putere, rulez restul"
       PARTI=${PARTI/ putere / }
     fi
@@ -75,21 +75,21 @@ NS3=$!
 cd "$SIM" || exit 1
 if are putere; then
   log "FLoRa 1/3: bratele cu putere (9 rulari, 6 in paralel)"
-  N=1000 MOD=ue SET=putere JOBS=6 bash redus/ruleaza.sh
+  N=1000 MOD=ue SET=putere JOBS=6 bash ruleaza_redus.sh
 fi
 if are ned4km; then
   log "FLoRa 2/3: 4 km (30 de rulari, 9 in paralel)"
-  JOBS=9 bash redus/ruleaza_ned4km.sh
+  JOBS=9 bash ruleaza_redus_ned4km.sh
 fi
 if are rw; then
   log "FLoRa 3/3: pornirea flotei (27 de rulari, 3 in paralel)"
-  N=1000 MOD=ue SET=rw JOBS=3 bash redus/ruleaza.sh
+  N=1000 MOD=ue SET=rw JOBS=3 bash ruleaza_redus.sh
 fi
 if [[ "$DRY_RUN" != "1" ]]; then
   log "FLoRa: reiau ce a ramas neterminat"
-  are putere && N=1000 MOD=ue SET=putere REIA=1 JOBS=3 bash redus/ruleaza.sh
-  are ned4km && REIA=1 JOBS=6 bash redus/ruleaza_ned4km.sh
-  are rw && N=1000 MOD=ue SET=rw REIA=1 JOBS=2 bash redus/ruleaza.sh
+  are putere && N=1000 MOD=ue SET=putere REIA=1 JOBS=3 bash ruleaza_redus.sh
+  are ned4km && REIA=1 JOBS=6 bash ruleaza_redus_ned4km.sh
+  are rw && N=1000 MOD=ue SET=rw REIA=1 JOBS=2 bash ruleaza_redus.sh
 fi
 
 log "astept ns-3"
@@ -104,15 +104,15 @@ cd /home/andrei/dev
 if are putere; then
   log "comparatia bratelor cu putere -> redus/comparatie_ue_putere.md"
   python3 -m lora_analysis pasi --set putere \
-    --ns3 ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_final_* \
-          ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_putere_* \
+    --ns3 rezultate/ns3/results_redus/run_dense1k_n1000_ue_plflora_final_* \
+          rezultate/ns3/results_redus/run_dense1k_n1000_ue_plflora_putere_* \
     --flora "$R/n1000_ue" > "$R/comparatie_ue_putere.md" 2>&1
   cat "$R/comparatie_ue_putere.md"
 fi
 log "folderele noi:"
-ls -d ns3/ns-3-dev/results_redus/run_dense1k_n1000_ue_plflora_putere_* \
-      ns3/ns-3-dev/results_redus/run_neddist_ned4km_ue_* \
-      ns3/ns-3-dev/results_redus/run_dense1k_rw_ue_* "$R/ned4km_ue" 2>/dev/null
+ls -d rezultate/ns3/results_redus/run_dense1k_n1000_ue_plflora_putere_* \
+      rezultate/ns3/results_redus/run_neddist_ned4km_ue_* \
+      rezultate/ns3/results_redus/run_dense1k_rw_ue_* "$R/ned4km_ue" 2>/dev/null
 for d in "$R/n1000_ue" "$R/ned4km_ue"; do
   echo "$d: $(ls "$d"/*.sca 2>/dev/null | wc -l) fisiere .sca"
 done

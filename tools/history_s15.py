@@ -3,7 +3,7 @@
 cu codare, si structura cadrelor FEC fata de lucrare. Cifrele se calculeaza din rezultatele brute;
 corecturile se fac aici, niciodata in ADROPT_HISTORY.md.
 
-Rularile corectate: omnet/flora/simulations/redus/<set>_fec128/ (biblioteca din
+Rularile corectate: rezultate/flora/redus/<set>_fec128/ (biblioteca din
 ~/dev/omnet/flora_fec128/src, ruleaza ~/dev/omnet/flora_fec128/fec128.py). Un set inca nereluat
 apare ca atare in tabele."""
 import datetime
@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, "/home/andrei/dev/articol_2")
 sys.path.insert(0, "/home/andrei/dev/omnet/flora_fec128")
-sys.path.insert(0, "/home/andrei/dev")
+sys.path.insert(0, "/home/andrei/dev/scripturi")
 import date_ue as U  # noqa: E402
 import history_data as hd  # noqa: E402
 from lora_analysis import ns3  # noqa: E402
@@ -379,7 +379,7 @@ ns-3 cu %s dB mai conservator, FLoRa cu %s dB.
     A("""**Seturile FLoRa cu codare ale campaniei finale** (`enableFEC = true`, fereastra 128; *ore* = suma
 duratelor rulărilor originale; *reluate* = rulări corectate terminate în `<set>_fec128/`):
 
-| Set (`omnet/flora/simulations/redus/`) | rulări | cu codare | surse per dispozitiv | surse acoperite de decodorul vechi % | ore | reluate | ore rămase |
+| Set (`rezultate/flora/redus/`) | rulări | cu codare | surse per dispozitiv | surse acoperite de decodorul vechi % | ore | reluate | ore rămase |
 |---|---|---|---|---|---|---|---|""")
     rest = 0.0
     for s, n_all, n_fec, src, ore, n_fix, ore_r in _seturi():
@@ -474,8 +474,8 @@ def s16(B):
 **De ce.** Ca toată campania finală să fie refăcută cu decodorul FLoRa corectat într-o singură zi: aceleași
 scenarii și setări (celula, marja P1, puterea, garda, PERmax, pornirea flotei, topologia de verificare), cu
 N = 100 în loc de 1000 (500 la marjă și la verificare). FLoRa: %d de rulări (`omnet/flora_fec128/ruleaza.sh`
-PARTI=n100, ini-uri `ned_topology/gen_n100_inis.py`); ns-3: `tools/ruleaza_n100.sh`; analiza
-`tools/ruleaza_analizoarele_n100.sh` → `~/dev/plots/campania_n100/`. **Prețul:** încărcarea canalului e de
+PARTI=n100, ini-uri `scripturi/ned_topology/gen_n100_inis.py`); ns-3: `scripturi/tools/ruleaza_n100.sh`; analiza
+`scripturi/tools/ruleaza_analizoarele_n100.sh` → `~/dev/rezultate/analize/campania_n100/`. **Prețul:** încărcarea canalului e de
 ~10 ori mai mică; la calibrare (S12) 500 de dispozitive păstrau toate cele 13 verdicte ale celulei dense, 250
 pierdeau efectele de contenție. Verdictele de aici sunt ale unei celule de 100 de dispozitive.
 

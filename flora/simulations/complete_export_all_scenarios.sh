@@ -12,11 +12,11 @@ set -euo pipefail
 
 # --- locations ---
 SIM_DIR="$(cd "$(dirname "$0")" && pwd)"       # .../flora/simulations
-RESULTS_DIR="$SIM_DIR/results"
+RESULTS_DIR="$(readlink -f "$SIM_DIR/results")"   # in ~/dev e o legatura spre ~/dev/rezultate/; readlink -f da calea reala (find nu intra intr-o legatura data ca punct de plecare)
 if [[ -n "${RESULTS_DIR_OVERRIDE:-}" ]]; then RESULTS_DIR="${RESULTS_DIR_OVERRIDE}"; fi
 ALT_RESULTS_DIR="$SIM_DIR/examples/results"
 if [[ -n "${ALT_RESULTS_DIR_OVERRIDE:-}" ]]; then ALT_RESULTS_DIR="${ALT_RESULTS_DIR_OVERRIDE}"; fi
-OUTPUT_DIR="${OUTPUT_DIR:-$SIM_DIR/json_exports}"
+OUTPUT_DIR="${OUTPUT_DIR:-$(readlink -f "$SIM_DIR/json_exports")}"
 mkdir -p "$OUTPUT_DIR"
 EXPORT_JOBS="${EXPORT_JOBS:-$(nproc 2>/dev/null || echo 4)}"
 

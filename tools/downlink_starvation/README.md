@@ -56,7 +56,7 @@ proving it is **stuck-at-initial**, not ADRopt actively escalating. Node-side AD
 
 ## Reproduce
 ```bash
-bash ~/dev/downlink_starvation/reproduce.sh
+bash ~/dev/scripturi/downlink_starvation/reproduce.sh
 ```
 Runs 18 FLoRa + 18 ns-3 configs **in parallel** (d=500 m, nED {1,50,200} ×
 initialSF {7,8,9,10,11,12}) and prints the comparison grid — showing **for which

@@ -10,7 +10,7 @@
 # nED x initSF scenarios it emits nothing at all (0 png).
 #
 # Mapping by scope (python3 -m lora_analysis <analysis> --sim flora, from simulations/,
-# where lora_analysis is a link to ~/dev/lora_analysis):
+# where lora_analysis is a link to ~/dev/scripturi/lora_analysis):
 #   SCOPE                              ANALYSIS                      -s / -p
 #   SNR sweep (1 ED; SNR x GW x FEC)   snr                           adropt / full
 #   multi-ED scaling (nED axis)        ned                           full
@@ -25,11 +25,12 @@
 # =============================================================================
 set -uo pipefail
 SIM=/home/andrei/dev/omnet/flora/simulations
-JE="$SIM/json_exports"
-AR="$SIM/analysis_results"
-RES="$SIM/results"
+# in ~/dev e o legatura spre ~/dev/rezultate/; readlink -f da calea reala (find nu intra intr-o legatura data ca punct de plecare)
+JE="$(readlink -f "$SIM/json_exports")"
+AR="$(readlink -f "$SIM/analysis_results")"
+RES="$(readlink -f "$SIM/results")"
 LA="python3 -m lora_analysis"
-LOG="$SIM/analyze_all.log"
+LOG="$SIM/logs/analyze_all.log"
 JOBS="${JOBS:-3}"           # parallel analysis jobs (each is RAM-hungry)
 PROFILE="${PROFILE:-full}"  # profile for the generic (light) scenarios
 
@@ -59,7 +60,7 @@ if [[ "$DO_FAM" == "1" ]]; then
   done
 
   echo "[$(ts)] --- downlink starvation (dedicated; nED x initSF) ---" | tee -a "$LOG"
-  (cd "$SIM" && $LA downlink) > "$SIM/downlink_starvation_table.txt" 2>>"$LOG" \
+  (cd "$SIM" && $LA downlink) > "$AR/downlink_starvation_table.txt" 2>>"$LOG" \
     && echo "[$(ts)]   -> downlink_starvation_table.txt" | tee -a "$LOG" \
     || echo "[$(ts)]   downlink analysis FAILED" | tee -a "$LOG"
 fi
@@ -111,9 +112,9 @@ for d in "$AR"/json_2026080[567]*; do
     "$(find "$d" -name '*.png' 2>/dev/null | wc -l)" | tee -a "$LOG"
 done
 echo "  --- family plot dirs ---" | tee -a "$LOG"
-for d in /home/andrei/dev/ned_topology/dense1k_plots_flora \
-         /home/andrei/dev/ned_topology/holdout_plots_flora \
-         /home/andrei/dev/ned_topology/dense1k_plots_flora_rw; do
+for d in /home/andrei/dev/rezultate/analize/ned_topology/dense1k_plots_flora \
+         /home/andrei/dev/rezultate/analize/ned_topology/holdout_plots_flora \
+         /home/andrei/dev/rezultate/analize/ned_topology/dense1k_plots_flora_rw; do
   printf "  %-46s %3d png\n" "$(basename "$d")" "$(find "$d" -name '*.png' 2>/dev/null | wc -l)" | tee -a "$LOG"
 done
 echo "===== done $(date) =====" | tee -a "$LOG"
