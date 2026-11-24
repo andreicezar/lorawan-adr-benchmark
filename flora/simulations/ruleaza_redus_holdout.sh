@@ -20,6 +20,7 @@
 #   JOBS            poate fi si un fisier cu numarul de procese: GNU parallel il reciteste dupa
 #                   fiecare rulare terminata (asa il schimba tools/ruleaza_putere_permax.sh)
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")"               # simulations/
 SIM=$PWD
 JOBS=${JOBS:-6}
@@ -100,7 +101,8 @@ run_one() {
 }
 export -f run_one
 export OUT NED_PATH FLORA_SRC INET_SRC
-parallel -j "$JOBS" --no-notice --colsep ' ' run_one {1} {2} :::: "$JOBLIST"
+CRON_DIR=$(realpath -m "$OUT")   # cronometru: duratele langa rezultate
+parallel --joblog "$(cron_joblog ruleaza_redus_holdout)" -j "$JOBS" --no-notice --colsep ' ' run_one {1} {2} :::: "$JOBLIST"
 
 cd "$SIM"
 got=$(find "$OUT" -maxdepth 1 -name '*.sca' -newer "$MARK" | wc -l)

@@ -45,6 +45,18 @@ module LoRaMac extends CsmaCaMac
         // GetRandomChannelForTx() called from SendToPhy.
         int numberOfChannels = default(1);
         double baseCF @unit(Hz) = default(868MHz);
+        // 2026-11-17 (Garlisi scenario): opt-in corrections, both false by default, so every older run
+        // is unchanged.
+        // deferFsmEntryActions: run each state's entry action (radio mode switches, sending the frame)
+        // after the state machine has settled, as FLoRa 1.3.2 does with FSMA_Delay_Action (upstream
+        // commit 573ad43). Without it, the radio switch at the end of RX2 re-enters the state machine,
+        // which sends a queued frame and then sends it again ("Received frame from upper layer while
+        // already transmitting", D11 in documente/DIFERENTE_DE_MODEL_DOWNLINK.md).
+        bool deferFsmEntryActions = default(false);
+        // keepQueuedDuringDutyCycle: a packet waiting in the queue while the duty-cycle off-time (or an
+        // ACK wait) runs stays there until the off-time ends, as the comment in handleUpperPacket says;
+        // false = it is pulled when the MAC returns to IDLE and deleted (counted in numDroppedDC).
+        bool keepQueuedDuringDutyCycle = default(false);
     gates:
         input upperMgmtIn;
         output upperMgmtOut;

@@ -341,6 +341,8 @@ class EndDeviceLorawanMac : public LorawanMac
     TracedValue<double>
         m_txPowerDbm;      //!< The transmission ERP [dBm] this device is currently using.
     uint8_t m_codingRate;  //!< The coding rate used by this device.
+    bool m_autoLdro; //!< Low data rate optimization when the symbol lasts > 16 ms (attribute
+                     //!< AutoLowDataRateOptimization; false = never, as FLoRa)
     bool m_headerDisabled; //!< Whether or not the LoRa PHY header is disabled for communications by
                            //!< this device.
     LoraDeviceAddress m_address; //!< The address of this device.
@@ -510,6 +512,8 @@ class EndDeviceLorawanMac : public LorawanMac
     bool m_adrAckReq; //!< ADRACKReq bit, set to 1 after ADR_ACK_LIMIT consecutive uplinks without
                       //!< downlink messages received from the server. It requests the server to
                       //!< send a downlink for keepalive purposes.
+
+    bool m_floraAdrBackoff; //!< ADR backoff as FLoRa's SimpleLoRaApp (attribute FloraAdrBackoff)
 };
 
 } // namespace lorawan

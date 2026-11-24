@@ -75,6 +75,9 @@ void NetworkServerApp::initialize(int stage)
         getSimulation()->getSystemModule()->subscribe("LoRa_AppSourcePacketSent", this);
         evaluateADRinServer = par("evaluateADRinServer");
         adrDeviceMargin = par("adrDeviceMargin");
+        adrFloraCombining = par("adrFloraCombining").stdstringValue();
+        if (adrFloraCombining != "max" && adrFloraCombining != "avg")
+            throw cRuntimeError("adrFloraCombining must be \"max\" or \"avg\", not \"%s\"", adrFloraCombining.c_str());
 
         // ADRopt-specific parameters (legacy names — still authoritative).
         adroptHistoryRange = par("adroptHistoryRange");
@@ -595,7 +598,8 @@ void NetworkServerApp::processScheduledPacket(cMessage* selfMsg)
         {
             const int rxSf = frame->getLoRaSF();
             const int sfIdx = std::min(std::max(rxSf - 7, 0), 5);
-            const double calOff = adrOptTrueSnr
+            // "flora" is FLoRa's own ADR on FLoRa's minimum SNIR (noise = sensitivity + interference), uncalibrated.
+            const double calOff = (adrOptTrueSnr && adrMethod != "flora")
                 ? (snrCalibSensitivityDbm[sfIdx] - adrOptNoiseFloorDbm) : 0.0;
             snrFedToAdr = math::fraction2dB(SNIRinGW) + calOff;
         }
@@ -676,6 +680,8 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
                 standardTrigger = (adroptDecisionPeriod > 1)
                                       ? false
                                       : knownNodes[i].framesFromLastADRCommand == 20;
+            else if (adrMethod == "flora")   // FLoRa 1.0.0: every 20 frames (or ADRACKReq), always sent
+                standardTrigger = knownNodes[i].framesFromLastADRCommand == 20;
             else if (adrTtnCadence)
                 standardTrigger = (int) knownNodes[i].adrListSNIR.size() >= 20;
             else
@@ -711,6 +717,26 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
                     // evaluateADROpt below; SNRm is unused on this branch.
                     SNRm = 0.0;
                 }
+                if(adrMethod == "flora")
+                {
+                    // FLoRa 1.0.0 kept at most 19 values (push, then pop_front at 20): the last 19 here.
+                    auto first = knownNodes[i].adrListSNIR.begin();
+                    if(knownNodes[i].adrListSNIR.size() == 20)
+                        ++first;
+                    if(adrFloraCombining == "avg")
+                    {
+                        double totalSNR = 0;
+                        int numberOfFields = 0;
+                        for(auto it = first; it != knownNodes[i].adrListSNIR.end(); ++it)
+                        {
+                            totalSNR += *it;
+                            numberOfFields++;
+                        }
+                        SNRm = totalSNR/numberOfFields;
+                    }
+                    else
+                        SNRm = *max_element(first, knownNodes[i].adrListSNIR.end());
+                }
             }
 
         }
@@ -735,6 +761,48 @@ void NetworkServerApp::evaluateADR(Packet* pkt, L3Address pickedGateway, double 
                     // No change needed — do not emit a LinkADR on this pass.
                     sendADR = false;
                 }
+            }
+            else if(adrMethod == "flora")
+            {
+                // The server ADR of FLoRa 1.0.0, unchanged up to 1.3.2 (NetworkServerApp::evaluateADR there):
+                // round(margin / 3) steps; SF down to 7, then TP -3 dB per step down to 2 dBm; negative
+                // steps raise TP by 3 dB up to 14 dBm; SF and TP only; sent at every evaluation.
+                double requiredSNR = -20;
+                if(frame->getLoRaSF() == 7) requiredSNR = -7.5;
+                if(frame->getLoRaSF() == 8) requiredSNR = -10;
+                if(frame->getLoRaSF() == 9) requiredSNR = -12.5;
+                if(frame->getLoRaSF() == 10) requiredSNR = -15;
+                if(frame->getLoRaSF() == 11) requiredSNR = -17.5;
+                if(frame->getLoRaSF() == 12) requiredSNR = -20;
+                double SNRmargin = SNRm - requiredSNR - adrDeviceMargin;
+                knownNodes[nodeIndex].calculatedSNRmargin->record(SNRmargin);
+                int Nstep = (int) std::round(SNRmargin/3);
+                int calculatedSF = frame->getLoRaSF();
+                while(Nstep > 0 && calculatedSF > 7)
+                {
+                    calculatedSF--;
+                    Nstep--;
+                }
+                double calculatedPowerdBm = math::mW2dBmW(frame->getLoRaTP()) + 30;
+                while(Nstep > 0 && calculatedPowerdBm > 2)
+                {
+                    calculatedPowerdBm-=3;
+                    Nstep--;
+                }
+                if(calculatedPowerdBm < 2) calculatedPowerdBm = 2;
+                while(Nstep < 0 && calculatedPowerdBm < 14)
+                {
+                    calculatedPowerdBm+=3;
+                    Nstep++;
+                }
+                if(calculatedPowerdBm > 14) calculatedPowerdBm = 14;
+                // FLoRa 1.0.0 stored the commanded TP as a double; from 1.1.0 the ED applies it through
+                // setTP(int), which truncates. The values here sit on the 3 dB integer grid (14, 11, 8, 5,
+                // 2), so rounding removes the dBm <-> W round-trip error and keeps 1.0.0's behaviour.
+                calculatedPowerdBm = std::round(calculatedPowerdBm);
+                newOptions.setLoRaSF(calculatedSF);
+                newOptions.setLoRaTP(calculatedPowerdBm);
+                optionsReady = true;
             }
             else
             {

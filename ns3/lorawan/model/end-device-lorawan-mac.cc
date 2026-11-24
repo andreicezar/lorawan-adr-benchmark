@@ -58,6 +58,28 @@ EndDeviceLorawanMac::GetTypeId()
                 BooleanValue(true),
                 MakeBooleanAccessor(&EndDeviceLorawanMac::m_adr),
                 MakeBooleanChecker())
+            .AddAttribute("CodingRate",
+                          "LoRa coding rate of the uplinks: 1 = 4/5 (default) ... 4 = 4/8 (FLoRa's CR 4)",
+                          UintegerValue(1),
+                          MakeUintegerAccessor(&EndDeviceLorawanMac::m_codingRate),
+                          MakeUintegerChecker<uint8_t>(1, 4))
+            .AddAttribute("AutoLowDataRateOptimization",
+                          "Enable the low data rate optimization when the symbol lasts more than "
+                          "16 ms (SF11 and SF12 at 125 kHz), as LoRaWAN does. false = never, as FLoRa's "
+                          "airtime formula",
+                          BooleanValue(true),
+                          MakeBooleanAccessor(&EndDeviceLorawanMac::m_autoLdro),
+                          MakeBooleanChecker())
+            .AddAttribute(
+                "FloraAdrBackoff",
+                "ADR backoff as in FLoRa's SimpleLoRaApp (1.0.0 to 1.3.2), used to reproduce FLoRa "
+                "scenarios: ADRACKReq on the single uplink that follows ADR_ACK_LIMIT uplinks without "
+                "a downlink; after ADR_ACK_LIMIT + ADR_ACK_DELAY the spreading factor goes up by one "
+                "(no power or channel change) and the counter restarts from 0. Only with ADR. "
+                "false = the LoRaWAN 1.0.4 backoff below.",
+                BooleanValue(false),
+                MakeBooleanAccessor(&EndDeviceLorawanMac::m_floraAdrBackoff),
+                MakeBooleanChecker())
             .AddTraceSource("TxPower",
                             "Transmission ERP [dBm] currently employed by this end device",
                             MakeTraceSourceAccessor(&EndDeviceLorawanMac::m_txPowerDbm),
@@ -106,6 +128,7 @@ EndDeviceLorawanMac::EndDeviceLorawanMac()
       m_dataRate(0),
       m_txPowerDbm(14),
       m_codingRate(1),//coding rate 4/5
+      m_autoLdro(true),
       // LoraWAN default
       m_headerDisabled(false),
       // LoraWAN default
@@ -121,7 +144,8 @@ EndDeviceLorawanMac::EndDeviceLorawanMac()
       m_aggregatedDutyCycle(1),
       m_mType(LorawanMacHeader::CONFIRMED_DATA_UP),
       m_currentFCnt(0),
-      m_adrAckReq(false)
+      m_adrAckReq(false),
+      m_floraAdrBackoff(false)
 {
     NS_LOG_FUNCTION(this);
 
@@ -194,7 +218,22 @@ EndDeviceLorawanMac::Send(Ptr<Packet> packet)
     // backoff counter has already been bumped by the originating DoSend, so
     // re-running the threshold check here would fire ExecuteADRBackoff one
     // packet early.
-    if (packet != m_retxParams.packet)
+    if (packet != m_retxParams.packet && m_floraAdrBackoff)
+    {
+        // FLoRa SimpleLoRaApp: the ADRACKReq flag is raised when the counter reaches ADR_ACK_LIMIT
+        // and cleared by the next uplink, which carries it; at ADR_ACK_LIMIT + ADR_ACK_DELAY the SF
+        // goes up by one (increaseSFIfPossible) and the counter restarts from 0.
+        m_adrAckReq = m_adr && (m_adrAckCnt == ADR_ACK_LIMIT);
+        if (m_adrAckCnt >= ADR_ACK_LIMIT + ADR_ACK_DELAY)
+        {
+            if (m_adr && m_dataRate > 0)
+            {
+                m_dataRate--;
+            }
+            m_adrAckCnt = 0;
+        }
+    }
+    else if (packet != m_retxParams.packet)
     {
         m_adrAckReq = (m_adrAckCnt >= ADR_ACK_LIMIT); // Set the ADRACKReq bit in frame header
         if (m_adrAckCnt >= ADR_ACK_LIMIT + ADR_ACK_DELAY)
@@ -296,8 +335,14 @@ EndDeviceLorawanMac::DoSend(Ptr<Packet> packet)
     m_sentNewPacket(packet); // Fire trace source
     if (packet != m_retxParams.packet)
     {
-        // Bump-up frame counters only on new logical packets (retries share
-        // the same FCnt / AdrAckCnt value).
+        // Bump-up frame counters only on new logical packets. Retries bump neither, but a retry
+        // does NOT keep the FCnt of its first transmission: Send() strips its headers and
+        // ApplyNecessaryOptions() above re-stamps it with the counter bumped here, i.e. with the
+        // FCnt of the NEXT packet, so the server pairs the repetitions of packet k with packet
+        // k + 1 (documente/AUDIT_MODIFICARI.md, C3).
+        // UPGRADE v0.3.7 (PR #221): fixed upstream. The counter (renamed m_fCnt) is bumped in
+        // ClassAEndDeviceLorawanMac::ManageRetransmissions when the repetitions end (or in
+        // DoSend when a new packet interrupts them), so every repetition keeps its first FCnt.
         m_currentFCnt++;
         m_adrAckCnt++;
     }
@@ -474,6 +519,7 @@ EndDeviceLorawanMac::ApplyNecessaryOptions(LoraFrameHeader& frameHeader)
     frameHeader.SetAdrAckReq(m_adrAckReq);
 
     // FPending does not exist in uplink messages
+    // On a retry m_currentFCnt is already the next packet's (UPGRADE v0.3.7 note in DoSend)
     frameHeader.SetFCnt(m_currentFCnt);
 
     // Add listed MAC commands

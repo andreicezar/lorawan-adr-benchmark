@@ -1,6 +1,7 @@
 #!/bin/bash
 
 # Navigate to the NS-3 development directory
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd ~/dev/ns3/ns-3-dev
 
 # =============================================================================

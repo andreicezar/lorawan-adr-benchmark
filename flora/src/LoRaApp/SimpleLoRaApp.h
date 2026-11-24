@@ -61,6 +61,7 @@ class SimpleLoRaApp : public cSimpleModule, public ILifecycle
         int lastSentMeasurement;
         simtime_t timeToFirstPacket;
         simtime_t timeToNextPacket;
+        bool minIntervalPerSF = true;   // false: no per-SF minimum interval (Poisson traffic), see the NED
 
         cMessage *configureLoRaParameters;
         cMessage *sendMeasurements;

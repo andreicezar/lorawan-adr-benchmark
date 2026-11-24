@@ -131,7 +131,7 @@ class AdrComponent : public NetworkControllerComponent
      * @param historyRange Number of packets to consider going back in time.
      * @return Min SNR among packets as double.
      */
-    double GetMinSNR(EndDeviceStatus::ReceivedPacketList packetList, int historyRange);
+    double GetMinSNR(const EndDeviceStatus::ReceivedPacketList& packetList, int historyRange);
     /**
      * Get the max Signal to Noise Ratio (SNR) of the receive packet history.
      *
@@ -139,7 +139,7 @@ class AdrComponent : public NetworkControllerComponent
      * @param historyRange Number of packets to consider going back in time.
      * @return Max SNR among packets as double.
      */
-    double GetMaxSNR(EndDeviceStatus::ReceivedPacketList packetList, int historyRange);
+    double GetMaxSNR(const EndDeviceStatus::ReceivedPacketList& packetList, int historyRange);
     /**
      * Get the average Signal to Noise Ratio (SNR) of the received packet history.
      *
@@ -147,7 +147,7 @@ class AdrComponent : public NetworkControllerComponent
      * @param historyRange Number of packets to consider going back in time.
      * @return Average SNR of packets as double.
      */
-    double GetAverageSNR(EndDeviceStatus::ReceivedPacketList packetList, int historyRange);
+    double GetAverageSNR(const EndDeviceStatus::ReceivedPacketList& packetList, int historyRange);
 
     /**
      * Get the LoRaWAN protocol TxPower parameter from the Equivalent Radiated Power (ERP) in dBm.

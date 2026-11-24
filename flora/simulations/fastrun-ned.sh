@@ -3,6 +3,7 @@
 # Rebuilds FLoRa, then runs examples/adropt_ned_fixedsnr.ini via the batch
 # runner (sim + export + analyze) with 12 parallel jobs.
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd ~/dev/omnet/flora/simulations
 
 OMNETPP_ROOT="${OMNETPP_ROOT:-/home/andrei/tools/omnetpp-6.2.0}"

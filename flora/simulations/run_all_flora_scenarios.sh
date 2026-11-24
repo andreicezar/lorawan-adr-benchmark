@@ -21,6 +21,7 @@
 # re-invoking after a crash continues where it left off (use --fresh to redo).
 # =============================================================================
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 SIM_DIR="/home/andrei/dev/omnet/flora/simulations"
 RUNNER="$SIM_DIR/run_flora_batch_export_and_analyze.sh"

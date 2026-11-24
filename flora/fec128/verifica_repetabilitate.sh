@@ -6,6 +6,7 @@
 #   - veche == arhiva si nou != arhiva -> corectia schimba traiectoria: de investigat.
 # Iesire: simulations/redus/_verificare_fec128/repetabilitate/. Folosire: bash ~/dev/omnet/flora_fec128/verifica_repetabilitate.sh
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 SIM=/home/andrei/dev/omnet/flora/simulations
 OLD=/home/andrei/dev/omnet/flora/_vechi_2026-10-12_fereastra_fec/bin      # libflora.so de dinainte de corectie
 FLORA_SRC=/home/andrei/dev/omnet/flora/src                                # NED-urile (identice in ambele)

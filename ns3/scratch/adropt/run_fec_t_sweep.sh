@@ -55,6 +55,7 @@
 # Env overrides: REPEAT (default 3), NUM_JOBS (default 3), R_LIST (default
 # "20 40" — set to "20" to run only the first half), SKIP_BUILD=1
 # =============================================================================
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 set -uo pipefail
 cd /home/andrei/dev/ns3/ns-3-dev
 

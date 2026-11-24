@@ -189,6 +189,17 @@ class LoraInterferenceHelper
     uint8_t IsDestroyedByInterference(Ptr<LoraInterferenceHelper::Event> event);
 
     /**
+     * Largest total power of the other events on the event's frequency, whatever their SF,
+     * over the event's duration. This is the interference FLoRa adds to the noise for its
+     * minimum SNIR (LoRaAnalogModel::computeNoise, ScalarNoise::computeMaxPower). It only
+     * reports a value; the reception outcome is decided by IsDestroyedByInterference.
+     *
+     * @param event The event being received.
+     * @return The power [W], 0 when nothing overlaps.
+     */
+    double GetMaxInterferencePower(Ptr<LoraInterferenceHelper::Event> event);
+
+    /**
      * Compute the time duration in which two given events are overlapping.
      *
      * @param event1 The first event.

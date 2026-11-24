@@ -15,8 +15,20 @@
 #                   prag fata de ns-3
 #   downlink_fec128 downlink pe dlstarv_ue_fec128
 #   prezentare      articol_2/prezentare/stare_2026-10-12/genereaza.sh (cifre, figuri, deck)
-# Folosire:  bash ~/dev/scripturi/tools/ruleaza_analizoarele_n100.sh        PARTI="densa_n100 prezentare" ... numai acelea
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_analizoarele_n100.sh
+#            bash ... PARTI=densa_n100,prezentare   numai acelea
+#            bash ... NUMAI_GRAFICE=1               numai analizoarele cu grafice (celula, snr); tabelele .txt
+#                                                   raman cum erau
+# Variabilele se dau ca argumente NUME=valoare (merge si din PowerShell) sau, in bash, ca
+# NUME=valoare bash ...; listele pot folosi virgula in loc de spatiu.
 set -uo pipefail
+for a in "$@"; do
+  case $a in
+    [A-Z]*=*) export "${a%%=*}=${a#*=}" ;;
+    *) echo "argument necunoscut: $a (forma: NUME=valoare)"; exit 2 ;;
+  esac
+done
+[[ -n ${PARTI:-} ]] && PARTI=${PARTI//,/ }
 DEV=/home/andrei/dev
 NS=$DEV/ns3/ns-3-dev
 NR=results_redus
@@ -37,7 +49,8 @@ ns3_densa() { [[ -n "$1" ]] || { log "   lipseste folderul ns-3"; return 1; }
 flora_densa() { local res=$1 out=$2 sc=$3 brate=$4
   (cd "$SIM" && python3 -m lora_analysis celula --sim flora --run "$res" --etichete-ns3 --scenario "$sc" \
      --brate "$brate" -o "$out"); }
-txt() { local f=$1; shift; "$@" > "$f" 2>&1; }
+txt() { local f=$1; shift; [[ ${NUMAI_GRAFICE:-0} == 1 ]] && { log "   sarit (NUMAI_GRAFICE=1)"; return 0; }
+  "$@" > "$f" 2>&1; }
 log "analizoarele campaniei cu 100 de dispozitive: parti {${PARTI# }}"
 
 FIN=$(ultim 'run_dense1k_n100_ue_plflora_final_2*'); FINP=$(ultim 'run_dense1k_n100_ue_plflora_final_plasa_*')

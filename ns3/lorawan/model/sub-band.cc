@@ -8,6 +8,8 @@
 
 #include "sub-band.h"
 
+#include "ns3/assert.h"
+
 namespace ns3
 {
 namespace lorawan
@@ -44,6 +46,13 @@ double
 SubBand::GetDutyCycle() const
 {
     return m_dutyCycle;
+}
+
+void
+SubBand::SetDutyCycle(double dutyCycle)
+{
+    NS_ASSERT_MSG(dutyCycle > 0 && dutyCycle <= 1, "duty cycle must be in (0, 1]");
+    m_dutyCycle = dutyCycle;
 }
 
 bool

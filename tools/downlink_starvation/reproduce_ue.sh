@@ -12,6 +12,7 @@
 #   JOBS=n      procese in paralel (implicit 6)
 #   DRY_RUN=1   arata ce s-ar rula si iese
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 FLORA=/home/andrei/dev/omnet/flora
 NS3=/home/andrei/dev/ns3/ns-3-dev
 INET=/home/andrei/dev/omnet/inet4.4

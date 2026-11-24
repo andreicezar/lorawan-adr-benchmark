@@ -1,13 +1,17 @@
 # ADRopt Replication — Reference
 
-> **Status (2026-09-27):** campaign complete in both simulators and re-examined on a second axis. **Energy per device** is now measured (ns-3 output added 2026-09-24; FLoRa already recorded it) and compared on FLoRa's transmit-current table. A **FLoRa verification campaign** (36 runs, `rezultate/flora/flora_2609/`) ran every arm that an algorithm-level claim needed and only ns-3 had. **Result (§9g):** six effects reproduce in both simulators — ADRopt beats the standard without FEC (+7.5 / +8.8 pp), margin and threshold raise delivery with FEC, the threshold acts only inside the window `[k_t, k_P)`, the guard is **bit-identical-inert** whenever `t < r·PERmax`, and the guard helps when the threshold is absent. Four do **not**: the margin's no-FEC gain (+2.27 ns-3 / −1.88 FLoRa — the old "corrections add 2.4 pp" claim is withdrawn), the shape of the η curve with FEC (flat / rising), the sign of power control on the hold-out topology, and corrected-vs-standard in the dense cell. A **shared-code deviation** was found and fixed as an option: our ADRopt fallback raised TX power to max although the paper holds power constant (`FallbackKeepTxPower`, §9g.3). Frame counts proved a misleading cost proxy (all corrections: +23% frames, −1.5% energy vs standard, ns-3). All documents were rebuilt 2026-09-27 (§11). **Open:** why FLoRa's η curve keeps rising; the ~7× absolute-energy gap between simulators; which device model (with or without LoRaWAN ADR backoff) is closer to real hardware; FLoRa still carries the old fallback (it never fired there).
+> **Whole-project status (2026-11-18): start from [`STAREA_PROIECTULUI.md`](STAREA_PROIECTULUI.md)**, in Romanian. It covers in one place what is replicated, every scenario and its result (Garlisi included), the differences between the simulators, the deliverables and everything still open. Its §9 lists the contradictions and stale notes found in this document; they were corrected here on 2026-11-18, each place marked "corrected 2026-11-18".
+
+> **Article 2 (2026-10-27): start from [`ARTICOL_2_HANDOFF.md`](ARTICOL_2_HANDOFF.md)** — its documents and generators, where every number comes from, the decisions taken, what is still open, and the tools (`scripturi/tools/articol_2/`: test build, number check, deck translation helper).
+
+> **Status (2026-09-27):** campaign complete in both simulators and re-examined on a second axis. **Energy per device** is now measured (ns-3 output added 2026-09-24; FLoRa already recorded it) and compared on FLoRa's transmit-current table. A **FLoRa verification campaign** (36 runs, `rezultate/flora/flora_2609/`) ran every arm that an algorithm-level claim needed and only ns-3 had. **Result (§9g):** six effects reproduce in both simulators — ADRopt beats the standard without FEC (+7.5 / +8.8 pp), margin and threshold raise delivery with FEC, the threshold acts only inside the window `[k_t, k_P)`, the guard is **bit-identical-inert** whenever `t < r·PERmax`, and the guard helps when the threshold is absent. Four do **not**: the margin's no-FEC gain (+2.27 ns-3 / −1.88 FLoRa — the old "corrections add 2.4 pp" claim is withdrawn), the shape of the η curve with FEC (flat / rising), the sign of power control on the hold-out topology, and corrected-vs-standard in the dense cell. A **shared-code deviation** was found and fixed as an option: our ADRopt fallback raised TX power to max although the paper holds power constant (`FallbackKeepTxPower`, §9g.3). Frame counts proved a misleading cost proxy (all corrections: +23% frames, −1.5% energy vs standard, ns-3). All documents were rebuilt 2026-09-27 (§11). **Open:** why FLoRa's η curve keeps rising; the ~7× absolute-energy gap between simulators; which device model (with or without LoRaWAN ADR backoff) is closer to real hardware; FLoRa still carries the old fallback (it never fired there). *(Corrected 2026-11-18, §9g.3: FLoRa has no separate fallback switch. With `adrOptEnablePowerControl = false`, which every FLoRa arm without power control sets, its fallback already keeps the current power, as the paper does; with `true`, the NED default, it raises the device to 14 dBm. FLoRa also has a device-side ADR backoff: ADRACKReq after 64 uplinks without a downlink, SF + 1 after 96, never TP.)*
 
 > ⚠️ **2026-09-28 — read [`ADROPT_HISTORY.md`](ADROPT_HISTORY.md) first.** It is the complete, regenerated inventory (every scenario, every result, from raw data; `python3 scripturi/tools/build_history.py`). It records three measurement problems found 2026-09-27 that the status above predates: (1) ns-3 `mac_sent` misses NbTrans repetitions 3…n — every ns-3 frame count in the documents is low (e.g. "+23% frames" is +7.4% physically); physical frames = Σ `sentPackets` in `_nodes.csv`; (2) **FLoRa dropped every NbTrans repetition when the ED duty cycle was on** (`LoRaMac.cc`, `nbTransRetx` vs `dcTimeOff`; our code — FLoRa 1.1.0 has no NbTrans, AFLoRa defers rather than drops) — the hold-out and real-world FLoRa runs never repeated a frame, so FLoRa hold-out results involving NbTrans are invalid, including the hold-out rows of the scorecard below. **Fixed 2026-09-28** (duty-cycle-off runs verified bit-identical); rerun 2026-09-28 (`flora_2809/verificare/`, 30 runs, repetitions verified): the hold-out now reproduces in most steps — ADRopt > standard without FEC (+9.14 / +4.63), margin+threshold without FEC negative in both (−6.89 / −1.53), power step with FEC still opposite (−1.95 / +1.63); (3) the threshold campaign ran 150,000 s (123 runs), not 260,000 s / 114. Also: without FEC none of our corrections gives a reproduced gain (power alone −9.5 pp, ns-3). And (2026-09-28): the original paper compares ADRopt **with** FEC against the standard **without** FEC; with FEC for both, under the paper's conditions, the two are equivalent (±1.5 dB) — ADRopt's algorithmic advantage is the FEC-less one (ADROPT_HISTORY S2). All documents now state coding + conditions for every ADRopt-vs-standard claim and carry the corrected numbers (changelog 2026-09-28).
 
 > ⚠️ **2026-10-01 — decision cadence.** Every campaign listed in §8 ran with the **initial cadence**: ADRopt re-decided at every received frame, and standard ADR was evaluated differently per port. Since 2026-09-28/29 both ports use the paper's cadence by default: one ADRopt decision per 20 frames, always sent, and standard ADR at the TTN cadence. Legacy behaviour stays reproducible and bit-identical with `--adrDecisionPeriod=1 --adrTtnCadence=false` (FLoRa: `adrOptDecisionPeriod = 1`, `adrTtnCadence = false`).
 >
 > What changed under the paper's cadence (ADROPT_HISTORY S2, S12):
-> - **SNR threshold:** it moves 0–2.5 dB toward the paper (1 GW: −18.0 → −19.5 dB in both sims). The sims agree within 0–1 dB and sit 0.5–2 dB from the paper.
+> - **SNR threshold:** it moves 0–2.5 dB toward the paper (1 GW: −18.0 → −19.5 dB in both sims). The sims agree within 0–1 dB and sit 0.5–2 dB from the paper. *(Values of that date. Final campaign, with the 1 % budget and the FLoRa decoder fixed: 0–0.5 dB between the sims, 1–2.5 dB from the paper; §8, corrected 2026-11-18.)*
 > - **Dense cell at 500 devices:** 10 of 17 verdicts hold. The η=2 margin with FEC and unguarded power weaken, so η needs retuning.
 >
 > The reduced cell (first N devices, everything else identical) is calibrated against the archive:
@@ -55,8 +59,14 @@
 > - **Runners / analysis (the user runs; Claude prepares):** FLoRa `omnet/flora_fec128/ruleaza.sh` (parts `snr_ue scurte n100 snr_ref dense1000`, outputs `redus/<set>_fec128/`, `REIA=1`, `DRY_RUN=1`); ns-3 `scripturi/tools/ruleaza_n100.sh`; 100-device inis `scripturi/ned_topology/gen_n100_inis.py`; analyzers `scripturi/tools/ruleaza_analizoarele_n100.sh` → `~/dev/rezultate/analize/campania_n100/`; `articol_2/date_n100.py` points `date_ue` at the N = 100 folders; status deck `articol_2/prezentare/stare_2026-10-12/` (`genereaza.sh`).
 > - **⚠️ OMNeT++ SIGTERM pitfall:** an interrupted run still calls `finish()` and writes results at the stop time, so its log contains "Calling finish()" (plus "SIGINT or SIGTERM received"); a SIGKILL during finish truncates the `.sca` (read as delivery 0 by `history_data`). Seven runs Claude stopped on 2026-10-12 entered the data this way (`n100` nofec_eta2 run 0, nofec_eta8 run 1; SNR standard runs 295–299); `flora_fec128/ruleaza.sh` now checks both markers; the user redid all seven the same day (`REIA=1 PARTI="snr_ue n100"`), and the analysis (`date_stare.py`, `history_s15._oprita`) still excludes any run with the marker or a truncated `.sca`. The original `ruleaza_redus.sh` has the same weakness (checks only "Calling finish()").
 > - **Results with the fix.** SNR threshold (ADRopt + budget, 1/2/4/8 GW): FLoRa −19 / −20.5 / −22 / −23.5 dB vs ns-3 −19 / −21 / −22.5 / −24 → **0–0.5 dB** agreement (was 1–1.5 dB; the "1–1.5 dB" sentence is in Fig. 2's title, the article RO/EN and the SIITME abstract). 100-device cell, with coding: ADRopt + budget vs standard −1.60 / −0.71 pp (reproduces); + margin n.s. in both; + threshold +1.01 / +0.52 (reproduces); ADRopt + budget + margin + threshold vs standard n.s. in both (was "semne opuse" at 1000 with the buggy FLoRa). Caveat: 100 devices is ~10× less channel load (the calibration found 250 already loses contention effects) — these are verdicts of a small cell.
-> - **Still to do:** the 1000/500-device FLoRa coded sets (`PARTI=dense1000`: 24 + 18 + 27 runs, ~57 CPU-h, ~10 h at 6 parallel); merging the fix into `omnet/flora/src`; regenerating the documents (FLoRa coded numbers, the "1–1.5 dB" claim, Fig. 8 / Fig. 12 downlink captions, the §9 downlink-starvation attribution); the per-device list of received FEC frames (proposed, not done).
-> - **Undeclared deviation from the paper, both ports:** the paper piggybacks the redundancy in every frame (payload 15 → 1 + (15 + 3) × 2 = 37 B, footnote 13; same frame count as without FEC). Our ports send separate frames, source and coded alternately (S, S, C, S, C …), 15 B of data plus a FEC header each — 2 frames per data unit, half the data rate of the no-FEC arms at the same 300 s period. Same average data and redundancy at the server under independent losses, but different airtime, energy, collision exposure and 1% budget use per data unit. ADRopt-vs-standard comparisons with FEC for both share the factor; it does not cause the cross-sim gap. The report says „Codarea inter-pachet este evaluată ca în lucrarea originală" (`build_raport_utcn.py`) — inexact. Recommendation: declare it in the documents rather than change it (changing it would mean rerunning every coded arm in both simulators).
+> - **Still to do:** the 1000/500-device FLoRa coded sets (`PARTI=dense1000`: 24 + 18 + 27 runs, ~57 CPU-h, ~10 h at 6 parallel); merging the fix into `omnet/flora/src`; regenerating the documents (FLoRa coded numbers, the "1–1.5 dB" claim, Fig. 8 / Fig. 12 downlink captions, the §9 downlink-starvation attribution); the per-device list of received FEC frames (proposed, not done). *(Status 2026-11-18: the coded sets were rerun and every article-2 document regenerated by 2026-10-24; the fix is still not merged into `omnet/flora/src`. The downlink-starvation attribution in this document was corrected on 2026-11-18, §7 caveat 6.)*
+> - **Deviation from the paper, both ports (declared in the documents since 2026-10-24):** the paper piggybacks the redundancy in every frame (payload 15 → 1 + (15 + 3) × 2 = 37 B, footnote 13; same frame count as without FEC). Our ports send separate frames, source and coded alternately (S, S, C, S, C …), 15 B of data plus a FEC header each — 2 frames per data unit, half the data rate of the no-FEC arms at the same 300 s period. Same average data and redundancy at the server under independent losses, but different airtime, energy, collision exposure and 1% budget use per data unit. ADRopt-vs-standard comparisons with FEC for both share the factor; it does not cause the cross-sim gap. The report says „Codarea inter-pachet este evaluată ca în lucrarea originală" (`build_raport_utcn.py`) — inexact. Recommendation: declare it in the documents rather than change it (changing it would mean rerunning every coded arm in both simulators).
+
+> ⚠️ **2026-10-24 — final-campaign configuration audited; verification coded ns-3 arms switched to the faithful fallback; every article-2 document updated ([`ADROPT_HISTORY.md`](ADROPT_HISTORY.md) S18, [`VERIFICARE_CONFIGURARE.md`](VERIFICARE_CONFIGURARE.md), changelog 2026-10-24).**
+> - **Audit** (`bash ~/dev/scripturi/tools/audit_configuratie/ruleaza.sh`, read-only, ~3 min): positions, channel, traffic, ADR parameters, 1% budget formula and FEC window are identical in both simulators. Differences: ns-3 coded arms kept the old fallback (14 dBm); frames 24/28 B (ns-3) vs 32/40 B (FLoRa, +6…36% airtime); 200 (FLoRa) vs ~216 (ns-3) packets per ED; separate coded frames vs the paper's piggyback; FLoRa EDs receive only 30–85% of transmitted commands (D9); D11 deletes ≤ 0.76% of packets; ns-3 downlink-blocking runs used FEC window 32; D8.
+> - **Switch:** `articol_2/date_plasa.py` (overlay, like `date_fec128.py`) makes the verification coded non-power ns-3 arms come from `run_holdout_plasacod_20261012_222550`. Two verdicts change: ADRopt + budget + margin + threshold vs standard with coding → ns-3 only (−3.19 / +0.82); the budget on margin + threshold → n.s. in both. Abstract/conclusions: "within 1.2 pp" became "within 0.5 pp in the dense cell; on verification level in FLoRa, 3.2 pp below in ns-3". P1 coded η = 32 (9.3% at 14 dBm) has no faithful rerun — declared.
+> - **Duty cycle:** reported as the simulators declare it, 1% in both (user decision); FLoRa's effective share (code estimate 1.14–1.52%) to be measured later.
+> - **Documents:** article 2 RO/EN, UTCN report (new 6.12), SIITME abstract, decks RO/EN (new slide "Ce am verificat după campania finală"), derivation note; the user regenerates them (commands in the changelog).
 
 Replicate **Coutaud, Heusse, Tourancheau — "Adaptive Data Rate for Multiple Gateways LoRaWAN Networks" / ADRopt (IEEE WiMob 2020, DOI 10.1109/WiMob50308.2020.9253425)** in **two independent simulators** (ns-3 + OMNeT++ FLoRa), without forcing/hardcoding results. We implemented **ADRopt** (the paper's ADR algorithm) and an **inter-packet FEC** scheme in both. Deliverable: a three-way comparison (ns-3 vs FLoRa vs paper).
 
@@ -137,7 +147,7 @@ These are the knobs we support and the values both sims are configured with for 
 - `--topologyFile=path` — frozen-topology mode: ED positions = first `nDevices` ED rows of the CSV; GW positions = rows with `for_ngw == nGateways`. Guarantees position-identical deployments with FLoRa (both consume `gen_spread_topology.py` output). Mutually exclusive with `--meanSnrDb`/`--edGwDistanceM`.
 - **Energie (de la 2026-09-24).** Sumarul are la final `logical_sent, logical_recv, energy_all_eds_J, energy_tx_all_eds_J` (energii **însumate** pe toate dispozitivele), iar `_nodes.csv` are `energyTotalJ, energyTxJ`. Totalul vine din `LoraRadioEnergyModel` (toate stările radio); partea de emisie din `TxEnergyListener`, pe intervalele TX reale, cu același `LinearLoraTxCurrentModel`. Nu consumă numere aleatoare, deci livrarea rămâne identică bit cu bit. Analiză: `lora_analysis/analyze_energy.py`. Rulările de dinainte de această dată **nu** au energie.
 - **Jurnal de putere (de la 2026-09-25).** `--edConfigLogFile=path` scrie fiecare schimbare de putere și de rată pe dispozitiv, cu sursa ei (`cmd` = comanda `LinkAdrReq`, `device` = mecanismul ADR din dispozitiv), plus fiecare comandă primită. Implicit oprit; nu schimbă simularea. `run_holdout.sh` îl pornește cu `ED_CONFIG_LOG=1` (și acceptă `ARMS_ONLY`, `RUN_TAG`). Analiză: `lora_analysis/analyze_tp_ratchet.py`.
-- **Plasa de siguranță (de la 2026-09-25).** `--adrFallbackKeepTxPower=true` (runner-e: `FALLBACK_KEEP_TP=1`): când nicio configurație nu atinge ținta și controlul de putere e oprit, ADRopt trece pe SF12 / NbTrans maxim **la puterea curentă**, ca în articolul original. Implicit `false` = comportamentul vechi (și puterea la maxim, pe care fără control de putere ADRopt nu o mai coboară). FLoRa are încă doar comportamentul vechi (`NetworkServerApp.cc`, pasul 5).
+- **Plasa de siguranță (de la 2026-09-25).** `--adrFallbackKeepTxPower=true` (runner-e: `FALLBACK_KEEP_TP=1`): când nicio configurație nu atinge ținta și controlul de putere e oprit, ADRopt trece pe SF12 / NbTrans maxim **la puterea curentă**, ca în articolul original. Implicit `false` = comportamentul vechi (și puterea la maxim, pe care fără control de putere ADRopt nu o mai coboară). FLoRa n-are o opțiune separată: plasa lui păstrează puterea curentă când `adrOptEnablePowerControl = false` (toate brațele FLoRa fără control de putere) și urcă dispozitivul la 14 dBm când e `true`, implicitul NED (`NetworkServerApp.cc`, pasul 5 și ramura de putere de după el). Corectat 2026-11-18; aici scria că FLoRa are numai comportamentul vechi (vezi §9g.3).
 - `perMax` is auto-selected: `fec ? 0.3 : 0.01`.
 
 **Runners (`scratch/adropt/`):**
@@ -187,7 +197,9 @@ python3 -m lora_analysis snr --sim flora --input json_exports/<json_dir> --outpu
 
 Each scenario answers a specific question raised by the previous one. Read top-to-bottom, they form a single line of enquiry — from "can we replicate the paper?" to "what does ADRopt still get wrong, and how do we fix it?"
 
-1. **Can we replicate the paper?** → **SNR sweep** (Fig 3/4 replication, 1 ED, fixed mean SNR). Establishes the DER<0.01 first-crossing SNR benchmark in both sims. Result: both sims agree within 0–2 dB; both are ~2–3.5 dB more conservative than the paper (shared modeling difference). ✓ paper replicated.
+*(Corrected 2026-11-18: the results below are the July values. Wherever they attribute FLoRa's lower delivery **with coding** to downlink starvation, read §7 caveat 6: that gap came mostly from our FLoRa FEC decoder, which used 32 of the 128 sources.)*
+
+1. **Can we replicate the paper?** → **SNR sweep** (Fig 3/4 replication, 1 ED, fixed mean SNR). Establishes the DER<0.01 first-crossing SNR benchmark in both sims. Result in the final campaign (paper cadence, 1 % duty cycle, FLoRa decoder fixed): the sims agree within 0–0.5 dB and sit 1–2.5 dB above the paper's threshold (§8). The June sweep gave 0–2 dB between the sims and ~2–3.5 dB from the paper (corrected 2026-11-18; only the June values were given here). ✓ paper replicated.
 2. **What happens when EDs contend?** → **Multi-ED fixed-SNR** (co-located EDs, position irrelevant, N equal contenders). Isolates contention from geometry. Result: DER stays flat up to nED=10 at 300 s intervals — no contention effect at realistic duty cycle. Contention needs many more EDs, so we scale up.
 3. **What happens with real distance and real path loss?** → **Multi-ED reference-distance** (drops fixed-SNR; EDs at origin, GW ring at swept distance; each link has its physical SNR from geometry). Adds path loss to the picture without fading noise. Contention first bites at nED=200 where spacing 300s/N < airtime. ✓ contention-under-real-loss characterised.
 4. **How does ADRopt handle real channel effects?** → **Channel-effects grid** (Rayleigh / shadowing / both, on the same real-distance setup). Isolates channel physics from everything else. Result: `both > ray > shadow` raw-PLR ordering (physically correct); FEC absorbs it at short/mid distance; **ADRopt overshoots its raw-PER budget under shadowing** (extraction 0.87 vs target ~1.0) — the **shadowing undershoot** discovery.
@@ -262,8 +274,15 @@ See [`ADROPT_CHANGELOG.md`](ADROPT_CHANGELOG.md) for the dated timeline of what 
 4. **ADR-TTN high-SNR depth differs** — ns-3 ≈ paper (~0.29 @ +5 dB/1 GW), FLoRa milder (~0.10), from a second-order PHY reception/censoring difference. Affects ADR-TTN depth only, not ADRopt.
 5. **Figs 5 & 6 (real-world PTx replays) — not reproducible.** They need the paper's recorded LoRa traces (refs [6][15][17]) + a PTx-sweep replay scenario; our campaign is synthetic Rayleigh swept over SNR with PTx fixed at 14 dBm.
 6. **FLoRa ADRopt downlink starvation under heavy contention** (found 2026-06-29) — in the multi-ED real-distance study, at high nED (≈200) with EDs at the initial SF12, FLoRa's EDs get **locked at SF12** and delivery collapses (~60–74% vs ns-3's ~99%). Root cause: FLoRa sends the ADR SF-lowering downlink on the ED's **uplink channel+SF** (`NetworkServerApp.cc:790–791`) and the GW is duty-cycle limited (`LoRaGWMac.cc`, SF12→14.5 s block), so under SF12 channel saturation the downlink can't get through → EDs never told to drop SF. ns-3 uses a **dedicated RX2 downlink channel** and is unaffected. A **modeling difference, not a bug** (ns-3's is more standards-accurate). **Checked against the FLoRa paper (Slabicki et al., NOMS 2018, 2026-07-20):** the paper never describes RX windows or downlink channel/SF at all ("sending responses to nodes through a single designated gateway" is its entire downlink spec) — the RX1-only, uplink-channel behaviour is an undocumented implementation choice. The authors were aware downlink hurts uplink (they cite Pop et al. on exactly this to argue against per-frame ACKs). Also relevant: FLoRa's node-side ADR (ADR-NODE) only *increases* SF on missed downlinks — it cannot descend, so it cannot rescue the SF12-start real-world scenario. Paper's evaluation enforced 1% duty cycle on nodes+GW (so our `dutyCycleEnabled=true` real-world arms are paper-faithful; the code default `false` diverges from the paper's own setup). Paper scale: 100–700 nodes; our 1000-ED campaign exceeds its tested envelope. Paper's ADR-NET deviceMargin=10 (we use 15 to match Coutaud/ns-3 — deliberate). **AFLoRa check (2026-07-20):** the AFLoRa fork (Casals et al., based on FLoRa 0.8) adds confirmed transmissions, TX queues, and ED+GW duty-cycle control, but its downlink path is UNCHANGED — `setLoRaCF(pkt->getLoRaCF())`, `setLoRaSF(pkt->getLoRaSF())`, single ~1 s window; still no RX2. Its companion paper — **"The SF12 Well in LoRaWAN" (Casals, Gomez, Vidal, Sensors 2021)** — independently documents the exact trap our real-world SF12-start test measured: congestion collapse into SF12, with ADR explicitly called out as "add[ing] more pressure to the downlink bottleneck" and "inefficient in scenarios with high packet losses"; they propose *end-device-based* SF management (up to 4.7× PDR gain) precisely because network-side commands can't be relied on. Prior art directly corroborating our zero-convergence result and the roadmap-#1 ED-side-fallback idea. nED≤100 is unaffected and both sims agree. **SF-sweep result (2026-07-05, nED=200):** the collapse reproduces at **initial SF ≥ 11** (EDs locked at SF12, der ~0.75, GW duty-cycle drops 265–348); initSF ≤ 10 recovers (der ≥ 0.978); initSF=7 immune; **ns-3 ~1.0 at every SF** — a dynamical tipping point (higher start SF → channel saturates before the drop-to-SF7 downlink escapes). Fully documented + one-command reproduction: `~/dev/scripturi/downlink_starvation/` (`README.md`, `reproduce.sh` sweeps nED {1,50,200} × initSF {7..12} for both sims, scenario `flora/simulations/examples/adropt_downlink_starvation.ini`).
+
+   **Corrected 2026-11-18: what this caveat explains, and what it does not.** Until now §5, §8, §9 and the §9g.5 scorecard also used downlink starvation to explain why FLoRa delivered several points less than ns-3 *with coding* in the dense, spread and hold-out cells. That gap came mostly from our FLoRa FEC decoder, which used only 32 of the 128 sources in its window (note of 2026-10-12 at the top):
+   - FLoRa was far below ns-3 only with coding (9.5–14.9 pp); without coding it was at most 1 pp below, usually above;
+   - it recovered 33–38 % of the lost packets, against 85–95 % in ns-3;
+   - with the fixed decoder (`omnet/flora_fec128`, final-campaign sets rerun by 2026-10-19), FLoRa's coded dense-cell delivery is 99.0–99.7 %, and ADRopt + budget vs the standard went from −4.38 to −0.43 pp.
+
+   The July–September coded FLoRa sets were not rerun, so their corrected values are unknown. Downlink loss itself is real and measured, and it explains other results: FLoRa EDs receive only 30–85 % of the commands the GW transmits (D9, final campaign), FLoRa never converges at fleet join (≤ 0.1 commands received per ED), and the isolated blocking reproduces from initial SF 11 (FLoRa 84–89 % at 200 EDs, ns-3 ≥ 98.8 %).
 7. **ADRopt shadowing undershoot (found 2026-07-05, BOTH sims — an algorithm limitation, not a sim bug):** under Rayleigh+shadowing (σ=3.57) ADRopt blows through its raw-PER budget (d4000: PLR 0.56 vs target 0.3) because its SNR estimator and FER model are Rayleigh-only → picks too-cheap configs → FEC cliff → extraction ~0.87 co-located / ~0.92 spread at 1 GW, and **ADR-TTN beats ADRopt** there. Masked by GW diversity (4–8 GW ≈ 100%). Root cause + fix design in **§9**; diagnostics `~/dev/scripturi/ned_topology/{diag_undershoot.py, verify_channel_grid.py, compare_spread.py}`.
-8. **ED uplink duty-cycle asymmetry (found 2026-07-19):** ns-3's `SetRegion(EU)` enforces the EU868 **1% duty cycle on EDs** (`lorawan-mac-helper.cc:311-315`); FLoRa's ED-side duty cycle is **disabled** (`LoRaMac.ned` `dutyCycleEnabled=default(false)`, never enabled in our inis). **Correction 2026-10-12:** that parameter is OURS. The original FLoRa (`~/original/flora`) has no end-device duty cycle at all, only the gateway's (`LoRaGWMac`). We ported the mechanism from AFLoRa (`~/original/AFLoRa`, lluiscas/AFLoRa v0.9, based on FLoRa 0.8). In AFLoRa it is always on: after every uplink `LoRaMac.cc:513-515` schedules a fixed per-SF time-off from `getTimeOff()`, `:752-766` (1%, 20 B payload). Our port made it optional and off by default. Upstream ns-3 lorawan (`~/original/ns-3-dev/src/lorawan`, clean) enforces it via the default EU region and has no switch to disable it. Generator texts were fixed the same day (article RO/EN, UTCN report, history, status deck). The Oct-6 conference decks (`build_prez_ro.js`, `build_prez_en.py`, exact-string translation keys) still say "FLoRa oprea implicit"; fix them when the documents are regenerated. GW-side downlink duty cycle is enforced in both. At 300 s intervals this is negligible (SF7/N1 ≈ 0.017% duty; even SF10/N3 ≈ 0.33%) — only SF12/N3 devices exceed 1% (≈1.2%), affecting a handful of edge EDs in the no-FEC nbeta arm (ns-3 throttles them, FLoRa doesn't). The bias runs *against* ns-3's nbeta-no-FEC result, which still beat FLoRa's — conclusions safe. Would matter at shorter reporting intervals: enable `dutyCycleEnabled=true` in FLoRa for any future interval sweep.
+8. **ED uplink duty-cycle asymmetry (found 2026-07-19):** ns-3's `SetRegion(EU)` enforces the EU868 **1% duty cycle on EDs** (`lorawan-mac-helper.cc:311-315`); FLoRa's ED-side duty cycle is **disabled** (`LoRaMac.ned` `dutyCycleEnabled=default(false)`, never enabled in our inis). **Correction 2026-10-12:** that parameter is OURS. The original FLoRa (`~/original/flora`) has no end-device duty cycle at all, only the gateway's (`LoRaGWMac`). We ported the mechanism from AFLoRa (`~/original/AFLoRa`, lluiscas/AFLoRa v0.9, based on FLoRa 0.8). In AFLoRa it is always on: after every uplink `LoRaMac.cc:513-515` schedules a fixed per-SF time-off from `getTimeOff()`, `:752-766` (1%, 20 B payload). Our port made it optional and off by default. Upstream ns-3 lorawan (`~/original/ns-3-dev/src/lorawan`, clean) enforces it via the default EU region and has no switch to disable it. Generator texts were fixed the same day (article RO/EN, UTCN report, history, status deck). The Oct-6 conference decks (`build_prez_ro.js`, `build_prez_en.py`, exact-string translation keys) still say "FLoRa oprea implicit"; fix them when the documents are regenerated. *(Corrected in the generators on 2026-11-18: the four places, slides 16 and 21 with their notes, now say the ED duty cycle is our addition to FLoRa, off by default; the EN keys come from `_derive`. Probe build clean, `still Romanian: 0`; the user regenerates the decks.)* GW-side downlink duty cycle is enforced in both. At 300 s intervals this is negligible (SF7/N1 ≈ 0.017% duty; even SF10/N3 ≈ 0.33%) — only SF12/N3 devices exceed 1% (≈1.2%), affecting a handful of edge EDs in the no-FEC nbeta arm (ns-3 throttles them, FLoRa doesn't). The bias runs *against* ns-3's nbeta-no-FEC result, which still beat FLoRa's — conclusions safe. Would matter at shorter reporting intervals: enable `dutyCycleEnabled=true` in FLoRa for any future interval sweep.
 9. **Capture-threshold divergence (architectural, documented in the benchmark repo — NOT a bug):** the two simulators implement **different same-SF capture models, from different academic sources**:
 
    | | ns-3 | FLoRa |
@@ -307,11 +326,13 @@ See [`ADROPT_CHANGELOG.md`](ADROPT_CHANGELOG.md) for the dated timeline of what 
    that an outcome difference must be attributable to a model difference, which fading destroys.
    The Rayleigh run exists only as a sanity check that the divergence signature survives noise.
 
-   **Historical figures** (`~/repos/lorawan-adr-benchmark/docs/`, Feb 2026): BASE perfect match; COLLISION 35.7 % DER difference; CAPTURE ns-3 59.9 % BOTH_OK vs FLoRa 92.2 % BOTH_LOST (an outcome-classification aggregate, not the row-level Δ measured above). **This is the foundation that licenses every "the simulators agree" claim in this project**: because BASE proves path loss + sensitivity are identical and COLLISION/CAPTURE quantify exactly where the interference models diverge and why, any *residual* cross-sim gap in the ADR studies is attributable to higher layers (i.e. the downlink model, caveat 6) rather than PHY. FLoRa's lower threshold makes it more permissive in same-SF overlaps — relevant when reading dense1k collision counts across sims (they are NOT directly comparable). Methodology + regeneration scripts: `~/repos/lorawan-adr-benchmark/docs/` (`create_comparisons.py`, plots under `plots/{base,collision,capture}/`); pre-validation pass criteria in the `cross-simulator-comparison` skill (BASE ±0.005 DER, COLLISION both-report-collision, CAPTURE qualitative curve agreement). **Note:** the two detailed reports referenced by that README (`reports/visual_comparison_report.md`, `reports/technical_analysis_capture_models.md`) are not present on disk as of 2026-07-20.
+   **Historical figures** (`~/repos/lorawan-adr-benchmark/docs/`, Feb 2026): BASE perfect match; COLLISION 35.7 % DER difference; CAPTURE ns-3 59.9 % BOTH_OK vs FLoRa 92.2 % BOTH_LOST (an outcome-classification aggregate, not the row-level Δ measured above). **This is the foundation that licenses every "the simulators agree" claim in this project**: because BASE proves path loss + sensitivity are identical and COLLISION/CAPTURE quantify exactly where the interference models diverge and why, any *residual* cross-sim gap in the ADR studies is attributable to higher layers (i.e. the downlink model, caveat 6; with coding, until 2026-10-12, mostly our FLoRa FEC decoder — corrected 2026-11-18) rather than PHY. FLoRa's lower threshold makes it more permissive in same-SF overlaps — relevant when reading dense1k collision counts across sims (they are NOT directly comparable). Methodology + regeneration scripts: `~/repos/lorawan-adr-benchmark/docs/` (`create_comparisons.py`, plots under `plots/{base,collision,capture}/`); pre-validation pass criteria in the `cross-simulator-comparison` skill (BASE ±0.005 DER, COLLISION both-report-collision, CAPTURE qualitative curve agreement). **Note:** the two detailed reports referenced by that README (`reports/visual_comparison_report.md`, `reports/technical_analysis_capture_models.md`) are not present on disk as of 2026-07-20.
 
 ---
 
 ## 8. Current canonical datasets & status
+
+*(Corrected 2026-11-18. This section holds the June–July datasets of the initial campaigns, before the paper's cadence, the 1 % duty cycle and the FLoRa decoder fix. The final campaign's numbers come from `articol_2/date_ue.py` and `python3 ~/dev/scripturi/tools/articol_2/cifre.py` (`ARTICOL_2_HANDOFF.md` §3–4). Every attribution below of FLoRa's lower delivery **with coding** to downlink starvation is superseded by §7 caveat 6. The hold-out verdict is corrected in its own subsection.)*
 
 | Dataset | Path |
 |---|---|
@@ -337,16 +358,17 @@ See [`ADROPT_CHANGELOG.md`](ADROPT_CHANGELOG.md) for the dated timeline of what 
 | Dense1k analysis (ns-3) | `~/dev/rezultate/analize/ned_topology/dense1k_plots_ns3/` (dense1k), `holdout_plots_ns3/`, `dense1k_plots_ns3_rw/` |
 | Dense1k plots — cross-sim parity | filenames are 1:1 across sims (`dense1k_{der_comparison,sf_distribution,nbtrans_distribution,sf_vs_distance,adr_commands}.png` + `dense1k_summary.txt`); sim = directory (`_flora`/`_ns3`) |
 
-**Headline result — ADRopt+FEC DER<0.01 first-crossing SNR** (the paper's main metric):
+**Headline result — ADRopt+FEC DER<0.01 first-crossing SNR** (the paper's main metric), in dB. Corrected 2026-11-18: this table used to show only the June sweep, with 0–2 dB between the simulators.
 
-| GW | FLoRa | ns-3 | Paper |
-|---|---|---|---|
-| 1 | −18.0 | −18.0 | −21.5 |
-| 2 | −20.5 | −21.0 | −22.5 |
-| 4 | −20.5 | −22.5 | −24.0 |
-| 8 | −23.5 | −24.0 | −25.0 |
+| GW | ns-3, final | FLoRa, final | ns-3, June | FLoRa, June | Paper |
+|---|---|---|---|---|---|
+| 1 | −19.0 | −19.0 | −18.0 | −18.0 | −21.5 |
+| 2 | −21.0 | −20.5 | −21.0 | −20.5 | −22.5 |
+| 4 | −22.5 | −22.0 | −22.5 | −20.5 | −24.0 |
+| 8 | −24.0 | −23.5 | −24.0 | −23.5 | −25.0 |
 
-The two independent simulators agree within 0–2 dB (the core replication goal); both are ~2–3.5 dB more conservative than the paper — a shared modeling difference (FEC decoder strength / SNR estimate), not a sim-specific bug.
+- **Final** = the final campaign: paper cadence, 1 % duty cycle on every ED, ADRopt + budget, FLoRa decoder fixed (`cifre.py`). The two independent simulators agree within **0–0.5 dB** (the core replication goal) and sit **1–2.5 dB** above the paper's threshold (0.5–2 dB without the 1 % duty cycle). With coding for both methods, the standard reaches the same threshold or a 0.5–1 dB better one: ns-3 −19.5 / −22.0 / −23.5 / −24.5, FLoRa −19.5 / −20.5 / −22.0 / −23.5.
+- **June** = the two datasets in the table above: initial cadence, no 1 % budget in ADRopt, no ED duty cycle in FLoRa, and the FLoRa decoder limited to 32 sources. They agreed within 0–2 dB and were ~2–3.5 dB more conservative than the paper. That gap was then put down to a shared modeling difference (FEC decoder strength / SNR estimate), not a sim-specific bug.
 
 **Multi-ED scaling — flat.** After-FEC DER_err stays ~0 across nED 1..10 at both SNRs in both sims (10 co-located EDs at the realistic 300 s interval is far below saturation). FLoRa sits at a steady ~2% floor, ns-3 at ~0.06% mean — the same residual sim offset, no nED trend. Contention only appears at a much lower inter-packet interval (>duty cycle) or hundreds of EDs.
 
@@ -555,9 +577,23 @@ Inter-packet FEC has no production deployments (§9b), so the operator-relevant 
 
 **Energy frontier (FEC arms, ns-3 frame counts)** — ⚠️ superseded 2026-09-24 by the energy metric (§9g.2): measured in energy, η=2 alone is −29.6% vs TTN in ns-3 but +16.2% in FLoRa, so the "efficient ADRopt" reading is ns-3-only. Original note: η=2 alone is the *efficient* ADRopt — 233k frames (17% fewer than TTN's 280k) at 99.43% vs 99.54%. The NbFloor arms buy DER with airtime (nbeta/all 344k, 23% more than TTN); the nbfloor threshold is a direct energy↔reliability dial (t=0.20 → TTN-level airtime 281k at 99.27%).
 
-### Held-out validation study — 2026-07-23 (DONE — fixes GENERALIZE)
+### Held-out validation study — 2026-07-23 (DONE; verdict corrected 2026-11-18: the fixes generalise with coding only)
 
-**Result (both criteria pre-registered below PASS in both simulators).** Frozen fix parameters on the untuned topology (500 EDs, 2 km disc, seed 20260721):
+**Corrected 2026-11-18** (ADROPT_HISTORY S9 and 5.7, changelog 2026-09-25 … 28). This subsection used to declare both criteria passed and the overfitting objection closed. Two defects in these runs were found later:
+- the ns-3 arms used the old fallback, which raised power to 14 dBm (§9g.3);
+- the FLoRa runs never sent an NbTrans repetition, because our ED duty cycle dropped them (fixed 2026-09-28).
+
+Rerun with the faithful fallback in ns-3 and with repetitions in FLoRa (`flora_2809/verificare/`), ns-3 / FLoRa:
+- **(a)** η + t vs stock ADRopt: with FEC +12.10 / +4.06 pp, it holds. **Without FEC −6.89 / −1.53 pp, so it fails in both.**
+- **(b)** η + t vs ADR-TTN without FEC: +2.25 / +3.11 pp, it holds.
+
+So the fixes generalise with coding only, and the PASS of (a) below is withdrawn. The final campaign gives the same picture (EU conditions, η = 8, `cifre.py`):
+- margin + threshold over ADRopt + budget: +7.39 / +1.94 pp with coding, −4.28 / −3.81 pp without (the margin adds collisions);
+- ADRopt + budget + margin + threshold stays above the standard without coding: +4.84 / +3.17 pp.
+
+The table and the "Nuance" paragraph below are the original July values. Their FLoRa coded numbers also carry the decoder bug (§7 caveat 6).
+
+**Result as recorded on 2026-07-23 (both criteria pre-registered below PASS in both simulators).** Frozen fix parameters on the untuned topology (500 EDs, 2 km disc, seed 20260721):
 
 | arm | FLoRa FEC-on | FLoRa no-FEC | ns-3 FEC-on | ns-3 no-FEC |
 |---|---|---|---|---|
@@ -569,7 +605,7 @@ Inter-packet FEC has no production deployments (§9b), so the operator-relevant 
 - **(a) nbeta ≥ stock, clear margin, both modes — PASS both sims:** FLoRa +4.6/+4.6, ns-3 +13.3/+3.4.
 - **(b) no-FEC nbeta > adrttn — PASS both sims:** FLoRa +4.0, ns-3 **+12.6** (larger than dense1k's +9.9). **The headline no-FEC claim generalises to a topology never tuned on.**
 
-**The overfitting objection is closed.** Parameters chosen on 1000 EDs/1 km hold unchanged on 500 EDs/2 km with an independent seed and ~2× longer median links.
+**The overfitting objection is closed.** Parameters chosen on 1000 EDs/1 km hold unchanged on 500 EDs/2 km with an independent seed and ~2× longer median links. *(Withdrawn 2026-11-18 for the configuration without coding, where the margin and threshold lower delivery on this topology; see the correction at the top of this subsection.)*
 
 **Nuance (report it — it strengthens the story):** with **FEC on**, the sims disagree on nbeta-vs-ADR-TTN — ns-3 nbeta wins (80.8 vs 74.3), FLoRa nbeta loses (56.8 vs 60.6). This is the **downlink-starvation mechanism** (§7 caveat 6), not a contradiction: on the sparser/farther topology nbeta needs more SF-raising commands, FLoRa's shared-channel downlink can't deliver them all, ADR-TTN's do-less strategy wins there; ns-3's clean RX2 lets nbeta's decisions through. The **full `all` stack beats ADR-TTN in both sims and both modes** (FLoRa 64.4 > 60.6) — on longer links, power control now *helps* (more TP headroom; 500 EDs less downlink-saturated than 1000), the opposite of dense1k's FLoRa result and consistent with "power helps when the downlink can afford it." Runs: FLoRa `saved_dense1k/holdout_*`; ns-3 `run_holdout_20260723_013222/`. Absolute DER is lower than dense1k (2 km disc → farther devices, worse links); relative orderings are what the criterion tests, and they hold.
 
@@ -674,6 +710,12 @@ cd ~/dev/ns3/ns-3-dev && bash scratch/adropt/run_dense1k_sweep.sh
 > counterproductive vs ADR-TTN's do-nothing strategy. See §8 dense1k
 > results for full analysis.
 >
+> *(Corrected 2026-11-18: both FLoRa results above are coded runs made with
+> our FEC decoder limited to 32 sources. The "downlink starvation" reading
+> of FLoRa's smaller gain is superseded by §7 caveat 6: the coded gap came
+> mostly from the decoder. In the final campaign, with the decoder fixed,
+> η = 8 adds +1.91 / +0.19 pp with coding in the dense cell, ns-3 / FLoRa.)*
+>
 > **Where each fix parameter's value comes from (audited 2026-08-24).** The three corrections are *not* in the same evidential category, and one document previously said they were. Verified against the code, every scenario ini, the UTCN report and article 2:
 >
 > | Symbol | What it is | How the value was chosen | Status |
@@ -685,7 +727,7 @@ cd ~/dev/ns3/ns-3-dev && bash scratch/adropt/run_dense1k_sweep.sh
 >
 > **N = 2** is `std::min<uint8_t>(2, m_maxNbTrans)` at `adr-opt-component.cc:340` (FLoRa `NetworkServerApp.cc:984`). It is a floor: the loop runs from it up to `maxNbTrans`, so the cost function can still choose 3, and does for ~2% of EDs. Two is simply the smallest value at which temporal diversity exists. Report §4.2 already documents that the two implementations are written differently — ns-3 starts from the literal 1, FLoRa from `adrOptMinNbTrans` — and that they coincide for every campaign configuration.
 >
-> **The `[0, 12] dB` clamp IS documented** — in UTCN report §4.2 and article 2 §IV, not in these two files, which is why an earlier pass of this note wrongly called it underived. The recorded rationale: the **lower** bound stops the margin turning negative, i.e. adding optimism instead of removing it; the **upper** bound is anti-windup for losses that do not come from the radio link — the downlink-starvation case (§7 caveat 6) — where no margin can help and an unbounded one would grow forever to no effect. The number itself: *„Cei 12 dB corespund rezervei de putere disponibile în scenariile noastre”* — the TX-power span of our scenarios, **14 − 2 = 12 dB**. A margin exceeding the total power the algorithm could ever deploy is not actionable. ⚠️ **Note the coupling:** that rationale is tied to the *scenario's* TP range, but 12.0 is **hardcoded** in both simulators. Under a different power range (a 0 dBm floor, or EU868's 16 dBm ceiling) the stated justification implies a different bound. Either make it a parameter or state in the report that the value is scenario-specific.
+> **The `[0, 12] dB` clamp IS documented** — in UTCN report §4.2 and article 2 §VII, eq. (5) (§IV in the article's numbering when this note was written; the 12 dB sentence quoted below is the report's), not in these two files, which is why an earlier pass of this note wrongly called it underived. The recorded rationale: the **lower** bound stops the margin turning negative, i.e. adding optimism instead of removing it; the **upper** bound is anti-windup for losses that do not come from the radio link — the downlink-starvation case (§7 caveat 6) — where no margin can help and an unbounded one would grow forever to no effect. The number itself: *„Cei 12 dB corespund rezervei de putere disponibile în scenariile noastre”* — the TX-power span of our scenarios, **14 − 2 = 12 dB**. A margin exceeding the total power the algorithm could ever deploy is not actionable. ⚠️ **Note the coupling:** that rationale is tied to the *scenario's* TP range, but 12.0 is **hardcoded** in both simulators. Under a different power range (a 0 dBm floor, or EU868's 16 dBm ceiling) the stated justification implies a different bound. Either make it a parameter or state in the report that the value is scenario-specific.
 >
 > **~~η = 2 is the real gap.~~ CORRECTED 2026-09-15 — this paragraph was stale for two and a half
 > weeks.** The sweep exists: `run_nofec_sweep.sh` carries arms `eta0.5 … eta16` and they were run
@@ -1073,7 +1115,9 @@ Reproduce with `~/dev/scripturi/istoric/fit_r40.sh` and `~/dev/scripturi/istoric
    never been measured at R = 20.
 
 2. **THE RULE — SCOPE CORRECTED 2026-09-15, READ THIS FIRST.** What follows was measured at
-   `simTime = 260,000 s`. **It does not transfer to the 65,000 s scenarios the article reports**,
+   `simTime = 150,000 s` (corrected 2026-11-18: this said 260,000 s, which is the duration of the
+   separate `--derSeriesFile` run of §9f; every `run_fec_t_sweep_*` summary has `simTime_s = 150000`,
+   123 runs at 1000 EDs, ADROPT_HISTORY 3.4). **It does not transfer to the 65,000 s scenarios the article reports**,
    and the transfer was tested rather than assumed (see §9f). At the article's operating point
    `t = 0.49` *loses* delivery: −0.647 pp at 6.20 σ (isolated floor), −0.199 pp at 2.87 σ (margin
    + floor), −0.287 pp at 7.94 σ (all corrections), while saving 32–36 % of frames. The cause is
@@ -1243,11 +1287,15 @@ makes ΔSNR_SF = 2.5 dB usable in the η derivation.
 **Row 1 needed the deduplication checked, and it is the load-bearing formula.** The write-ups state
 `p̂ = k/(R+k)`, which requires `received` to equal the window length R exactly. The code computes
 `received = unique.size()`, so this only holds if the window never contains a repeated counter —
-and NbTrans repetitions *reuse the same counter*. Both simulators deduplicate before the window:
+and NbTrans repetitions *repeat a counter*. In FLoRa a repetition keeps its own packet's sequence number.
+In ns-3 it carries the **next** packet's FCnt: upstream v0.3.5 `DoSend` re-stamps a retransmission after
+incrementing the counter (corrected 2026-11-17; this paragraph used to say both reuse the same counter;
+`AUDIT_MODIFICARI.md` 2.1, C3). Both simulators deduplicate before the window:
 
 - ns-3 — `end-device-status.cc:282`: on an FCnt match, `InsertReceivedPacket` adds the gateway to
   the existing entry's `gwList` instead of appending a new entry. So the list holds one entry per
-  distinct FCnt, and the `std::set unique` inside `GetCurrentPer` is belt-and-braces.
+  distinct FCnt, and the `std::set unique` inside `GetCurrentPer` is belt-and-braces. The repetitions
+  of packet k land in packet k+1's entry.
 - FLoRa — `isPacketProcessed` (:313) rejects any frame whose sequence number is ≤ the per-node
   watermark, and `updateKnownNodes` (which pushes to `adroptSeqWindow`) runs only for accepted
   frames. The code comment records that the earlier strict `>` counted every repetition as new and
@@ -1271,13 +1319,14 @@ grep. (ns-3's 0.1 clamp is a no-op in every campaign, since the scenarios pass 0
 |---|---|---|---|
 | D1 | `k_t = ⌊R·t/(1−t)⌋ + 1` | inverting row 1 against row 8 | exact algebra |
 | D2 | `k_P = ⌊R·PERmax/(1−PERmax)⌋ + 1` | inverting row 1 against row 7 | exact algebra |
-| D3 | `r = 10^(−ΔTP/10)` | row 10 linearised for γ≪1, into row 14 | approximation, valid where the guard fires |
-| D4 | `η < ΔSNR_SF/(R·ē)` | row 6 + row 9 + the R-frame dead time | order of magnitude; **swept in both regimes 2026-09-15**. Peak η = 1 without FEC, η = 2 with; degradation significant from η = 8 in both. The predicted widening of the tolerable band under FEC is confirmed (η = 4 goes 3.1 σ → 1.1 σ) but it does **not** extend past 8, as had been predicted |
+| D3 | `r = 10^(−ΔTP/10)` | row 10 linearised for γ≪1, into row 14 | approximation, valid where the guard fires. **Dropped 2026-10-06** (corrected here 2026-11-18): it assumes one-step power cuts, but at (SF7, 1) both ports jump to the lowest feasible power (ns-3 P6: 32 % of the cuts are one step, 15 % are 12 dB); r = 0.3 is an empirical choice |
+| D4 | `η < ΔSNR_SF/(R·ē)` | row 6 + row 9 + the R-frame dead time | order of magnitude; **swept in ns-3 in both regimes** (no FEC 2026-08-27, FEC 2026-09-15). Peak η = 1 without FEC, η = 2 with; lower from η = 8 in both — with FEC by only 0.19 pp (99.43 → 99.24 %, still +0.98 pp over η = 0), the same numbers §9e C calls a plateau. The predicted widening of the tolerable band under FEC is confirmed (η = 4 goes 3.1 σ → 1.1 σ) but it does **not** extend past 8, as had been predicted. FLoRa with FEC rose to η = 16. Final campaign: §9e C (corrected 2026-11-18: this row said "in both" without naming the simulator or the size of the decline) |
 
 D1 and D2 are verified against every deployed arm label (§9c step A.1). **Both D3 and D4 are now
 partly measured** (status as of 2026-09-15): D3's guard is swept at three values of `r` (§9e D)
 but its ΔTP scaling is not; D4's bound of 6.25 is corroborated by the no-FEC η sweep, where
-degradation becomes significant at η = 8 (2.57 σ), but the sweep with FEC is missing. What
+degradation becomes significant at η = 8 (2.57 σ), but the sweep with FEC is missing (it ran
+later: ns-3 2026-09-15, FLoRa 2026-09-26, final campaign 2026-10-03; §9e C, corrected 2026-11-18). What
 follows was written before either was checked and is corrected there: D3 and D4 were called untested
 by measurement.
 
@@ -1288,7 +1337,7 @@ by measurement.
 | R1 | `t < PERmax` as an *optimality* bound | **REFUTED** 2026-09-04 — it bounds exclusivity only |
 | R2 | `k_opt = k_P − 1` | **REFUTED** — k = 18 beat k = 17 at R = 40 |
 | E1 | `frames(k) = a + b·e^(−ck)` | empirical; asymptote validated at 0.27 σ (R=20) and 0.95 σ (R=40), and out-of-sample to 1.28 % |
-| E2 | `p̂_opt ≈ 0.47–0.50` | empirical; replicated at two window lengths **at simTime 260,000 s only** — transfer to 65,000 s tested 2026-09-15 and **refuted** (§9f). `t` trades convergence speed against steady-state cost; no single optimum |
+| E2 | `p̂_opt ≈ 0.47–0.50` | empirical; replicated at two window lengths **at simTime 150,000 s only** (corrected 2026-11-18; this said 260,000 s) — transfer to 65,000 s tested 2026-09-15 and **refuted** (§9f). `t` trades convergence speed against steady-state cost; no single optimum |
 
 **Bottom line for a reviewer:** nothing in the write-ups invents mathematics the implementation
 does not have. Fourteen formulas are transcription with line citations; four are labelled
@@ -1382,10 +1431,10 @@ Q3 is D1/D2 of §9d, stated once for any threshold instead of twice for `t` and 
 | `PERmax` | `PERmax` = 0.3 | = the loss fraction the FEC layer reconstructs (paper §IV) | **SPEC** | FEC on. With FEC off the paper specifies nothing; campaigns set 0.01 to match FLoRa |
 | `MaxNbTrans` | = 3 | LoRaWAN `NbTrans` field range used by the paper | **SPEC** | — |
 | `ΔTP` | `TxPowerStepDbm` = 2 dB | radio's power-control granularity | **SPEC** | — |
-| `t` | `NbTransFloorPer` = 1.0 (off) | `t ∈ [0.47, 0.50]`, equivalently `k_opt ≈ 0.88R … R` via Q2 | **EMPIRICAL** (E2) | FEC on, dense1k, 114 runs, R ∈ {20,40}, one topology |
+| `t` | `NbTransFloorPer` = 1.0 (off) | `t ∈ [0.47, 0.50]`, equivalently `k_opt ≈ 0.88R … R` via Q2 | **EMPIRICAL** (E2) | FEC on, dense1k, 123 runs at 150,000 s (corrected 2026-11-18; this said 114 runs), R ∈ {20,40}, one topology. Does not transfer to the 65,000 s scenarios the article reports (§9f, 2026-09-15); the documents keep t = 0.05 |
 | `t`, realizable form | — | having picked `k_opt`, any `t ∈ [ (k_opt−1)/(R+k_opt−1), k_opt/(R+k_opt) )` selects it | **EXACT** (from Q3) | — |
-| `r` | `TxPowerPerRatio` = 1.0 (off) | `r = 10^(−ΔTP/10)` → **0.631** at ΔTP = 2 dB | **APPROX** (D3) | linear-FER regime, γ ≪ 1. The guard **is** measured (r ∈ {0.3, 0.5, 0.7}, both simulators); the ΔTP scaling was tested in ns-3 only (2026-09-15: direction confirmed, 1.24/1.41 σ). The boundary does **not** reproduce: FLoRa at 2 dB degrades already between r = 0.3 and 0.5 (16.7 σ), below 0.631 |
-| `η` | `AdaptiveMarginEta` = 0.0 (off) | fixed point is η-independent (see C); stability gives `η < ΔSNR_SF/(R·ē)` → **η < 6.3** at ΔSNR_SF = 2.5 dB, R = 20, ē ≈ 0.02 | **CONJECTURE** (D4) | order of magnitude; η = 2 is the only value A/B-validated, under shadowing without FEC |
+| `r` | `TxPowerPerRatio` = 1.0 (off) | **r = 0.3**, picked from the sweep r ∈ {0.3, 0.5, 0.7}. The formula `r = 10^(−ΔTP/10)` → 0.631 at ΔTP = 2 dB (D3) was **dropped on 2026-10-06** | **EMPIRICAL** | corrected 2026-11-18: this row gave D3 as the selection formula, tagged APPROX. D3 assumes one-step power cuts; at (SF7, 1) both ports jump to the lowest feasible power (ns-3 P6: 32 % of the cuts are one step, 15 % are 12 dB). Measured: the guard in both simulators; the ΔTP scaling in ns-3 only (2026-09-15: direction confirmed, 1.24/1.41 σ); FLoRa at 2 dB degrades already between r = 0.3 and 0.5 (16.7 σ), below 0.631 |
+| `η` | `AdaptiveMarginEta` = 0.0 (off) | fixed point is η-independent (see C); stability gives `η < ΔSNR_SF/(R·ē)` → **η < 6.3** at ΔSNR_SF = 2.5 dB, R = 20, ē ≈ 0.02 | **CONJECTURE** (D4) | order of magnitude. Swept since: ns-3 without FEC (2026-08-27) and with FEC (2026-09-15), FLoRa with FEC (2026-09-26), and in the final campaign at 500 EDs, η ∈ {2, 8, 16, 32}. **η = 8** is the only value positive and significant in both simulators, with and without FEC, and the documents use it (C). Corrected 2026-11-18: this cell said η = 2 was the only value A/B-validated |
 
 ### C. Why η's selection formula is a bound and not a value — this is a real result, not a gap
 
@@ -1416,7 +1465,26 @@ no-FEC sweep of 2026-08-27 (η ∈ {0, 0.5, 1, 2, 4, 8, 16}) peaks at η = 1, is
 +5% → +119%), no sign of instability. The reversal D4 predicts is not observed in delivery; the shape of
 the curve is simulator-dependent, so η = 2 is a choice, not an optimum.
 
+**The final campaign changes this (corrected 2026-11-18; until now this section stopped at the initial
+campaigns).** Paper cadence, EU conditions, 500 EDs, FLoRa decoder fixed; ns-3 / FLoRa, against η = 0
+(ADROPT_HISTORY S13 and S17, `ARTICOL_2_HANDOFF.md` §4):
+- **with FEC the curve rises in both:** η = 8 +0.97 / +0.26 pp, η = 16 +1.30 / +0.31, η = 32 +1.62 /
+  +0.41. Its shape now reproduces. The ns-3 coded arms at η = 16 / 32 still use the old fallback,
+  which the documents declare;
+- **without FEC it peaks at η = 8** (+4.14 / +0.91 pp), is not significant at 16 in either, and turns
+  into a loss at η = 32 (−6.18 / −5.21). So the reversal D4 predicts does appear, without coding only.
+
+η = 8 is the only value positive and significant in both simulators with and without FEC, and the
+documents use it. Still a choice, not an optimum. The ns-3 decline at η = 8 in the initial FEC sweep
+(§9d C, D4) is the 0.19 pp span this section calls a plateau: same numbers, two readings.
+
 ### D. Derivation of r (D3), in full, because it was previously one line
+
+**Dropped on 2026-10-06; marked here on 2026-11-18** (header note of 2026-10-05, evening). The
+derivation assumes a power cut of exactly one step ΔTP. At (SF7, NbTrans = 1) both ports jump straight
+to the lowest feasible power: in ns-3 P6, 32 % of the cuts are one step and 15 % are 12 dB. So
+`r = 10^(−ΔTP/10)` does not describe the cut the guard actually sees, and r = 0.3 is an empirical
+choice. What follows is kept for the record.
 
 The guard (A-14) blocks a power cut when the cut would push predicted PER past the target. Write
 the current per-frame error as γ. For γ ≪ 1 the Rayleigh FER (A-10) linearises:
@@ -1493,7 +1561,7 @@ Two parameters have selection formulas that are measured intervals rather than d
 objective. `t` sits at the edge of a feasible region (delivery flat to 0.70 ANOVA p-value, then a
 cliff), and edges are located by bracketing, not by differentiation; `η` sits on a fixed point that
 does not depend on it. **A closed form exists wherever the mechanism is deterministic algebra
-(Q1–Q3, r) and does not exist wherever the answer is set by a population response measured through
+(Q1–Q3; r was listed here until its derivation was dropped on 2026-10-06, corrected 2026-11-18) and does not exist wherever the answer is set by a population response measured through
 noise (t) or by a channel property (η).** Attempting a closed form in the second class is how
 §9c's `t < PERmax` came to be refuted twice.
 
@@ -1536,7 +1604,16 @@ Recorded because the correct mechanism is only visible once this is cleared away
 **The real mechanism is the window `k_t … k_P`, and it is gated by `PERmax`.** The floor raises the
 search's lower bound only between `k_t` (first index above the threshold) and `k_P` (index at which
 `perTarget` itself tightens). Past `k_P`, the target demands a lower predicted error anyway and
-drives redundancy on its own, so the floor adds nothing.
+drives redundancy on its own. Whether the floor still adds something there depends on how that
+tightening is met:
+- without FEC (PERmax 0.01) the target already pushes NbTrans to ~2.5, above the floor, so the floor
+  adds nothing;
+- with FEC the target can be met by raising SF instead, and the floor keeps contributing. At R = 40
+  (§9c *Result*), thresholds that engage only at or past `k_P = 18` still beat the floor-off arm:
+  k = 35 by +0.65 pp at 8.8 σ.
+
+*(Corrected 2026-11-18: this paragraph used to say that past `k_P` the floor adds nothing in
+general, which §9c's R = 40 data refute.)*
 
 | | `PERmax` | `k_P` | window | NbTrans @ t=0.05 | @ t=0.49 | Δ |
 |---|---|---|---|---|---|---|
@@ -1558,7 +1635,7 @@ in incomplete windows. **That last link is a hypothesis consistent with the data
 it needs the FEC window varied.
 
 **The conclusion is one of scope, not a value.** `t` matters only where `k_t … k_P` is non-empty,
-i.e. only with inter-packet FEC — which §VI of the article argues has no commercial
+i.e. only with inter-packet FEC — which article 2 (§VII since 2026-10-29) argues has no commercial
 implementations. In the practically relevant configuration the choice changes nothing measurable.
 Every reversal in this parameter's history is explained retrospectively by the same thing: each
 campaign measured the FEC regime and stated the result without that condition.
@@ -1591,8 +1668,10 @@ NbTrans > 1, which is exactly where the thresholds differ.
    that document reports.** This test cost one hour. Run before publication it would have
    prevented the whole sequence.
 2. **A claim carries its scope clause or it is not stated.** Not `p̂_opt ≈ 0.5` but
-   `p̂_opt ≈ 0.5 for cumulative delivery over 260,000 s runs, FEC on, η disabled`. Written that
-   way, round 4 is a predictable extension rather than a refutation.
+   `p̂_opt ≈ 0.5 for cumulative delivery over 150,000 s runs, FEC on, η disabled`. Written that
+   way, round 4 is a predictable extension rather than a refutation. *(Corrected 2026-11-18: the
+   example said 260,000 s. The threshold campaign ran 150,000 s; only the `--derSeriesFile` run below
+   ran 260,000 s.)*
 
 **Answered, and the question dissolved.** The `--derSeriesFile` run (4 arms × 3 reps at
 260,000 s) showed the `der_bin` curves **never** converge, which killed the run-length framing
@@ -1608,7 +1687,7 @@ fourfold reduction in window size. **No third explanation is offered here** — 
 proposed and refuted, each at the cost of a campaign, and the measured facts stand without one.
 
 **What remains open on `t`:** nothing that changes a recommendation. The parameter is inert in
-the no-FEC configuration, which §VI argues is the practically relevant one, and the FEC regime
+the no-FEC configuration, which article 2 (§VII since 2026-10-29) argues is the practically relevant one, and the FEC regime
 is characterised at two durations and two window lengths.
 
 ---
@@ -1660,9 +1739,17 @@ backoff), 97% of TX energy. Fixed as the option `FallbackKeepTxPower` (default o
 | **hold-out, margin+threshold, no FEC** | 69.06% | **58.74%** | **−10.32 pp (21 σ)**, 64% of devices stuck at SF12/NbTrans 3 at 2 dBm |
 | hold-out, margin+threshold, FEC | 80.79% | 79.63% | −1.16 (2.1 σ) |
 
-FLoRa has **no** LoRaWAN device-side ADR backoff (only the `ADRACKReq` field) and its fallback never raised a
-device to 14 dBm, so the ratchet is ns-3-only and the FLoRa fallback was left unchanged. Documents now use the
-faithful fallback for ns-3 arms without power control. Lesson: agreement between simulators cannot see a bug in
+**Corrected 2026-11-17** (`AUDIT_MODIFICARI.md` 1.3 point 7 and 1.4 A2). This paragraph used to say that FLoRa
+has no device-side ADR backoff and that its fallback never raised a device to 14 dBm. Both claims are wrong in
+general:
+- FLoRa has a backoff (`SimpleLoRaApp`): ADRACKReq after 64 uplinks without a downlink, then SF + 1 after
+  64 + 32, never TP. The constants are the same in FLoRa 1.3.2 and AFLoRa (D8).
+- Its ADRopt fallback also sets 14 dBm whenever `adrOptEnablePowerControl = true`, the NED default. It keeps the
+  current power only with `false`, which every non-power FLoRa arm of the final campaign sets.
+
+So the ratchet sits in the shared algorithm, and each port has its own switch: ns-3 `FallbackKeepTxPower`,
+FLoRa `adrOptEnablePowerControl`. The FLoRa code was left unchanged. Documents now use the faithful fallback for
+ns-3 arms without power control. Lesson: agreement between simulators cannot see a bug in
 code written for both — the energy measurement found it.
 
 ### 9g.4 The guard is inert whenever t < r·PERmax
@@ -1703,6 +1790,22 @@ dense FEC ~1.3–1.9 h per run, dense no-FEC ~2.8 h per run (3 parallel), hold-o
 | η curve over [0.5, 16], FEC | flat | rising (+5.50 at 16) | simulator |
 | power control, hold-out, FEC | −1.95 | +7.74 | simulator (likely device backoff) |
 | corrected vs standard, dense, FEC | +0.19 | −0.49 | simulator (FLoRa downlink) |
+
+**Superseded; corrected 2026-11-18.** This is the scorecard of the initial campaigns as of 2026-09-27:
+initial cadence, the FLoRa decoder limited to 32 sources, and FLoRa hold-out runs without NbTrans
+repetitions. The current one is article 2's Table III: the final campaign, where 15 effects reproduce
+and 7 do not (`ARTICOL_2_HANDOFF.md` §4, `cifre.py`). Three rows changed verdict:
+- **power control, hold-out, FEC:** the FLoRa +7.74 came from the runs without repetitions. The
+  2026-09-28 rerun gave −1.95 / +1.63. In the final campaign (paper power rule, after margin + threshold)
+  it is +1.21 / −1.68, not significant in either. The device-backoff explanation was never verified.
+- **η curve with FEC:** in the final campaign (500 EDs) it rises in both, +1.62 / +0.41 pp at η = 32
+  (§9e C).
+- **corrected vs standard, dense, FEC:** final campaign −0.46 / +0.30 pp (98.12 vs 98.58 %; 99.71 vs
+  99.41 %), opposite signs and both small. The FLoRa −0.49 here came mostly from the decoder bug, not
+  from the downlink (§7 caveat 6).
+
+The margin without FEC still does not reproduce in the dense cell (final campaign, η = 8: +3.02 / +0.23
+pp).
 
 ns-3 PERmax sweep (faithful fallback): threshold effect +0.14 / +0.20 / +0.35 / +1.36 / +5.05 pp at PERmax
 0.01 / 0.03 / 0.05 / 0.10 / 0.25 — monotone in the window width, as `[k_t, k_P)` predicts.
@@ -1775,21 +1878,25 @@ result, is physically real, and its scenario + metrics already exist.
 
 ## 11. Deliverables (documents) — 2026-08-24
 
-The first four are generated by scripts, so they can be rebuilt after any data change.
-Rebuild = run the builder; do not hand-edit those .docx files, because the next rebuild
-overwrites them. **The presentation is the exception** and the rule inverts for it — it has no
-builder, so it is edited in place and a hand edit is the only edit there is.
+*(Corrected 2026-11-18. The table below was a snapshot of 2026-08-24 and is now brought up to date;
+for article 2 and its deck the current source is `ARTICOL_2_HANDOFF.md` §1–2. This paragraph used to
+say that the presentation had no builder and was edited by hand.)*
+
+All of them are generated by scripts, the presentation included (`build_prez_ro.js`, then
+`build_prez_en.py`), so they can be rebuilt after any data change. Rebuild = run the builder; do not
+hand-edit the .docx / .pptx files, because the next rebuild overwrites them. The user regenerates them
+(commands in `ARTICOL_2_HANDOFF.md` §2).
 
 | Document | Fisier | Builder | Continut |
 |---|---|---|---|
-| Articol 2 (RO, IEEE) | **articol_2/**Articol2_ADRopt_IEEE_RO.docx | **articol_2/**build_article2_ieee.py | 6.853 cuvinte, 12 figuri, 1 tabel, 14 referințe (câmpuri Word); rebuild 2026-09-27 cu bilanțul ns-3/FLoRa |
-| Articol 2 (EN, IEEE) | **articol_2/**Articol2_ADRopt_IEEE_EN.docx | **articol_2/**build_article2_ieee_en.py | 7.255 cuvinte, aceeași structură |
-| Abstract SIITME 2026 (EN) | **articol_2/**I_O_Puiu_Abstract_SIITME2026_EN.docx | **articol_2/**build_siitme_abstract.py | 2 pagini, Summary 234 cuvinte, 2 figuri; rebuild 2026-09-27 |
-| Raport tehnic (RO, UTCN) | RAPORT_ADRopt_UTCN.docx | build_raport_utcn.py | 19.042 cuvinte, 22 figuri, 25 tabele; subcapitolele 5.10–5.12 și 6.8 noi (2026-09-27) |
-| Catalog scenarii | SCENARIOS_CATALOG.md | manual + SCENARIOS_CATALOG_figs/ | toate scenariile: scop / de ce / rezultat / figura. **§14 adăugat 2026-09-04** (campania pe prag, 114 rulări) |
-| Derivarea corecțiilor (RO) | Derivarea_corectiilor_ADRopt.docx | build_derivare.js (`npm i docx`) | 17 pagini: notație, derivări pas cu pas, exemple numerice, **auditul cod↔matematică** |
-| Prezentare susținere (RO) | **articol_2/prezentare/**Prezentare_ADRopt_RO.pptx | **articol_2/prezentare/**build_prez_ro.js (pptxgenjs) | 19 slide-uri + note de prezentator, 16:9; slide 15 nou: criteriul aplicat |
-| Prezentare susținere (EN) | **articol_2/prezentare/**Prezentare_ADRopt_EN.pptx | **articol_2/prezentare/**build_prez_en.py | derivată din cea RO prin dicționar; 0 fragmente netraduse, 10 figuri înlocuite |
+| Articol 2 (RO, IEEE) | **articol_2/**Articol2_ADRopt_IEEE_RO.docx | **articol_2/**build_article2_ieee.py | 13 pagini, 12.084 de cuvinte, 12 figuri, 3 tabele, 30 de referințe (surse Word); refăcut de utilizator pe 2026-11-16 |
+| Articol 2 (EN, IEEE) | **articol_2/**Articol2_ADRopt_IEEE_EN.docx | **articol_2/**build_article2_ieee_en.py | 13 pagini, 12.340 de cuvinte, aceeași structură |
+| Abstract SIITME 2026 (EN) | **articol_2/**I_O_Puiu_Abstract_SIITME2026_EN.docx | **articol_2/**build_siitme_abstract.py | 2 pagini, 2 figuri; refăcut pe 2026-11-16; nu e stabilit dacă se mai folosește |
+| Raport tehnic (RO, UTCN) | **documente/**RAPORT_ADRopt_UTCN.docx | **documente/**build_raport_utcn.py | ~90 de pagini; subcapitolul 6.12 nou din 2026-10-24; refăcut pe 2026-11-17, cu corecturile auditului |
+| Catalog scenarii | **documente/**SCENARIOS_CATALOG.md | manual + SCENARIOS_CATALOG_figs/ | toate scenariile: scop / de ce / rezultat / figura. **§14 adăugat 2026-09-04** (campania pe prag; catalogul scrie 114 rulări, pe disc sunt 123, la 150.000 s) |
+| Derivarea corecțiilor (RO) | **documente/**Derivarea_corectiilor_ADRopt.docx | **documente/**build_derivare.js (`npm i docx`) | 17 pagini: notație, derivări pas cu pas, exemple numerice, **auditul cod↔matematică**; versiunea din august, cu nota din 2026-10-24 (valorile FLoRa cu codare sunt din campaniile inițiale); refăcută pe 2026-11-17 |
+| Prezentare susținere (RO) | **articol_2/prezentare/**Prezentare_ADRopt_RO.pptx | **articol_2/prezentare/**build_prez_ro.js (pptxgenjs) | 21 de slide-uri + note de prezentator, 16:9; la zi din 2026-10-24 |
+| Prezentare susținere (EN) | **articol_2/prezentare/**Prezentare_ADRopt_EN.pptx | **articol_2/prezentare/**build_prez_en.py | 21 de slide-uri, derivată din cea RO prin dicționarul `TR`, cu figurile EN găsite după SHA-256; raportul de fragmente netraduse trebuie să fie 0 |
 
 **Ediții în engleză (2026-09-12).** Articolul și prezentarea au acum variante EN, ambele
 **generate**, nu întreținute manual în paralel:
@@ -1828,10 +1935,9 @@ identică la nivel de octeți cu un fișier din setul RO, deci e găsită după 
 înlocuită cu omonimul din setul EN. O imagine care încetează să se potrivească (redimensionată
 sau recomprimată la inserare) e **raportată**, nu lăsată tacit în română.
 
-⚠️ **`fig8_downlink_starvation.png` nu are generator** nicăieri în proiect — e doar referită de
-articol și de raport. Setul EN poartă originalul românesc, copiat de `build_figs_all.sh` și
-semnalat acolo. Pentru o ediție EN completă trebuie scris un generator, ceea ce cere identificarea
-sursei de date.
+**`fig8_downlink_starvation.png` are generator din 2026-10-05:** `articol_2/build_fig_bilant.py`, rulat
+de `build_figs_all.sh` (`both`), în română și în engleză. În articol e acum Fig. 12. Corectat
+2026-11-18; aici scria că figura nu are generator și că setul EN poartă originalul românesc.
 
 `figR1_paper_repro.png` și `figR2_sf_distribution.png` există numai în RO, corect: sunt folosite
 exclusiv de raportul UTCN, care nu are ediție engleză.
@@ -1875,15 +1981,17 @@ fiindcă `const FIG` încă indica `ARTICLE_A_figs`, folder dispărut la redenum
 `article1_rev1_figs/` **nu mai sunt în rădăcină** — au trecut în `articol_1/`, cu figurile
 redenumite `figuri/` și `figuri_en/` ca la articolul 2.
 
-**Editing the deck.** python-pptx, always against a `.pptx.bak` copy: clone an existing shape and
+**Editing the deck.** *(Corrected 2026-11-18: today the RO deck is changed in `build_prez_ro.js` and
+regenerated, and the EN deck is derived from it by `build_prez_en.py`, with new entries in `TR` for
+changed text; `ARTICOL_2_HANDOFF.md` §7. The hand-editing recipe below is kept for the record.)*
+python-pptx, always against a `.pptx.bak` copy: clone an existing shape and
 overwrite `run.text` rather than `text_frame.text` (which flattens the paragraph to one unstyled
 run), and give the clone a fresh `cNvPr/@id`. Saving re-zips the package — expect ~949 KB → ~619 KB
 with `ppt/media/` byte-identical; that is compression, not loss. There is no LibreOffice in this
 WSL, so render for QA through PowerPoint COM from PowerShell (`SaveAs(path, 32)`) and `pdftoppm`.
-Note text lives as literal `
-` inside a single `<a:t>`, so edit that element directly — the
+Note text lives as literal `\n` inside a single `<a:t>`, so edit that element directly — the
 python-pptx text setter rewrites the breaks as `<a:br/>`. The deck is mirrored to
-`D:_Work\School\Doctoratnul_3rticol_2\`; sync after every change.
+`D:\10_Work\School\Doctorat\anul_3\articol_2\`; sync after every change.
 
 **Layout inheritance (important).** The article and the abstract are built **on top of an existing
 .docx** — `Document(template)`, body stripped, styles kept — not styled by hand:
@@ -1937,6 +2045,7 @@ so the reviewers' own formatting, styles and bibliography survive.
 | Document | Fișier | Builder |
 |---|---|---|
 | Articol 1 rev1 (RO, IEEE) | `Pre-validare deterministă între simulatoare … - rev1.docx` | `build_article1_ro_rev1.py` |
+| Articol 1 camera-ready (EN, IEEE), versiunea trimisă | `Deterministic Cross-Simulator Pre-Validation for LoRaWAN ADR Benchmarking.docx` / `.pdf` | `build_article1_en.py` (pornește de la ieșirea RO). Corectat 2026-11-18: rândul lipsea. .docx-ul a fost editat de mână pe 2026-10-14 (ortografie americană, mulțumirile UTCN), deci generatorul e în urma lui |
 | Abstract SIITME rev1 (EN) | `I_O_Puiu_Abstract_SIITME2026_EN_rev1.docx` | `build_article1_abstract_rev1.py` |
 | Figuri articol (coloană) | `articol_1/figuri_rev1/` (+ `figuri_rev1/analizor/`) | `build_article1_ro_figs.py` |
 | Figuri abstract (lățime) | `~/dev/articol_1/figuri/` | `articol_1/build_article1_rev1_figs.py` |
@@ -1946,6 +2055,9 @@ so the reviewers' own formatting, styles and bibliography survive.
 EN *Deterministic Cross-Simulator Pre-Validation for LoRaWAN ADR Benchmarking*. Paper ID and
 authors unchanged. **The organisers still need to be told.** Size: 7 → 11 pages (12 tables,
 8 figures); the EN abstract 2 → 3 pages, since ten substantive additions do not fit in two.
+*(Corrected 2026-11-18: those were the sizes on 2026-08-24. The camera-ready is the English version,
+8 pages, the conference limit, with 27 references; the RO rev1 PDF has 9 pages (`pdfinfo`,
+2026-11-18). This document does not record whether the organisers were told about the new title.)*
 
 **Two errors in the *accepted* text were found while documenting the parameters** — both now
 corrected, and both worth remembering because they are the kind that survive review:

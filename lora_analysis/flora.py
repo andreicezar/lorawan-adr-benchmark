@@ -314,8 +314,12 @@ def energy_arms(roots):
 
 def tx_counts(path):
     """(transmisiile fizice Σ LoRaTransmissionCreated:count, pachetele aplicatiei Σ sentPackets,
-    NbTrans final mediu) pe dispozitivele rularii."""
-    tx = pk = 0.0
+    NbTrans final mediu, pachetele ajunse la MAC) pe dispozitivele rularii. Pachetele ajunse la MAC =
+    Σ queue outgoingPackets:count − Σ numDroppedDC (ies din coada NIC-ului si nu sunt aruncate de ciclul de
+    functionare); nan daca rularea n-are statisticile cozii. Diferenta fata de sentPackets e ce arunca coada de un
+    pachet cand ED-ul e ocupat (de ex. Garlisi ue la 8000 pe zi: 72-84 % la SF12)."""
+    tx = pk = iesite = dc = 0.0
+    are_coada = False
     nb = Counter()
     with open(path, errors="replace") as f:
         for line in f:
@@ -329,8 +333,14 @@ def tx_counts(path):
                 pk += float(v)
             elif name == "finalNbTrans":
                 nb[int(float(v))] += 1
+            elif name == "outgoingPackets:count" and p[1].endswith(".LoRaNic.queue"):
+                iesite += float(v)
+                are_coada = True
+            elif name == "numDroppedDC":
+                dc += float(v)
     n = sum(nb.values())
-    return tx, pk, (sum(k * c for k, c in nb.items()) / n if n else float("nan"))
+    return (tx, pk, (sum(k * c for k, c in nb.items()) / n if n else float("nan")),
+            (iesite - dc) if are_coada else float("nan"))
 
 
 # ------------------------------------------------------------------ baleiaje

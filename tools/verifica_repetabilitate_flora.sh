@@ -15,6 +15,7 @@
 # Folosire:  bash ~/dev/scripturi/tools/verifica_repetabilitate_flora.sh   (jurnal: redus/repetabilitate.log)
 #   DRY_RUN=1 ...   verifica intrarile, arata ce s-ar rula si iese
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 SIM=/home/andrei/dev/omnet/flora/simulations
 R=$SIM/redus
 OUT=$R/repetabilitate

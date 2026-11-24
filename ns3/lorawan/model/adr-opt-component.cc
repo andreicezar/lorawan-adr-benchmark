@@ -245,9 +245,9 @@ AdrOptComponent::OnReceivedPacket(Ptr<const Packet> packet,
         return;
     }
 
-    // Count unique uplinks for the decision period. This is called once per
-    // gateway copy and once per NbTrans repetition; all of them carry the same
-    // frame counter, so a frame is counted only when its FCnt is new.
+    // Count unique uplinks for the decision period: called once per GW copy and once per NbTrans
+    // repetition, counting a frame only when its FCnt is new. A repetition carries the NEXT
+    // packet's FCnt (C3, UPGRADE v0.3.7 in EndDeviceLorawanMac::DoSend): it can count as that one.
     Ptr<Packet> copy = packet->Copy();
     LorawanMacHeader mHdr;
     copy->RemoveHeader(mHdr);
@@ -366,7 +366,7 @@ AdrOptComponent::BeforeSendingReply(Ptr<EndDeviceStatus> status,
 void
 AdrOptComponent::AdrOptImplementation(Ptr<EndDeviceStatus> status, Decision* out)
 {
-    const EndDeviceStatus::ReceivedPacketList packetList = status->GetReceivedPacketList();
+    const EndDeviceStatus::ReceivedPacketList& packetList = status->GetReceivedPacketList();
     const double perCurrent = GetCurrentPer(packetList, m_historyRange);
 
     const LoraDeviceAddress addr = status->m_endDeviceAddress;

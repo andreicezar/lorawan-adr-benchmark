@@ -157,6 +157,9 @@ class BaseLoader:
         # Try with ED app module filter first
         sent = find_scalar_value(scalars, SCALAR_SENT_NAMES, r'\.loRaNodes\[.*\]\.app\[')
         if sent is None:
+            # FLoRa 0.8 / AFLoRa: the app is loRaNodes[i].SimpleLoRaApp
+            sent = find_scalar_value(scalars, SCALAR_SENT_NAMES, r'\.loRaNodes\[.*\]\.SimpleLoRaApp$')
+        if sent is None:
             # Try without module filter
             sent = find_scalar_value(scalars, SCALAR_SENT_NAMES)
         if sent is None:

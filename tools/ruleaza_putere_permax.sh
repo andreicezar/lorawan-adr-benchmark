@@ -24,6 +24,7 @@
 #   PARTI="putere" ...   numai partile date (implicit amandoua)
 #   DRY_RUN=1 ...        arata ce e complet si ce s-ar rula, apoi iese (fara compilare)
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 DEV=/home/andrei/dev
 NS=$DEV/ns3/ns-3-dev
 NR=$NS/results_redus

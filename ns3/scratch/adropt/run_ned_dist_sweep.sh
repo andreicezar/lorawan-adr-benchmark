@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")/../.."          # ns-3 root
 # =============================================================================
 # Multi-ED scaling sweep — REAL DISTANCE (drops fixed-SNR).
@@ -105,7 +106,8 @@ export LD_LIBRARY_PATH="$PWD/build/lib:$PWD/build/lib64:${LD_LIBRARY_PATH:-}"
 
 echo "Running ${TOTAL} sims (${NUM_JOBS} parallel)..."
 if command -v parallel &>/dev/null; then
-  cat "${JOB_LIST}" | parallel -j "${NUM_JOBS}" --colsep ' ' \
+  CRON_DIR=$(realpath -m "$RUN_DIR")   # cronometru: duratele langa rezultate
+  cat "${JOB_LIST}" | parallel --joblog "$(cron_joblog run_ned_dist_sweep)" -j "${NUM_JOBS}" --colsep ' ' \
     run_single_sim {1} {2} {3} {4} {5} {6} {7} {8} {9}
 else
   cat "${JOB_LIST}" | xargs -P "${NUM_JOBS}" -n 9 bash -c 'run_single_sim "$@"' _

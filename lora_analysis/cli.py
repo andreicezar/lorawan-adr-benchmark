@@ -16,7 +16,17 @@ fiecare scenariu); --sim flora citeste rezultatele FLoRa (implicit ns-3), cu ace
   putere     cum ajung dispozitivele la 14 dBm, din jurnalul edcfg (ns-3)
   campanii   aceleasi brate in doua campanii: livrare, energie, putere, identitate bit cu bit (ns-3)
   repetitii  repetitiile NbTrans chiar se transmit? transmisii fizice / pachete pe brat (FLoRa, .sca)
+  agricol    scenariul agricol din Yascaribay et al. 2022 (FLoRa, 5 x 5 km, 1-2 GW): --etapa calibrare |
+             validare, livrarea / energia / coliziunile fata de figurile articolului
+  downlink_diag  D9 si D5: drumul fiecarei comenzi ADR pana la ED si ce semnal ii ia locul, uplink-urile
+                 pierdute cat GW emite, din contoarele bibliotecii omnet/flora_diag
 Comparatiile celor doua simulatoare (sigma, verdictul: lora_analysis.stats):
+  citoni     desfasurarea reala Citoni et al. 2022 (Glasgow, 20 ED, 15 GW) in ns-3 si FLoRa fata de Tabelele I-II
+             si de simularea autorilor (Fig. 5): --etapa proba (verificari OK / ATENTIE) | complet
+  garlisi    contoarele de apa din Garlisi et al. 2021 (268 ED, 1 GW) in ns-3 si FLoRa fata de Fig. 9-b:
+             --etapa proba (verificari OK / ATENTIE) | lucrare (validarea) | ue (ADRopt fata de alocarea statica)
+  agricol_ns3  scenariul agricol in ns-3: --camp exporta campurile FLoRa ca topologii ns-3; --etapa proba |
+               validare compara livrarea ns-3 cu FLoRa (acelasi camp) si cu articolul, plus comenzile ADR
   pasi       lantul de corectii al ADRopt, pas cu pas (P2 / P3 / P5 / putere / PERmax)
   eta        baleiajul marjei eta: castigul fata de eta = 0
   prag       pragul SNR de livrare 0,99 (figura 2), referinta fata de rularea noua
@@ -25,6 +35,13 @@ Comparatiile celor doua simulatoare (sigma, verdictul: lora_analysis.stats):
   downlink   blocarea downlink-ului: SF final, livrare si comenzi pierdute, pe SF initial
   phy_compara    scenariile PHY, celula cu celula (DER, PLR, RSSI, SNR)
   phy_rezultate  distributia rezultatelor coliziunii / capturii, figurile pereche ale articolului 1
+  phy_straturi   scenariile PHY ale articolului 1 pe straturile FLoRa (1.3.2, AFLoRa, corectiile noastre),
+                 fata de articol si de ns-3 (tools/flora_straturi/analizeaza_articol1.sh)
+  adr_straturi   ADR intr-un scenariu simplu pe aceleasi straturi: SF-ul si puterea ED-urilor in timp,
+                 fata de regula serverului (tools/flora_straturi/ruleaza_adr.sh)
+Durate:
+  durate     duratele rularilor de dinainte de cronometru, din rezultate (FLoRa pe simulare, ns-3 pe rulare);
+             cele masurate de atunci: bash ~/dev/scripturi/tools/cronometru.sh raport
 
 Forma veche, a rulatoarelor ns-3 din scratch/ si din fastrun-*.sh, ramane valabila:
   python3 -m lora_analysis --input <folder> --scenario base|collision|capture|adropt|adrttn|ned|auto
@@ -299,8 +316,11 @@ COMMANDS = {
     "putere": _module("putere"), "campanii": _module("campanii"), "repetitii": _module("repetitii"),
     "pasi": _module("pasi"), "eta": _module("eta"), "prag": _module("prag"),
     "prag_fara_codare": _module("prag_fara_codare"), "garda": _module("garda"),
-    "downlink": _module("downlink"),
+    "downlink": _module("downlink"), "agricol": _module("agricol"), "downlink_diag": _module("downlink_diag"),
+    "agricol_ns3": _module("agricol_ns3"), "citoni": _module("citoni"), "garlisi": _module("garlisi"),
     "phy_compara": _module("phy.compara"), "phy_rezultate": _module("phy.rezultate"),
+    "phy_straturi": _module("phy.straturi"), "adr_straturi": _module("adr_straturi"),
+    "durate": _module("durate"),
 }
 
 

@@ -20,6 +20,7 @@
 #   PARTI="putere ned4km" ...   numai partile date (implicit toate trei)
 #   DRY_RUN=1 ...               numara rularile si iese (fara compilare si verificare)
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 NS=/home/andrei/dev/ns3/ns-3-dev
 SIM=/home/andrei/dev/omnet/flora/simulations
 R=$SIM/redus

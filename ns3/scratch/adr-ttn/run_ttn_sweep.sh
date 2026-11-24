@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")/../.."
 
 # =============================================================================
@@ -218,7 +219,8 @@ run_progress_printer() {
 }
 
 if command -v parallel >/dev/null 2>&1; then
-  cat "${JOB_LIST}" | parallel -j "${NUM_JOBS}" --lb --colsep ' ' \
+  CRON_DIR=$(realpath -m "$RUN_DIR")   # cronometru: duratele langa rezultate
+  cat "${JOB_LIST}" | parallel --joblog "$(cron_joblog run_ttn_sweep)" -j "${NUM_JOBS}" --lb --colsep ' ' \
     'run_single_sim {1} {2} {3} {4} {5} {6}' | run_progress_printer
 else
   while read -r NGW SIM_H FEC RDIR COUNTER TOTAL_V; do

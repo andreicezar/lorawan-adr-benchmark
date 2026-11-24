@@ -28,6 +28,11 @@ simple SimpleLoRaApp like IApp
         int numberOfPacketsToSend = default(1);
         volatile double timeToFirstPacket @unit(s) = default(10s);
         volatile double timeToNextPacket @unit(s) = default(10s);
+        // FLoRa's per-SF minimum interval: each next interval is redrawn while it is <= 7.808 s (SF7), 13.9776,
+        // 24.6784, 49.3568, 85.6064 or 171.2128 s (SF12), i.e. 100 x FLoRa's frame duration. false = the
+        // interval is exactly timeToNextPacket: Poisson traffic with timeToNextPacket = exponential(T), as in
+        // LoRaSim and Garlisi et al. 2021. The default keeps FLoRa's behaviour. Added 2026-11-17 (Garlisi).
+        bool minIntervalPerSF = default(true);
         double initialLoRaTP @unit(dBm) = default(14dBm);
         double initialLoRaCF @unit(Hz) = default(868MHz);
         int initialLoRaSF = default(12);

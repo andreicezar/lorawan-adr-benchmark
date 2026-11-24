@@ -16,6 +16,7 @@
 #include "ns3/class-a-end-device-lorawan-mac.h"
 #include "ns3/command-line.h"
 #include "ns3/config.h"
+#include "ns3/config-store-module.h"
 #include "ns3/core-module.h"
 #include "ns3/end-device-lora-phy.h"
 #include "ns3/energy-module.h"
@@ -198,6 +199,28 @@ struct Params
     // false = ns-3 vechi: evaluare la fiecare oportunitate de raspuns, inclusiv la
     // repetitiile NbTrans (toate rezultatele de pana la 2026-09-28).
     bool adrTtnCadence = true;
+
+    // Reproducerea scenariilor FLoRa (2026-10-16, scenariul agricol din Yascaribay et al. 2022).
+    // Implicitele lasa rularile de pana acum neschimbate.
+    // Traficul: "periodic" (PeriodicSender, esalonat) sau "flora" (SimpleLoRaApp din FLoRa: primul
+    // pachet dupa exponential(pktInterval) retras cat e <= 5 s, urmatoarele dupa exponential(pktInterval)
+    // retras cat e <= intervalul minim al SF-ului, 100 x durata cadrului din tabela FLoRa).
+    std::string traffic = "periodic";
+    bool singleChannel = false;     // ED-urile emit numai pe 868,1 MHz (FLoRa are un singur canal)
+    bool noDutyCycle = false;       // fara ciclul de functionare la ED (902-928 MHz); traficul FLoRa
+                                    // isi pastreaza oricum intervalul minim de 100 x durata
+    double gwHeight = 15.0;         // inaltimea GW (FLoRa: pozitii in plan, deci 0)
+    bool floraTxPowerTable = false; // tabela de puteri a ED-ului {14, 11, 8, 5, 2} dBm (pasii FLoRa de 3 dB)
+    bool floraAdrBackoff = false;   // revenirea ADR din ED ca in FLoRa (SF + 1, fara putere / canale)
+    bool floraAdrAverage = false;   // FloraAdrComponent: media SNIR in loc de maxim ("avg")
+    uint32_t codingRate = 1;        // 1 = 4/5 ... 4 = 4/8 (FLoRa: CR 4)
+    bool autoLdro = true;           // false = fara LDRO, ca formula de durata din FLoRa
+    // 2026-11-17 (scenariul Garlisi, G10): bitul ADR al ED-urilor; false = fara ADRACKReq si fara revenire,
+    // o alocare statica adevarata (ca FLoRa cu evaluateADRinNode = false). Implicitul lasa rularile vechi.
+    bool edAdrBit = true;
+    // 2026-11-17 (scenariul Garlisi): fisier text cu valoarea fiecarui atribut al fiecarui obiect, plus
+    // implicitele si valorile globale (ConfigStore, RawText), scris inainte de pornire; "" = nimic.
+    std::string attributeDumpFile = "";
 };
 
 // Per-run counters.
@@ -208,6 +231,78 @@ struct Counters
 };
 
 static Counters g_counters;
+
+// Momentele la care FloraTrafficApp a generat cate un pachet (--traffic=flora | poisson), pentru numitorul
+// DER-ului din --derSeriesFile: un pachet anulat inainte de radio (ciclul de functionare, un pachet mai nou)
+// nu ajunge in logical_sent, dar a fost generat (2026-11-17, scenariul Garlisi, G11).
+static std::vector<double> g_generatedTimes;
+
+// Traficul din SimpleLoRaApp (FLoRa 1.0.0 ... 1.3.2 si fork-ul nostru), pentru --traffic=flora: primul
+// pachet dupa exponential(medie) retras cat e <= 5 s; fiecare urmator, programat cand pleaca cel curent,
+// dupa exponential(medie) retras cat e <= intervalul minim al SF-ului de atunci (tabela FLoRa, 100 x
+// durata unui cadru: 7,808 s la SF7 ... 171,2128 s la SF12). --traffic=poisson (2026-11-17, Garlisi et al.
+// 2021, ca LoRaSim): acelasi prim pachet, apoi intervale exponential(medie) fara minim; pereche cu FLoRa
+// minIntervalPerSF = false.
+class FloraTrafficApp : public Application
+{
+  public:
+    static TypeId GetTypeId()
+    {
+        static TypeId tid = TypeId("FloraTrafficApp")
+                                .SetParent<Application>()
+                                .SetGroupName("lorawan")
+                                .AddConstructor<FloraTrafficApp>();
+        return tid;
+    }
+
+    void Configure(uint32_t payloadSize, double meanIntervalS, bool minIntervalPerSf)
+    {
+        m_size = payloadSize;
+        m_minPerSf = minIntervalPerSf;
+        m_rv = CreateObject<ExponentialRandomVariable>();
+        m_rv->SetAttribute("Mean", DoubleValue(meanIntervalS));
+    }
+
+  private:
+    void StartApplication() override
+    {
+        Ptr<LoraNetDevice> dev = DynamicCast<LoraNetDevice>(GetNode()->GetDevice(0));
+        m_mac = DynamicCast<EndDeviceLorawanMac>(dev->GetMac());
+        NS_ASSERT_MSG(m_mac && m_rv, "FloraTrafficApp: Configure() not called or no LoRa MAC");
+        m_event = Simulator::Schedule(Seconds(Draw(5.0)), &FloraTrafficApp::Send, this);
+    }
+
+    void StopApplication() override
+    {
+        Simulator::Cancel(m_event);
+    }
+
+    double Draw(double minS)
+    {
+        double t;
+        do
+        {
+            t = m_rv->GetValue();
+        } while (t <= minS);
+        return t;
+    }
+
+    void Send()
+    {
+        g_generatedTimes.push_back(Simulator::Now().GetSeconds());
+        m_mac->Send(Create<Packet>(m_size));
+        static const double minIntervalS[6] = {7.808, 13.9776, 24.6784, 49.3568, 85.6064, 171.2128};
+        const unsigned sf = 12 - m_mac->GetDataRate();
+        const double next = m_minPerSf ? Draw(minIntervalS[sf - 7]) : m_rv->GetValue();
+        m_event = Simulator::Schedule(Seconds(next), &FloraTrafficApp::Send, this);
+    }
+
+    Ptr<EndDeviceLorawanMac> m_mac;
+    Ptr<ExponentialRandomVariable> m_rv;
+    uint32_t m_size = 10;
+    bool m_minPerSf = true;
+    EventId m_event;
+};
 
 static void
 OnFecRecovered(LoraDeviceAddress, uint16_t, std::vector<uint8_t>)
@@ -668,13 +763,20 @@ WriteDerSeries(const std::string& path, double simTime, double bin)
             recvBin[b] += 1;
         }
     }
+    // 2026-11-17 (G11): pachetele generate de FloraTrafficApp in interval, dupa momentul generarii; 0 cu
+    // --traffic=periodic. der_generated_bin = primite (dupa prima emisie) / generate, numitorul din FLoRa.
+    std::vector<uint32_t> genBin(nbins, 0);
+    for (double t : g_generatedTimes)
+    {
+        genBin[std::min(nbins - 1, static_cast<size_t>(t / bin))] += 1;
+    }
     std::ofstream out(path);
     if (!out)
     {
         NS_LOG_WARN("cannot write " << path);
         return;
     }
-    out << "bin_start_s,bin_end_s,logical_sent,logical_recv,der_bin,der_cum\n";
+    out << "bin_start_s,bin_end_s,logical_sent,logical_recv,der_bin,der_cum,generated,der_generated_bin\n";
     uint32_t cs = 0, cr = 0;
     for (size_t b = 0; b < nbins; ++b)
     {
@@ -683,7 +785,8 @@ WriteDerSeries(const std::string& path, double simTime, double bin)
         out << (b * bin) << "," << std::min(simTime, (b + 1) * bin) << ","
             << sentBin[b] << "," << recvBin[b] << ","
             << (sentBin[b] ? static_cast<double>(recvBin[b]) / sentBin[b] : 0.0) << ","
-            << (cs ? static_cast<double>(cr) / cs : 0.0) << "\n";
+            << (cs ? static_cast<double>(cr) / cs : 0.0) << "," << genBin[b] << ","
+            << (genBin[b] ? static_cast<double>(recvBin[b]) / genBin[b] : 0.0) << "\n";
     }
 }
 
@@ -956,6 +1059,44 @@ main(int argc, char* argv[])
                  "change or ADRACKReq, as TTN and FLoRa adrTtnCadence. false = legacy ns-3 "
                  "(every reply opportunity, results up to 2026-09-28).",
                  p.adrTtnCadence);
+    cmd.AddValue("traffic",
+                 "periodic (PeriodicSender, staggered) | flora (FLoRa SimpleLoRaApp: exponential "
+                 "pktInterval, redrawn below 5 s for the first packet and below the SF's minimum "
+                 "interval, 100 x FLoRa's frame duration, for the others) | poisson (the same first "
+                 "packet, then exponential pktInterval with no minimum, as LoRaSim and Garlisi et al. "
+                 "2021; FLoRa minIntervalPerSF = false)",
+                 p.traffic);
+    cmd.AddValue("singleChannel", "EDs transmit on 868.1 MHz only (FLoRa has one channel)",
+                 p.singleChannel);
+    cmd.AddValue("noDutyCycle",
+                 "No regulatory duty cycle at the EDs (e.g. 902-928 MHz); --traffic=flora keeps "
+                 "FLoRa's minimum interval",
+                 p.noDutyCycle);
+    cmd.AddValue("gwHeight", "GW antenna height in m (FLoRa positions are planar: 0)", p.gwHeight);
+    cmd.AddValue("floraTxPowerTable",
+                 "ED power table {14, 11, 8, 5, 2} dBm, FLoRa's 3 dB steps (needed by "
+                 "ns3::FloraAdrComponent)",
+                 p.floraTxPowerTable);
+    cmd.AddValue("floraAdrBackoff",
+                 "ED ADR backoff as FLoRa: ADRACKReq on one uplink after 64 without a downlink, "
+                 "SF + 1 after 96, no power or channel change",
+                 p.floraAdrBackoff);
+    cmd.AddValue("floraAdrAverage",
+                 "ns3::FloraAdrComponent: average of the SNIR list instead of its maximum (FLoRa \"avg\")",
+                 p.floraAdrAverage);
+    cmd.AddValue("codingRate", "ED coding rate: 1 = 4/5 ... 4 = 4/8 (FLoRa: 4)", p.codingRate);
+    cmd.AddValue("autoLdro",
+                 "Low data rate optimization at SF11/12 (LoRaWAN); false = never, as FLoRa's airtime",
+                 p.autoLdro);
+    cmd.AddValue("edAdrBit",
+                 "ED ADR bit (EndDeviceLorawanMac::ADR). false = the EDs never send ADRACKReq and never "
+                 "back off: a truly static allocation without ADR, as FLoRa with evaluateADRinNode = false. "
+                 "Default true (LoRaWAN; all runs before 2026-11-17)",
+                 p.edAdrBit);
+    cmd.AddValue("attributeDumpFile",
+                 "Write every attribute value of every object, every default and every global value "
+                 "(ConfigStore, RawText) to this file before the run; empty = none. Read-only.",
+                 p.attributeDumpFile);
     cmd.AddValue("rngSeed", "Global RNG seed (for independent replications)", p.rngSeed);
     cmd.AddValue("rngRun", "RNG run number (alternative to rngSeed for replications)", p.rngRun);
     cmd.Parse(argc, argv);
@@ -997,10 +1138,13 @@ main(int argc, char* argv[])
     }
 
     // ---- Frozen-topology mode (heterogeneous spread study) ----
-    // CSV columns: kind,for_ngw,index,x_m,y_m,z_m (see gen_spread_topology.py).
+    // CSV columns: kind,for_ngw,index,x_m,y_m,z_m (see gen_spread_topology.py), optionally followed by
+    // sf,tp_dBm on ED rows: the initial SF / power of each ED (a FLoRa field exported from its .sca).
     const bool topoMode = !p.topologyFile.empty() && !fixedSnrMode && !fixedDistMode;
     std::vector<Vector> topoEds;
     std::vector<Vector> topoGws;
+    std::vector<int> topoSf;      // -1 = the scenario's initialSF
+    std::vector<double> topoTp;   // NaN = the scenario's initialTP
     if (topoMode)
     {
         std::ifstream tf(p.topologyFile);
@@ -1013,22 +1157,26 @@ main(int argc, char* argv[])
         while (std::getline(tf, line))
         {
             std::stringstream ss(line);
-            std::string kind, forNgw, idx, xs, ys, zs;
+            std::string kind, forNgw, idx, xs, ys, zs, sfs, tps;
             std::getline(ss, kind, ',');
             std::getline(ss, forNgw, ',');
             std::getline(ss, idx, ',');
             std::getline(ss, xs, ',');
             std::getline(ss, ys, ',');
             std::getline(ss, zs, ',');
+            std::getline(ss, sfs, ',');
+            std::getline(ss, tps, ',');
             if (kind == "ED")
             {
                 topoEds.emplace_back(std::stod(xs), std::stod(ys), std::stod(zs));
+                topoSf.push_back(sfs.empty() ? -1 : std::stoi(sfs));
+                topoTp.push_back(tps.empty() ? NAN : std::stod(tps));
             }
             else if (kind == "GW" && !forNgw.empty() &&
                      static_cast<uint32_t>(std::stoul(forNgw)) == p.nGateways)
             {
-                // GWs at the usual 15 m mast height (matches the other modes).
-                topoGws.emplace_back(std::stod(xs), std::stod(ys), 15.0);
+                // GWs at the usual 15 m mast height (matches the other modes); --gwHeight changes it.
+                topoGws.emplace_back(std::stod(xs), std::stod(ys), p.gwHeight);
             }
         }
         if (topoEds.size() < p.nDevices)
@@ -1113,6 +1261,30 @@ main(int argc, char* argv[])
         Config::SetDefault("ns3::AdrComponent::AdaptNbTrans", BooleanValue(true));
         Config::SetDefault("ns3::AdrComponent::TtnCadence", BooleanValue(p.adrTtnCadence));
     }
+    else if (p.enableAdr && p.adrType == "ns3::FloraAdrComponent")
+    {
+        // ADR-ul serverului FLoRa 1.0.0 (cel din Yascaribay 2022): puterea comandata e pe grila FLoRa.
+        if (!p.floraTxPowerTable)
+        {
+            NS_FATAL_ERROR("ns3::FloraAdrComponent needs --floraTxPowerTable=true (FLoRa's 3 dB grid)");
+        }
+        Config::SetDefault("ns3::FloraAdrComponent::Average", BooleanValue(p.floraAdrAverage));
+        Config::SetDefault("ns3::FloraAdrComponent::DeviceMargin", DoubleValue(p.deviceMargin));
+    }
+    if (p.traffic != "periodic" && p.traffic != "flora" && p.traffic != "poisson")
+    {
+        NS_FATAL_ERROR("--traffic must be periodic, flora or poisson, not " << p.traffic);
+    }
+    if (p.traffic != "periodic" && p.fec)
+    {
+        NS_FATAL_ERROR("--traffic=" << p.traffic << " works without FEC (--fec=false)");
+    }
+    // MAC-ul ED pentru reproducerea FLoRa; implicitele lasa rularile vechi neschimbate.
+    Config::SetDefault("ns3::EndDeviceLorawanMac::ADR", BooleanValue(p.edAdrBit));
+    Config::SetDefault("ns3::EndDeviceLorawanMac::FloraAdrBackoff", BooleanValue(p.floraAdrBackoff));
+    Config::SetDefault("ns3::EndDeviceLorawanMac::CodingRate", UintegerValue(p.codingRate));
+    Config::SetDefault("ns3::EndDeviceLorawanMac::AutoLowDataRateOptimization",
+                       BooleanValue(p.autoLdro));
 
     // =========================================================================
     // 1) Channel
@@ -1190,7 +1362,7 @@ main(int argc, char* argv[])
         for (uint32_t i = 0; i < p.nGateways; ++i)
         {
             const double angle = 2.0 * M_PI * i / std::max<uint32_t>(p.nGateways, 1);
-            gwAlloc->Add(Vector(gwRadius * std::cos(angle), gwRadius * std::sin(angle), 15.0));
+            gwAlloc->Add(Vector(gwRadius * std::cos(angle), gwRadius * std::sin(angle), p.gwHeight));
         }
     }
     MobilityHelper gwMobility;
@@ -1262,8 +1434,37 @@ main(int argc, char* argv[])
     {
         Ptr<LoraNetDevice> dev = DynamicCast<LoraNetDevice>(endDevices.Get(i)->GetDevice(0));
         Ptr<EndDeviceLorawanMac> mac = DynamicCast<EndDeviceLorawanMac>(dev->GetMac());
-        mac->SetDataRate(12 - p.initialSF);
-        mac->SetTransmissionPowerDbm(p.initialTP);
+        if (p.floraTxPowerTable)
+        {
+            mac->SetTxDbmForTxPower(std::vector<double>{14, 11, 8, 5, 2});
+        }
+        // Initial SF / power: per ED from the topology file when it has them (a FLoRa field).
+        const int sf = (topoMode && i < topoSf.size() && topoSf[i] > 0) ? topoSf[i] : p.initialSF;
+        const double tp =
+            (topoMode && i < topoTp.size() && !std::isnan(topoTp[i])) ? topoTp[i] : p.initialTP;
+        mac->SetDataRate(12 - sf);
+        mac->SetTransmissionPowerDbm(tp);
+        auto channels = mac->GetLogicalLoraChannelHelper()->GetRawChannelArray();
+        if (p.singleChannel)
+        {
+            for (size_t c = 1; c < channels.size(); ++c)
+            {
+                if (channels[c])
+                {
+                    channels[c]->DisableForUplink();
+                }
+            }
+        }
+        if (p.noDutyCycle)
+        {
+            for (const auto& c : channels)
+            {
+                if (c)
+                {
+                    mac->GetLogicalLoraChannelHelper()->SetSubBandDutyCycle(c->GetFrequency(), 1.0);
+                }
+            }
+        }
     }
 
     // =========================================================================
@@ -1376,6 +1577,18 @@ main(int argc, char* argv[])
                                                     MakeCallback(&OnFecSourceSent));
         }
     }
+    else if (p.traffic == "flora" || p.traffic == "poisson")
+    {
+        // FLoRa's SimpleLoRaApp: exponential intervals; the app draws its own first time. poisson: no
+        // per-SF minimum between packets.
+        for (uint32_t i = 0; i < endDevices.GetN(); ++i)
+        {
+            Ptr<FloraTrafficApp> app = CreateObject<FloraTrafficApp>();
+            app->Configure(p.pktSize, p.pktInterval, p.traffic == "flora");
+            endDevices.Get(i)->AddApplication(app);
+            apps.Add(app);
+        }
+    }
     else
     {
         PeriodicSenderHelper app;
@@ -1387,10 +1600,13 @@ main(int argc, char* argv[])
     // firstPkt + i*(pktInterval/N), so the N co-located EDs are evenly distributed
     // across one interval. Identical scheme in FLoRa (timeToFirstPacket =
     // pktInterval*nodeIndex/N). Reproducible contention; no RNG in the ED schedule.
+    // With --traffic=flora the apps start at 0 and draw their own first packet.
     const uint32_t nApps = apps.GetN();
     for (uint32_t i = 0; i < nApps; ++i)
     {
-        const double off = p.firstPkt + (p.pktInterval * i) / static_cast<double>(nApps);
+        const double off = (p.traffic == "flora" || p.traffic == "poisson")
+                               ? 0.0
+                               : p.firstPkt + (p.pktInterval * i) / static_cast<double>(nApps);
         apps.Get(i)->SetStartTime(Seconds(off));
         apps.Get(i)->SetStopTime(Seconds(p.simTime));
     }
@@ -1463,6 +1679,17 @@ main(int argc, char* argv[])
     // 8) Run
     // =========================================================================
     Time stopTime = Seconds(p.simTime) + Minutes(5);
+    // --attributeDumpFile: every attribute of every object reachable from the Config root, plus every
+    // default and global value, written before the run (ConfigStore in Save mode only reads them).
+    if (!p.attributeDumpFile.empty())
+    {
+        Config::SetDefault("ns3::ConfigStore::Filename", StringValue(p.attributeDumpFile));
+        Config::SetDefault("ns3::ConfigStore::Mode", StringValue("Save"));
+        Config::SetDefault("ns3::ConfigStore::FileFormat", StringValue("RawText"));
+        ConfigStore attributeDump;
+        attributeDump.ConfigureDefaults();
+        attributeDump.ConfigureAttributes();
+    }
     Simulator::Stop(stopTime);
     Simulator::Run();
 

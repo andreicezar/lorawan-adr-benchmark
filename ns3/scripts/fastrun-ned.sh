@@ -3,6 +3,7 @@
 # Builds ns-3 (incremental, picks up the adropt.cc multi-ED change), then runs
 # scratch/adropt/run_ned_sweep.sh with >=12 parallel jobs.
 set -e
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd ~/dev/ns3/ns-3-dev
 
 echo "=== BUILD ns-3 (incremental) ==="

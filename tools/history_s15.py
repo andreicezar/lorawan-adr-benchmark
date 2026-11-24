@@ -42,6 +42,17 @@ def _db(x):
     return _ro(x, 1).replace(",0", "") if x is not None else "—"
 
 
+def _ore(h):
+    """durata in ore, cu acordul romanesc: o ora, 2-19 ore, 20 de ore (si fara „de” sub 20)."""
+    n = int(round(h))
+    return "o oră" if n == 1 else "%d %sore" % (n, "de " if n % 100 >= 20 or (n and n % 100 == 0) else "")
+
+
+def _de(n, cuvant):
+    """„24 de rulări”, „18 rulări”: in romana, „de” dupa numerele care se termina in 20-99 sau 00."""
+    return "%d %s%s" % (n, "de " if n % 100 >= 20 or (n and n % 100 == 0) else "", cuvant)
+
+
 def _rng(v):
     lo, hi = min(v), max(v)
     return _db(lo) if lo == hi else "%s–%s" % (_db(lo), _db(hi))
@@ -205,10 +216,11 @@ def _control():
 
 def _verificare():
     """Fiecare rulare reluata terminata, comparata cu arhiva: (rulari, identice in afara decodarii,
-    surse refacute gresit, [dispozitive ale celor diferite], rulari oprite excluse)."""
+    surse refacute gresit, [dispozitive ale celor diferite], rulari oprite excluse, {set: rulari diferite})."""
     import fec128
     tot = ident = mism = opr = 0
     dif = []
+    pe_set = {}
     for s in SETURI:
         for p in glob.glob(os.path.join(U.FL, s + FIX, "*.sca")):
             a = os.path.join(U.FL, s, os.path.basename(p))
@@ -223,7 +235,8 @@ def _verificare():
             mism += sum(int(float(x)) for x in mm)
             if not ok:
                 dif.append(_antet(p)[2])
-    return tot, ident, mism, dif, opr
+                pe_set[s] = pe_set.get(s, 0) + 1
+    return tot, ident, mism, dif, opr, pe_set
 
 
 def _pp(scen, a, b):
@@ -273,21 +286,22 @@ decodorul vechi putea reface numai sursele 0–31; după, ultimele 96 rămâneau
 (bază, k), toate cele k surse în ecuație, în encoder și în decodor. Serverul verifică în plus fiecare sursă
 refăcută față de sarcina utilă deterministă a encoderului (scalarul `FEC_gf256_payload_mismatch`).
 """)
-    tot, ident, mism, dif, opr = _verificare()
+    tot, ident, mism, dif, opr, pe_set = _verificare()
     ctl = _control()
+    unde = ", ".join("`%s` %d" % (s, pe_set[s]) for s in SETURI if s in pe_set)
     if not dif:
         rest = ""
     elif ctl:
-        rest = ("; celelalte %d, toate cu %s de dispozitive (4 km și downlink, contenție mare), diferă în "
+        rest = ("; celelalte %d, toate cu %s de dispozitive și contenție mare (%s), diferă în "
                 "traiectorie. Rularea de control (4 km, 100 de dispozitive, standard, rep1, "
                 "`omnet/flora_fec128/verifica_repetabilitate.sh`) arată că diferențele vin din FLoRa, nu din "
                 "corecție: biblioteca **veche**, rulată din nou, diferă de propria ei rulare din arhivă în %d "
                 "valori, iar reluarea corectată în %d — nerepetabilitatea FLoRa la contenție mare, ca pe "
-                "2026-10-06" % (len(dif), _rng(sorted(set(dif))), ctl[0], ctl[1]))
+                "2026-10-06" % (len(dif), _rng(sorted(set(dif))), unde, ctl[0], ctl[1]))
     else:
-        rest = ("; celelalte %d, toate cu %s de dispozitive (4 km și downlink, contenție mare), diferă în "
+        rest = ("; celelalte %d, toate cu %s de dispozitive și contenție mare (%s), diferă în "
                 "traiectorie — de confirmat cu `omnet/flora_fec128/verifica_repetabilitate.sh`"
-                % (len(dif), _rng(sorted(set(dif)))))
+                % (len(dif), _rng(sorted(set(dif))), unde))
     A("""**Verificarea.** Lungimea și momentele cadrelor nu se schimbă, corecția nu consumă numere aleatoare,
 iar decodarea nu intră în deciziile ADR, deci o rulare reluată trebuie să reproducă bit cu bit toți
 scalarii în afară de `FEC_gf256_total_recovered` și `LoRa_NS_DER_after_FEC_gf256`. Biblioteca veche,
@@ -388,7 +402,7 @@ duratelor rulărilor originale; *reluate* = rulări corectate terminate în `<se
             s, n_all, n_fec, "—" if src is None else _ro(src, 0),
             "—" if src is None else _ro(_acoperibile(src)), _ro(ore), n_fix, _ro(ore_r)))
     A("""
-Rămase: %s ore de calcul, ~%s ore cu %d rulări simultane. Seturile FLoRa mai vechi cu codare (campaniile
+%s Seturile FLoRa mai vechi cu codare (campaniile
 inițiale) au aceeași eroare și nu se reiau: documentele folosesc campania finală. **Neatinse:** toate
 rezultatele fără codare și toate rezultatele ns-3.
 
@@ -397,11 +411,12 @@ rezultatele fără codare și toate rezultatele ns-3.
   + prag față de standard, cu codare (%s / %s pp, ns-3 / FLoRa, înainte de corecție);
 - acordul de 1–1,5 dB pe pragul SNR: titlul Fig. 2, articolul RO/EN, rezumatul SIITME; în S13 și
   „limita costă 1–2 dB în FLoRa”;
-- curba η crescătoare din FLoRa cu codare (P1, `n500_ue`, nereluat);
+- curba η crescătoare din FLoRa cu codare (P1, `n500_ue`; reluat, S17: urcă acum mult mai puțin);
 - legenda Fig. 8 („în FLoRa livrarea comenzilor pe downlink limitează toate variantele”), decalajul
   blocării downlink-ului din Fig. 12 și atribuirea livrării mai mici din FLoRa, cu codare, downlink-ului
   (handoff, nota despre t = 0,05).
-""" % (_ro(rest), _ro(rest / PARALEL, 0), PARALEL, cor[0], cor[1]))
+""" % ("Rămase: %s ore de calcul, ~%s cu %d rulări simultane." % (_ro(rest), _ore(rest / PARALEL), PARALEL)
+       if rest > 0 else "Toate seturile campaniei finale cu codare sunt reluate.", cor[0], cor[1]))
 
     A("""**Structura cadrelor, față de lucrare — abatere în ambele porturi, nedeclarată în documente.** Lucrarea
 pune redundanța în fiecare cadru: sarcina utilă crește de la 15 la 1 + (15 + 3) × 2 = 37 B (nota 13), cu
@@ -524,4 +539,277 @@ Cu codare, simulatoarele sunt de acord (același verdict sau nesemnificativ în 
     U.ENERGIE.clear()
     U.ENERGIE.update(salv_en)
     U._load.cache_clear()
+    return "\n".join(out) + "\n"
+
+
+
+# ------------------------------------------------------------------ S17: 1000 / 500 si verificarea, corectate
+PASI17 = [
+    ("1000: ADRopt + limită față de standard", "P2", "adropt", "adrttn"),
+    ("1000: + marjă", "P2", "adropt_eta8", "adropt"),
+    ("1000: + prag", "P2", "adropt_eta8_t0.05", "adropt_eta8"),
+    ("1000: marjă + prag față de ADRopt + limită", "P2", "adropt_eta8_t0.05", "adropt"),
+    ("1000: ADRopt + limită + marjă + prag față de standard", "P2", "adropt_eta8_t0.05", "adrttn"),
+    ("1000: + putere", "P2", "adropt_pow", "adropt"),
+    ("1000: + putere cu gardă", "P2", "adropt_powguard_r0.3", "adropt"),
+    ("1000: garda față de putere fără gardă", "P2", "adropt_powguard_r0.3", "adropt_pow"),
+    ("1000: + putere cu gardă, după marjă + prag", "P2", "adropt_eta8_t0.05_powguard", "adropt_eta8_t0.05"),
+    ("1000: marjă + prag + putere cu gardă față de standard", "P2", "adropt_eta8_t0.05_powguard", "adrttn"),
+    ("1000: scoaterea codării (marjă + prag)", "P2", "adropt_eta8_t0.05_nofec", "adropt_eta8_t0.05"),
+] + [("500: η = %s față de η = 0" % e, "P1", "adropt_eta" + e, "adropt") for e in ("2", "8", "16", "32")] + [
+    ("verificare: ADRopt + limită față de standard", "HO", "stock_dc_fectrue", "adrttn_fectrue"),
+    ("verificare: + marjă", "HO", "eta8_dc_fectrue", "stock_dc_fectrue"),
+    ("verificare: + prag", "HO", "eta8_t0.05_dc_fectrue", "eta8_dc_fectrue"),
+    ("verificare: marjă + prag față de ADRopt + limită", "HO", "eta8_t0.05_dc_fectrue", "stock_dc_fectrue"),
+    ("verificare: ADRopt + limită + marjă + prag față de standard", "HO", "eta8_t0.05_dc_fectrue", "adrttn_fectrue"),
+    ("verificare: + putere, după marjă + prag", "HO", "eta8_t0.05_pow_dc_fectrue", "eta8_t0.05_dc_fectrue"),
+]
+LIVRARE17 = [("ADR standard", "adrttn", "adrttn_fectrue"),
+             ("ADRopt + limită", "adropt", "stock_dc_fectrue"),
+             ("+ marjă (η = 8)", "adropt_eta8", "eta8_dc_fectrue"),
+             ("+ marjă + prag", "adropt_eta8_t0.05", "eta8_t0.05_dc_fectrue")]
+SETURI17 = ("n1000_ue", "n500_ue", "holdout_nou")
+
+
+def _d(x):
+    return "—" if x is None else ("%+.2f" % x).replace(".", ",").replace("-", "−")
+
+
+def _ref_reluat():
+    """baleiajele SNR „ref” au seturi corectate complete (ruleaza.sh PARTI=snr_ref, 2026-10-19)."""
+    return all(len(glob.glob(U.FL + s + FIX + "/*.sca")) >= 580 for s in ("snr_prag", "snr_prag_adrttn"))
+
+
+def _nepotrivite(seturi):
+    """Suma FEC_gf256_payload_mismatch (payload-uri recuperate gresit) in <set>_fec128; trebuie sa fie 0."""
+    n = 0.0
+    for s in seturi:
+        for p in glob.glob(U.FL + s + FIX + "/*.sca"):
+            with open(p, errors="replace") as f:
+                for line in f:
+                    if "FEC_gf256_payload_mismatch" in line:
+                        n += float(line.split()[-1])
+    return int(n)
+
+
+def s17(B):
+    """Seturile cu codare de 1000 / 500 si verificarea, reluate cu decodorul corectat (2026-10-18 ... 19): aceleasi
+    cifre ca date_ue, intai cu seturile vechi, apoi cu articol_2/date_fec128.aplica(), care e pus la loc la sfarsit."""
+    import date_fec128 as DF
+    lipsa = [s for s in SETURI17 if not glob.glob(U.FL + s + FIX + "/*.sca")]
+    seturi_mm = SETURI17 + (("snr_prag", "snr_prag_adrttn") if _ref_reluat() else ())
+    if lipsa:
+        return ("### S17. Seturile cu codare de 1000 / 500 și verificarea, cu decodorul FLoRa corectat\n\n"
+                "Nereluate încă: %s.\n" % ", ".join("`%s`" % s for s in lipsa))
+    vechi = {lbl: U.step(scen, "flora", a, b) for lbl, scen, a, b in PASI17}
+    v_vechi = {lbl: U.verdict(U.step(scen, "ns3", a, b), vechi[lbl]) for lbl, scen, a, b in PASI17}
+    liv_vechi = {a: U.stat(sc, "flora", a) for _l, a2, ah in LIVRARE17 for sc, a in (("P2", a2), ("HO", ah))}
+    dl_vechi = U.dlstarv("flora")
+    DF.aplica()
+    try:
+        for scen in ("P1", "P2", "HO"):
+            U.reps(scen, "flora", "adropt")          # incarca setul ca sa numere fisierele inlocuite
+        out = []
+        A = out.append
+        nr = {s: len(glob.glob(U.FL + s + FIX + "/*.sca")) for s in SETURI17}
+        A("""### S17. Seturile cu codare de 1000 / 500 și verificarea, cu decodorul FLoRa corectat (2026-10-18 … 19)
+
+**Ce.** Ultimele seturi FLoRa cu codare rulate cu decodorul vechi (fereastra efectivă %d, S15):
+- celula densă de 1000 (`n1000_ue`, %s cu FEC);
+- marja la 500 (`n500_ue`, %d);
+- topologia de verificare (`holdout_nou`, %d).
+
+Rulate cu `omnet/flora_fec128/ruleaza.sh PARTI=dense1000 REIA=1` (11 h 02 min, %d în paralel); ieșirile în
+`rezultate/flora/redus/<set>_fec128/`. Payload-uri recuperate greșit (`FEC_gf256_payload_mismatch`, și în baleiajele
+„ref”): %d. ns-3 și
+rulările fără FEC nu se schimbă.
+
+**Cum se citesc.**
+- `articol_2/date_fec128.py` face ca `date_ue.py` să citească rulările FLoRa cu FEC din `<set>_fec128` (%s), iar
+  restul din seturile vechi.
+- Tot de acolo vin baleiajele SNR „ue”, 4 km și downlink-ul, corectate pe 2026-10-12.
+- %s
+- Toate cifrele, în ambele variante: `python3 articol_2/date_ue.py` și `python3 articol_2/date_fec128.py`.
+
+**Livrarea FLoRa cu FEC** (%%, vechi → corectat; ns-3 între paranteze, neschimbat):
+
+| Braț | celula de 1000 | topologia de verificare |
+|---|---|---|""" % (FER_DEC, _de(nr["n1000_ue"], "rulări"), nr["n500_ue"], nr["holdout_nou"], PARALEL,
+                    _nepotrivite(seturi_mm),
+                    ", ".join("%s: %d din %d de fișiere" % (s, a, b) for s, (a, b) in sorted(DF.INLOCUITE.items())),
+                    "Baleiajele SNR „ref” (fără limită, fără ciclu în FLoRa): reluate pe 2026-10-19 (2 × 580 de "
+                    "rulări, 39 min), citite tot din `<set>_fec128`." if _ref_reluat() else
+                    "Baleiajele SNR „ref” nu au fost reluate."))
+        cel = lambda sc, a: "%s → %s (%s)" % (_ro(liv_vechi[a]["der"], 2), _ro(U.stat(sc, "flora", a)["der"], 2),
+                                              _ro(U.stat(sc, "ns3", a)["der"], 2))
+        for lbl, a2, ah in LIVRARE17:
+            A("| %s | %s | %s |" % (lbl, cel("P2", a2), cel("HO", ah)))
+        A("""
+**Pașii, cu FEC** (Δ livrare pp: ns-3 / FLoRa corectat; între paranteze FLoRa cu decodorul vechi):
+
+| Pas | ns-3 / FLoRa | Verdict acum (înainte) |
+|---|---|---|""")
+        nou = {}
+        for lbl, scen, a, b in PASI17:
+            s3, sf = U.step(scen, "ns3", a, b), U.step(scen, "flora", a, b)
+            nou[lbl] = (s3, sf)
+            v = U.verdict(s3, sf) if s3 and sf else "de reluat"
+            vv = "%s (la fel)" % v if v == v_vechi[lbl] else "**%s** (%s)" % (v, v_vechi[lbl])
+            A("| %s | %s / %s (%s) | %s |" % (lbl, _d(s3 and s3[0]), _d(sf and sf[0]),
+                                            _d(vechi[lbl] and vechi[lbl][0]), vv))
+        # 4 km, pragurile SNR, downlink-ul (corectate 2026-10-12)
+        ned = [(n, U.ned4km_stat("flora", "adropt", n)[0], U.ned4km_stat("flora", "adrttn", n)[0],
+                U.ned4km_stat("ns3", "adropt", n)[0] - U.ned4km_stat("ns3", "adrttn", n)[0]) for n in U.NED_N]
+        mij = [x for x in ned if 10 <= x[0] <= 100]
+        thr = {(m, c, s): [U.threshold(m, c, s, g) for g in U.GWS]
+               for m in ("adropt", "adrttn") for c in ("ue", "ref") for s in ("ns3", "flora")}
+        dl = U.dlstarv("flora")
+        dl_ns = min(v["der"] for v in U.dlstarv("ns3").values())
+        A("""
+**Celelalte seturi corectate pe 2026-10-12**, pe care documentele încă le citeau din seturile vechi:
+- **4 km, o poartă:** FLoRa, ADRopt + limită / standard: %s la %s ED.
+  - „ADRopt + limită e sub standard de la 10 la 100 de ED” rămâne numai în ns-3 (%s … %s).
+  - La %d ED, FLoRa: %s.
+- **Pragul SNR, campania finală (ue), %s GW:**
+  - ADRopt + limită: FLoRa %s dB, ns-3 %s dB;
+  - standard: FLoRa %s dB, ns-3 %s dB.
+- **Pragul SNR, campania de referință (ref: fără limită, fără ciclu în FLoRa)%s:**
+  - ADRopt: FLoRa %s dB, ns-3 %s dB;
+  - standard: FLoRa %s dB, ns-3 %s dB.
+- **Blocarea downlink-ului** (200 ED, SF inițial 11 / 12): FLoRa %s / %s %% → %s / %s %%; ns-3 ≥ %s %%.
+  Pragul la SF11 rămâne.""" % (
+            "; ".join("%s / %s" % (_ro(a, 2), _ro(b, 2)) for _n, a, b, _x in ned),
+            " / ".join(str(n) for n in U.NED_N),
+            _d(min(x[3] for x in mij)), _d(max(x[3] for x in mij)), ned[-1][0], _d(ned[-1][1] - ned[-1][2]),
+            " / ".join(str(g) for g in U.GWS),
+            " / ".join(_db(x) for x in thr[("adropt", "ue", "flora")]), " / ".join(_db(x) for x in thr[("adropt", "ue", "ns3")]),
+            " / ".join(_db(x) for x in thr[("adrttn", "ue", "flora")]), " / ".join(_db(x) for x in thr[("adrttn", "ue", "ns3")]),
+            "" if _ref_reluat() else ", nereluată: FLoRa cu decodorul vechi",
+            " / ".join(_db(x) for x in thr[("adropt", "ref", "flora")]), " / ".join(_db(x) for x in thr[("adropt", "ref", "ns3")]),
+            " / ".join(_db(x) for x in thr[("adrttn", "ref", "flora")]), " / ".join(_db(x) for x in thr[("adrttn", "ref", "ns3")]),
+            _ro(dl_vechi[(200, 11)]["der"], 1), _ro(dl_vechi[(200, 12)]["der"], 1),
+            _ro(dl[(200, 11)]["der"], 1), _ro(dl[(200, 12)]["der"], 1), _ro(dl_ns, 1)))
+        cor = nou["1000: marjă + prag față de ADRopt + limită"]
+        ho = [nou["verificare: ADRopt + limită față de standard"], nou["verificare: + marjă"]]
+        cod = nou["1000: scoaterea codării (marjă + prag)"]
+        liv_fl = [U.stat("P2", "flora", a)["der"] for _l, a, _h in LIVRARE17]
+        A("""
+**Ce înseamnă.**
+- **Cu FEC, FLoRa livrează acum %s–%s %% în celula de 1000, ca ns-3.** Codarea recuperează în FLoRa aproape
+  toate pierderile, deci corecțiile noastre au acolo mult mai puțin de adăugat: %s pp, față de %s în ns-3.
+- **Celula densă:** pașii își păstrează semnul în ambele simulatoare, cu excepțiile marcate mai sus. Mărimile diferă
+  după cât lasă codarea nerecuperat.
+- **Topologia de verificare:** efectele mari din ns-3 (ADRopt sub standard %s, marja %s) apar în FLoRa de ~%d ori
+  mai mici și nesemnificative la 3 repetiții. Se reproduce numai efectul corecțiilor față de ADRopt.
+- **Fără FEC nu se schimbă nimic.** Pentru direcția fără FEC, codarea valorează %s–%s pp în celula densă, în
+  ambele simulatoare: acesta e golul pe care o corecție fără FEC îl are de acoperit.
+- **Documentele.** Pe 2026-10-19 au fost aduse la cifrele corectate generatoarele figurilor (`date_fec128.aplica()`),
+  ale articolului 2 RO/EN și ale raportului UTCN (subcapitolul 6.11 nou, rezerva pentru campaniile inițiale);
+  documentele se refac cu comenzile din `ADROPT_CHANGELOG.md`. Prezentările și rezumatul SIITME au încă cifrele vechi.
+""" % (_ro(min(liv_fl), 1), _ro(max(liv_fl), 1), _d(cor[1][0]), _d(cor[0][0]),
+       _d(ho[0][0][0]), _d(ho[1][0][0]), round(st.mean(abs(x[0][0] / x[1][0]) for x in ho)),
+       _ro(min(abs(cod[0][0]), abs(cod[1][0])), 0), _ro(max(abs(cod[0][0]), abs(cod[1][0])), 0)))
+        return "\n".join(out) + "\n"
+    finally:
+        DF.restaureaza()
+
+
+# ---------------------------------------------------------------- S18 (2026-10-24)
+PASI18 = [("ADRopt + limită față de standard", "stock_dc", "adrttn"),
+          ("+ marjă", "eta8_dc", "stock_dc"),
+          ("+ prag", "eta8_t0.05_dc", "eta8_dc"),
+          ("marjă + prag față de ADRopt + limită", "eta8_t0.05_dc", "stock_dc"),
+          ("ADRopt + limită + marjă + prag față de standard", "eta8_t0.05_dc", "adrttn"),
+          ("limita pe marjă + prag", "eta8_t0.05_dc", "eta8_t0.05"),
+          ("+ putere după marjă + prag", "eta8_t0.05_pow_dc", "eta8_t0.05_dc")]
+BRATE18 = (("ADRopt + limită", "stock_dc"), ("+ marjă", "eta8_dc"), ("+ marjă + prag", "eta8_t0.05_dc"))
+
+
+def _primite(scen, arms):
+    """Partea din comenzile emise de GW (GW_forwardedDown) primite de ED-uri, FLoRa, % (min, max pe brate)."""
+    v = [st.mean(100.0 * r["cmds"] * r["nDev"] / r["down"] for r in U.reps(scen, "flora", a) if r.get("down"))
+         for a in arms]
+    return min(v), max(v)
+
+
+def s18(B):
+    """Verificarea configuratiei campaniei finale (2026-10-24, documente/VERIFICARE_CONFIGURARE.md) si bratele ns-3
+    cu FEC ale verificarii din reluarea cu plasa fidela (articol_2/date_plasa.py): pasii cu FEC pe verificare cu
+    plasa veche si cu cea fidela, FLoRa cu decodorul corectat; ambele suprapuneri sunt puse la loc la sfarsit."""
+    import date_fec128 as DF
+    import date_plasa as DP
+    F = "_fectrue"
+    DF.aplica()
+    try:
+        pasi = {lbl: [U.step("HO", "ns3", a + F, b + F), None, U.step("HO", "flora", a + F, b + F)]
+                for lbl, a, b in PASI18}
+        at14 = {a: [st.mean(r["at14"] for r in U.reps("HO", "ns3", a + F)), None] for _l, a in BRATE18}
+        DP.aplica()
+        try:
+            for lbl, a, b in PASI18:
+                pasi[lbl][1] = U.step("HO", "ns3", a + F, b + F)
+            for _l, a in BRATE18:
+                at14[a][1] = st.mean(r["at14"] for r in U.reps("HO", "ns3", a + F))
+            fid = U.stat("HO", "ns3", "stock_dc" + F)["der"]
+        finally:
+            DP.restaureaza()
+        vechi = U.stat("HO", "ns3", "stock_dc" + F)["der"]
+        cmd_p2 = _primite("P2", ("adrttn", "adropt", "adropt_eta8", "adropt_eta8_t0.05"))
+        cmd_p2f = _primite("P2", ("adrttn_nofec", "adropt_nofec", "adropt_eta8_nofec", "adropt_eta8_t0.05_nofec"))
+        cmd_ho = _primite("HO", tuple(a + f for a in ("adrttn", "stock_dc", "eta8_dc", "eta8_t0.05_dc")
+                                      for f in ("_fectrue", "_fecfalse")))
+    finally:
+        DF.restaureaza()
+    out = []
+    A = out.append
+    A("""### S18. Verificarea configurației campaniei finale; plasa cu FEC pe verificare (2026-10-24)
+
+**Ce.** Configurația efectivă a tuturor rulărilor campaniei finale, citită din fișierele de rezultate (liniile
+`par` din `.sca`, coloanele de configurare din rezumatele ns-3), cu `scripturi/tools/audit_configuratie/ruleaza.sh`
+(numai citire, ~3 min); raportul e `documente/VERIFICARE_CONFIGURARE.md`. Scenariul e identic în cele două
+simulatoare: pozițiile ED și GW (la 0,000 m), atenuarea, umbrirea, traficul, canalele, parametrii ADRopt și ai ADR
+standard, limita de 1 %% (aceeași formulă), fereastra FEC 128; niciun parametru nu variază între repetiții.
+
+**Plasa cu FEC.** Runnerele ns-3 dădeau `FALLBACK_KEEP_TP=1` (plasa fidelă, ca FLoRa) numai brațelor fără FEC;
+brațele cu FEC fără control de putere aveau plasa veche, care urcă puterea la 14 dBm. ED-uri ns-3 la 14 dBm pe
+verificare, cu FEC (plasa veche → fidelă; FLoRa 0 %%): %s. Reluarea cu plasa fidelă există din 2026-10-12
+(`run_holdout_plasacod_20261012_222550`), nefolosită până acum; ADRopt + limită iese în ea %s (campania: %s), deci
+restul configurației e același. De acum documentele o citesc prin `articol_2/date_plasa.aplica()`.
+
+| Pas, cu FEC, verificare | ns-3, plasa veche | ns-3, plasa fidelă | FLoRa | Verdict (cu plasa veche) |
+|---|---|---|---|---|""" % (
+        "; ".join("%s %s → %s %%" % (lbl, _ro(at14[a][0], 1), _ro(at14[a][1], 1)) for lbl, a in BRATE18),
+        _ro(fid, 2) + " %", _ro(vechi, 2) + " %"))
+    for lbl, _a, _b in PASI18:
+        s_v, s_f, s_fl = pasi[lbl]
+        v_v, v_f = U.verdict(s_v, s_fl), U.verdict(s_f, s_fl)
+        vv = "%s (la fel)" % v_f if v_f == v_v else "**%s** (%s)" % (v_f, v_v)
+        A("| %s | %s (%s σ) | %s (%s σ) | %s (%s σ) | %s |" % (
+            lbl, _d(s_v[0]), _ro(s_v[1], 1), _d(s_f[0]), _ro(s_f[1], 1), _d(s_fl[0]), _ro(s_fl[1], 1), vv))
+    A("""
+**Celelalte diferențe**, declarate în articolul 2 și în raport (subcapitolul 6.12):
+- cadrele: ns-3 24 B (antet 9 B, fără MIC) / 28 B cu FEC, FLoRa 32 / 40 B (antet MAC 17 B), cu formula proprie a
+  timpului în aer: +6…36 %%; limita ADRopt presupune în ambele cadrul LoRaWAN de 28 B;
+- structura codării: cadre sursă și codate separate în ambele porturi, lucrarea pune redundanța în fiecare cadru;
+- pachete per ED: FLoRa 200 (apoi tace până la 65.000 s), ns-3 ~216;
+- comenzile emise și neprimite în FLoRa (D9, preluarea receptorului ED): ED-urile primesc %s–%s %% din comenzile emise
+  în celula densă cu FEC, %s–%s %% fără FEC, %s–%s %% pe verificare;
+- ștergerile din coada MAC-ului FLoRa (D11): 0–0,33 %% în seturile ADRopt, 0,5–0,76 %% la standard în baleiajul SNR;
+- blocarea downlink-ului: ns-3 a rulat cu fereastra FEC 32 (`reproduce_ue.sh` nu dă `--fecWindow`), FLoRa cu 128;
+- revenirea ADR din ED (D8): ns-3 urcă puterea, FLoRa SF-ul;
+- celula densă: plasa veche rămâne în brațele ns-3 cu FEC (≤ 0,1 %% ED la 14 dBm; la alegerea marjei 0,9 %% la η = 16,
+  9,3 %% la η = 32), fără reluare; se declară.
+
+Ciclul de 1 %% al ED-urilor se raportează cum îl declară simulatoarele (decizia utilizatorului din 2026-10-24);
+ciclul efectiv al FLoRa se măsoară mai târziu.
+
+**Reluările FLoRa care nu reproduc arhiva** (40 din 2.437, S17): pe verificare, divergența urmează data rulării
+originale (toate cele 21 din 2026-10-02 diferă, cele 6 din 2026-10-05 nu), iar `NetworkServerApp.cc` s-a schimbat
+pe 2026-10-05; mediana 0,09 pp, maximum 1,4 pp înainte de decodare. Testul care lămurește: o rulare din 02.10
+reluată de două ori cu biblioteca actuală.
+
+**Documentele.** Pe 2026-10-24 au fost aduse la zi articolul 2 RO/EN, raportul UTCN (subcapitolul 6.12 nou),
+rezumatul SIITME (cifrele FLoRa corectate) și prezentările RO/EN (cifrele FLoRa corectate, verificarea cu plasa
+fidelă, slide nou „Ce am verificat după campania finală”); se refac cu comenzile din `ADROPT_CHANGELOG.md`.
+""" % tuple(_ro(x, 0) for x in cmd_p2 + cmd_p2f + cmd_ho))
     return "\n".join(out) + "\n"

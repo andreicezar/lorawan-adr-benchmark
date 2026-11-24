@@ -30,8 +30,16 @@ simple NetworkServerApp like IApp
     // "adropt" selects the ADRopt algorithm (Coutaud et al., WiMob 2020):
     // paper-faithful optimal (SF, NbTrans, TxPower) search minimising
     // time-on-air subject to a packet-error-rate ceiling.
+    // "flora" is the server ADR of FLoRa 1.0.0 (identical up to 1.3.2), the one Yascaribay
+    // et al. (Agriculture 2022) ran: every 20 frames or on ADRACKReq, SNRm over the last 19 SNIR values
+    // (FLoRa's own minimum SNIR, noise = sensitivity of the SF + co-channel interference of any SF;
+    // adrOptTrueSnr does not apply), round(margin / 3) steps, SF down to 7, then TP -3 dB per step down
+    // to 2 dBm, +3 dB per negative step up to 14 dBm, no NbTrans, always sent. The commanded TP is
+    // rounded to the 3 dB grid (1.0.0 kept it exact; from 1.1.0 the ED truncates it to an integer).
+    // Our "max"/"avg" were changed since (window 20, floor, 2 dB, cadence).
     string adrMethod = default("max");
     double adrDeviceMargin = default(15);
+    string adrFloraCombining = default("max");   // adrMethod "flora": "max" (FLoRa default) or "avg"
 
     // --- ADRopt-specific parameters (ignored unless adrMethod == "adropt") ---
     int adroptHistoryRange = default(20);          // paper's ChHistory window

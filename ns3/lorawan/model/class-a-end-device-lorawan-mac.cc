@@ -92,7 +92,8 @@ ClassAEndDeviceLorawanMac::SendToPhy(Ptr<Packet> packetToSend)
     params.bandwidthHz = GetBandwidthFromDataRate(m_dataRate);
     params.nPreamble = m_nPreambleSymbols;
     params.crcEnabled = true;
-    params.lowDataRateOptimizationEnabled = LoraPhy::GetTSym(params) > MilliSeconds(16);
+    params.lowDataRateOptimizationEnabled =
+        m_autoLdro && LoraPhy::GetTSym(params) > MilliSeconds(16);
 
     // Wake up PHY layer and directly send the packet
 
@@ -240,6 +241,10 @@ ClassAEndDeviceLorawanMac::Receive(Ptr<const Packet> packet)
         }
     }
 
+    // UPGRADE v0.3.7 (PR #221): for an unconfirmed uplink nothing above resumes the remaining
+    // NbTrans repetitions after a frame that is not for us, or after an uplink (which reaches
+    // this MAC because the PHY does not filter I/Q polarity). If RX2 has already opened or been
+    // skipped, they are lost (see CloseSecondReceiveWindow).
     DynamicCast<EndDeviceLoraPhy>(m_phy)->SwitchToSleep();
 }
 
@@ -251,6 +256,9 @@ ClassAEndDeviceLorawanMac::FailedReception(Ptr<const Packet> packet)
     // Switch to sleep after a failed reception
     DynamicCast<EndDeviceLoraPhy>(m_phy)->SwitchToSleep();
 
+    // UPGRADE v0.3.7 (PR #221): confirmed uplinks only. If RX2 has already opened or been
+    // skipped, an unconfirmed uplink's remaining NbTrans repetitions are lost here (see
+    // CloseSecondReceiveWindow); upstream resumes them through ManageRetransmissions.
     if (m_secondReceiveWindow.IsExpired() && m_retxParams.waitingAck)
     {
         if (m_retxParams.retxLeft > 0)
@@ -353,6 +361,9 @@ ClassAEndDeviceLorawanMac::OpenSecondReceiveWindow()
 
     // Check for receiver status: if it's locked on a packet, don't open this
     // window at all.
+    // UPGRADE v0.3.7: upstream skips RX2 here too, but when that reception ends it resumes an
+    // unconfirmed uplink's NbTrans repetitions (unless the frame was a downlink for us); here
+    // they are lost (see CloseSecondReceiveWindow).
     if (DynamicCast<EndDeviceLoraPhy>(m_phy)->GetState() == EndDeviceLoraPhy::State::RX)
     {
         NS_LOG_INFO("Won't open second receive window since we are in RX mode.");
@@ -403,6 +414,14 @@ ClassAEndDeviceLorawanMac::CloseSecondReceiveWindow()
         break;
     case EndDeviceLoraPhy::State::RX:
         // PHY is receiving: let it finish
+        // UPGRADE v0.3.7 (PR #221): for an unconfirmed uplink this return loses the remaining
+        // NbTrans repetitions, unless the frame is a downlink for us: this window close is the
+        // only trigger of an unconfirmed repetition (the UnconditionalNbTransForUnconfirmed
+        // branch below), and Receive() and FailedReception() resume confirmed uplinks only.
+        // Same when RX2 is skipped because an RX1 reception is still running
+        // (OpenSecondReceiveWindow). Nothing counts these losses (documente/AUDIT_MODIFICARI.md
+        // 2.5). Upstream calls ManageRetransmissions when the reception ends and retries the
+        // repetition U(1, 3) s later, through Send(), so still within the duty cycle.
         NS_LOG_DEBUG("PHY is receiving: Receive will handle the result.");
         return;
     case EndDeviceLoraPhy::State::STANDBY:
@@ -443,6 +462,9 @@ ClassAEndDeviceLorawanMac::CloseSecondReceiveWindow()
     {
         // Paper-faithful NbTrans for unconfirmed uplinks: send one more time-diversity
         // repetition. Duty cycle / timing is re-checked inside EndDeviceLorawanMac::Send.
+        // UPGRADE v0.3.7 (PR #221): upstream repeats unconfirmed uplinks itself
+        // (ManageRetransmissions, U(1, 3) s after the window; under the 1 % duty cycle the wait
+        // is longer anyway), so this branch and its attribute become redundant.
         NS_LOG_INFO("Unconfirmed NbTrans: " << unsigned(m_retxParams.retxLeft)
                                             << " repetitions left, rescheduling transmission.");
         this->Send(m_retxParams.packet);
@@ -468,6 +490,14 @@ Time
 ClassAEndDeviceLorawanMac::GetNextClassTransmissionDelay(Time waitTime)
 {
     NS_LOG_FUNCTION_NOARGS();
+
+    // UPGRADE v0.3.7 (PR #221, issue #163): upstream postpones by 5 s while the MAC is busy, from
+    // the TX until the receive windows end, including a reception still running. Here only the
+    // window events count, so a send can reach SimpleEndDeviceLoraPhy::Send while the PHY is
+    // still receiving and be dropped there, after the MAC has counted it as sent. Under the EU
+    // 1 % duty cycle the next TX waits 99 x ToA after the previous one ends (>= 6 s for our
+    // 24/28 B uplinks), longer than the windows and any reception in them, so only runs without
+    // the duty cycle can hit this.
 
     // This is a new packet from APP; it can not be sent until the end of the
     // second receive window (if the second receive window has not closed yet)

@@ -78,6 +78,15 @@ GWS = [1, 2, 4, 8]
 ENERGIE = {"P2": [NS + "run_dense1k_n1000_ue_energie_20261005_132910",
                   NS + "run_dense1k_n1000_ue_energie_nofec_20261005_133413"]}
 
+# 2026-10-24: brate ns-3 luate din alta rulare, intregi (date_plasa.aplica(): pe verificare, bratele cu codare
+# cu plasa fidela). Gol = campania asa cum a rulat; istoricul S15–S17 se genereaza asa.
+NS3_INLOCUIRI = {}
+
+
+@lru_cache(maxsize=None)
+def _inlocuiri(dirs):
+    return N3.arms(list(dirs))
+
 
 @lru_cache(maxsize=None)
 def _load(scen, sim):
@@ -103,6 +112,10 @@ def _load(scen, sim):
 
 
 def reps(scen, sim, arm):
+    if sim == "ns3" and scen in NS3_INLOCUIRI:
+        rr = _inlocuiri(tuple(NS3_INLOCUIRI[scen])).get(arm)
+        if rr:
+            return rr
     return _load(scen, sim).get(arm, [])
 
 

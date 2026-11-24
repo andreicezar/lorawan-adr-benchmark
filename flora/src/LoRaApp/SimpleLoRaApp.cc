@@ -59,6 +59,7 @@ void SimpleLoRaApp::initialize(int stage)
         sentPackets = 0;
         receivedADRCommands = 0;
         numberOfPacketsToSend = par("numberOfPacketsToSend");
+        minIntervalPerSF = par("minIntervalPerSF");
 
         LoRa_AppPacketSent = registerSignal("LoRa_AppPacketSent");
         LoRa_AppSourcePacketSent = registerSignal("LoRa_AppSourcePacketSent");
@@ -202,7 +203,7 @@ void SimpleLoRaApp::handleMessage(cMessage *msg)
                 do {
                     timeToNextPacket = par("timeToNextPacket");
                     //if(timeToNextPacket < 3) error("Time to next packet must be grater than 3");
-                } while(timeToNextPacket <= time);
+                } while(minIntervalPerSF && timeToNextPacket <= time);   // false: Poisson (2026-11-17)
                 sendMeasurements = new cMessage("sendMeasurements");
                 scheduleAt(simTime() + timeToNextPacket, sendMeasurements);
             }

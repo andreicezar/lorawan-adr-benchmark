@@ -25,6 +25,7 @@
 #   DRY_RUN=1 ...   arata bratele si iese
 #   NUM_JOBS=n      procese in paralel (implicit 3)
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")/../.."          # ns-3 root
 NUM_JOBS=${NUM_JOBS:-3}
 SET=${SET:-p3}

@@ -32,6 +32,7 @@
 #   N=500 MOD=nou SET=eta PROPAGARE=flora bash scratch/adropt/run_dense1k_redus.sh   P1 (2026-10-01)
 #   DRY_RUN=1 ...   arata bratele si iese
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")/../.."          # ns-3 root
 N=${N:-250}; MOD=${MOD:-vechi}; SET=${SET:-calibrare}; PROPAGARE=${PROPAGARE:-veche}
 NUM_JOBS=${NUM_JOBS:-6}

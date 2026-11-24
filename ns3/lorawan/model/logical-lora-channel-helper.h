@@ -133,6 +133,15 @@ class LogicalLoraChannelHelper : public SimpleRefCount<LogicalLoraChannelHelper>
      */
     bool IsFrequencyValid(uint32_t frequencyHz) const;
 
+    /**
+     * Change the duty cycle of the SubBand a frequency belongs to (1 = no off-time, for scenarios
+     * without a regulatory duty cycle).
+     *
+     * @param frequencyHz A frequency [Hz] inside the SubBand.
+     * @param dutyCycle The new duty cycle, as a fraction in (0, 1].
+     */
+    void SetSubBandDutyCycle(uint32_t frequencyHz, double dutyCycle);
+
   private:
     /**
      * Get the SubBand a frequency belongs to, also used to test validity of a frequency.

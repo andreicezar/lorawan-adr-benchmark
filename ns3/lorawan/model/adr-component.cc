@@ -132,9 +132,9 @@ AdrComponent::BeforeSendingReply(Ptr<EndDeviceStatus> status, Ptr<NetworkStatus>
         {
             if (m_ttnCadence)
             {
-                // TTN handleUplinkADR runs once per (deduplicated) uplink. This method
-                // also runs at the reply opportunity of every NbTrans repetition, which
-                // carries the frame counter of an uplink already evaluated: skip it.
+                // TTN handleUplinkADR runs once per deduplicated uplink; this runs once per frame,
+                // repetitions included, so evaluate each FCnt once. A repetition carries the NEXT
+                // packet's FCnt (C3, UPGRADE v0.3.7 note in EndDeviceLorawanMac::DoSend).
                 const LoraDeviceAddress addr = status->m_endDeviceAddress;
                 const uint16_t fcnt = fHdr.GetFCnt();
                 auto ev = m_lastEvaluatedFCnt.find(addr);
@@ -439,7 +439,7 @@ AdrComponent::GetReceivedPower(EndDeviceStatus::GatewayList gwList)
 
 // TODO Make this more elegant
 double
-AdrComponent::GetMinSNR(EndDeviceStatus::ReceivedPacketList packetList, int historyRange)
+AdrComponent::GetMinSNR(const EndDeviceStatus::ReceivedPacketList& packetList, int historyRange)
 {
     double m_SNR;
 
@@ -466,7 +466,7 @@ AdrComponent::GetMinSNR(EndDeviceStatus::ReceivedPacketList packetList, int hist
 }
 
 double
-AdrComponent::GetMaxSNR(EndDeviceStatus::ReceivedPacketList packetList, int historyRange)
+AdrComponent::GetMaxSNR(const EndDeviceStatus::ReceivedPacketList& packetList, int historyRange)
 {
     double m_SNR;
 
@@ -493,7 +493,8 @@ AdrComponent::GetMaxSNR(EndDeviceStatus::ReceivedPacketList packetList, int hist
 }
 
 double
-AdrComponent::GetAverageSNR(EndDeviceStatus::ReceivedPacketList packetList, int historyRange)
+AdrComponent::GetAverageSNR(const EndDeviceStatus::ReceivedPacketList& packetList,
+                            int historyRange)
 {
     double sum = 0;
     double m_SNR;

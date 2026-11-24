@@ -26,12 +26,15 @@ from ..config import (
     DEFAULT_SENT_PACKETS,
     CAPTURE_THRESHOLD_DB,
     PATH_LOSS_EXPONENT,
+    REFERENCE_DISTANCE_M,
+    REFERENCE_PATH_LOSS_DB,
 )
 from .common import (
     discover_files,
     group_by_run,
     load_and_normalize,
     find_scalar_value,
+    ns_received_by_rssi,
     FileMeta,
     RunFiles,
 )
@@ -98,6 +101,9 @@ def _extract_app_sent_per_node(entries: List[Dict[str, Any]], node_idx: int) -> 
     if v is None:
         # Common fallback counters
         v = find_scalar_value(entries, scalar_name="LoRa_AppPacketSent:count", module_regex=pat)
+    if v is None:
+        # FLoRa 0.8 / AFLoRa: the app is loRaNodes[i].SimpleLoRaApp
+        v = find_scalar_value(entries, scalar_name="sentPackets", module_regex=rf"\.loRaNodes\[{node_idx}\]\.")
     if v is None:
         return None
     try:
@@ -230,7 +236,17 @@ class CollisionLoader:
 
             scalars = load_and_normalize(rf.scalars)
 
-            # Per-node sent/received (NS + app)
+            # Per-node sent/received (NS + app). Without any 'numReceivedFromNode' scalar (FLoRa
+            # 0.8 / AFLoRa never record it; FLoRa 1.x omits it when nothing arrived) the
+            # server's per-device sequence-number vectors give the count, each assigned to the
+            # device whose predicted RSSI matches (both devices transmit at the same moments).
+            has_ns_scalars = any(_RE_NS_NODE.match(str(e.get("name", "")).strip()) for e in scalars)
+            vec_recv = {}
+            if not has_ns_scalars:
+                pl0 = float((pathloss_kwargs or {}).get("pl_d0_db", REFERENCE_PATH_LOSS_DB))
+                d0 = float((pathloss_kwargs or {}).get("d0_m", REFERENCE_DISTANCE_M))
+                rx = lambda tp, d: tp - (pl0 + 10.0 * gamma * math.log10(d / d0))
+                vec_recv = ns_received_by_rssi(rf.app, {0: rx(tp1, d1), 1: rx(tp2, d2)})
             sent_by_node: Dict[int, int] = {}
             recv_by_node: Dict[int, int] = {}
 
@@ -240,7 +256,7 @@ class CollisionLoader:
                 if s is None:
                     s = self.sent_packets_default
                 if r is None:
-                    r = 0
+                    r = vec_recv.get(n, 0)
                 sent_by_node[n] = int(s)
                 recv_by_node[n] = int(r)
 

@@ -131,7 +131,9 @@ GatewayLoraPhy::~GatewayLoraPhy()
 // Uplink sensitivity (Source: SX1301 datasheet)
 // {SF7, SF8, SF9, SF10, SF11, SF12}
 // const double GatewayLoraPhy::sensitivity[6] = {-130.0, -132.5, -135.0, -137.5, -140.0, -142.5};
-const double GatewayLoraPhy::sensitivity[6] = {
+// Not const since 2026-10-17: scratch/reale/reale.cc can switch to the SX1301 values above
+// (--sensibilitateGw=sx1301) to repeat Citoni 2022, whose ns-3 used them. Nothing else writes it.
+double GatewayLoraPhy::sensitivity[6] = {
     -124.0,  // NEW: SF7 (matches Flora)
     -127.0,  // NEW: SF8 (matches Flora)
     -130.0,  // NEW: SF9 (matches Flora)

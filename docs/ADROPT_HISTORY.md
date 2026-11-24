@@ -60,6 +60,11 @@ S15: structura cadrelor FEC diferă de lucrare în ambele porturi.
 
 ## 0. Pe scurt
 
+> **2026-10-19:** cifrele FLoRa cu FEC din această secțiune, la 1000 / 500 de ED, pe topologia de verificare și
+> la 4 km, sunt cu decodorul vechi (fereastra 32). Valorile corectate și verdictele schimbate sunt în **S17**:
+> cu FEC, FLoRa livrează ~99 % în celula densă, iar efectele corecțiilor noastre sunt în FLoRa de 3–10 ori mai
+> mici.
+
 **Campania finală (S13, 2026-10-01 … 10-03), în condițiile UE** — cadența lucrării, aceeași propagare
 și ciclul de funcționare de 1% în ambele simulatoare. Toate variantele ADRopt au limita de 1% în
 căutare: „ADRopt + limită”, apoi „+ marjă” (η = 8) și „+ prag” (t = 0,05). Valori ns-3 / FLoRa, în
@@ -253,8 +258,9 @@ Garda rămâne inertă bit cu bit cu FEC. S9 folosește numai rulările reluate;
 Când nicio configurație nu atinge ținta, implementarea noastră trecea pe SF12, NbTrans maxim **și
 putere maximă**; lucrarea originală definește acea configurație la putere constantă. Cu
 controlul de putere oprit, ADRopt nu mai cobora puterea (clichet). În ns-3 se adaugă backoff-ul
-LoRaWAN din dispozitiv. Opțiunea `FallbackKeepTxPower` (implicit oprită, rezultate vechi
-reproductibile) repară asta; tabelele de mai jos folosesc plasa fidelă pentru brațele fără putere.
+LoRaWAN din dispozitiv, care urcă întâi puterea (D8). Opțiunea `FallbackKeepTxPower` (implicit
+oprită, rezultate vechi reproductibile) repară asta; tabelele de mai jos folosesc plasa fidelă
+pentru brațele fără putere.
 
 | Comparație (ns-3) | Δ livrare pp (σ) | Δ cadre | Δ energie |
 |---|---|---|---|
@@ -266,9 +272,13 @@ reproductibile) repară asta; tabelele de mai jos folosesc plasa fidelă pentru 
 | verificare, + η=2 + t, cu FEC | −1,16 (−2,1 σ) | +0,7% | +17,0% |
 
 În celula densă plasa nu contează (livrare identică în limita zgomotului); pe topologia de
-verificare fără FEC, câștigul marjei + pragului venea în întregime din clichet. FLoRa nu are
-backoff în dispozitiv, iar plasa lui nu a ridicat niciun dispozitiv la 14 dBm (puterea medie
-finală a brațelor ADRopt FLoRa este 2,00 dBm), deci clichetul este numai ns-3.
+verificare fără FEC, câștigul marjei + pragului venea în întregime din clichet. Clichetul este
+numai ns-3: plasa FLoRa păstrează puterea când controlul de putere e oprit, cum e în toate brațele
+FLoRa fără putere (`adrOptEnablePowerControl = false`), și o urcă la 14 dBm numai cu el pornit,
+implicitul NED; puterea medie finală a brațelor ADRopt FLoRa este 2,00 dBm. FLoRa are și el backoff
+în dispozitiv, dar acesta urcă SF-ul, nu puterea: ADRACKReq după 64 de uplink-uri fără downlink,
+SF + 1 după încă 32 (D8). Corectat 2026-11-18 (`AUDIT_MODIFICARI.md` 1.4); aici scria că FLoRa nu
+are backoff în dispozitiv.
 
 ### 3.4 Campania pragului: 150.000 s și 123 de rulări, nu 260.000 s și 114
 
@@ -276,7 +286,8 @@ Toate rezumatele din `run_fec_t_sweep_*` au `simTime = 150000` (41 brațe × 3 =
 probă de 3 rulări cu 200 de dispozitive la 301.000 s). Handoff §9c o descrie corect (linia
 „simTime=150000”), dar articolul (VI.A și legenda Fig. 9), handoff E2/§9e și cifra „114 rulări”
 o confundă cu campania de 260.000 s din 14.09 (LUNG260k_0914, 12 rulări, 4 brațe), care este cea
-cu livrarea brută 78,3% / 83,5%. De corectat în documente.
+cu livrarea brută 78,3% / 83,5%. Corectat în generatoarele articolului pe 2026-09-28 și în handoff
+pe 2026-11-18; catalogul păstrează versiunea datată.
 
 ### 3.5 Diferențe de model cunoscute (nu erori)
 
@@ -291,7 +302,9 @@ cu livrarea brută 78,3% / 83,5%. De corectat în documente.
 - **Propagarea:** în campaniile inițiale celula densă din ns-3 folosea 3,76 / 7,7 dB la 1 m, FLoRa
   2,08 / 103,139 dB la 100 m (în celula densă, 3–20 dB diferență); în campania finală ambele folosesc
   modelul FLoRa.
-- **Backoff-ul ADR din dispozitiv** (după 64+32 de uplink-uri fără downlink, puterea urcă): numai ns-3.
+- **Backoff-ul ADR din dispozitiv** (D8, după 64 + 32 de uplink-uri fără downlink): există în ambele.
+  ns-3 urcă întâi puterea la 14 dBm, apoi SF-ul; FLoRa cere ADRACKReq la 64 și urcă SF-ul cu 1, fără să
+  atingă puterea (corectat 2026-11-18; aici scria „puterea urcă: numai ns-3”).
 - **Energia:** ns-3 model liniar al amplificatorului (4,9 mA la 2 dBm, 76 mA la 14 dBm), FLoRa tabel
   (24 / 44 mA). Nivelurile absolute diferă de ~7 ori, cauză neverificată.
 - **Contoare FLoRa înșelătoare:** `sentPacketsFromNodes` (server) este nivel aplicație, orb la
@@ -1296,8 +1309,8 @@ refăcută față de sarcina utilă deterministă a encoderului (scalarul `FEC_g
 **Verificarea.** Lungimea și momentele cadrelor nu se schimbă, corecția nu consumă numere aleatoare,
 iar decodarea nu intră în deciziile ADR, deci o rulare reluată trebuie să reproducă bit cu bit toți
 scalarii în afară de `FEC_gf256_total_recovered` și `LoRa_NS_DER_after_FEC_gf256`. Biblioteca veche,
-rulată din nou pe două configurații de probă (un dispozitiv), reproduce arhiva identic. Rezultat: **1198 din
-1208** rulări reluate sunt identice cu arhiva în afara celor doi scalari; celelalte 10, toate cu 100–200 de dispozitive (4 km și downlink, contenție mare), diferă în traiectorie. Rularea de control (4 km, 100 de dispozitive, standard, rep1, `omnet/flora_fec128/verifica_repetabilitate.sh`) arată că diferențele vin din FLoRa, nu din corecție: biblioteca **veche**, rulată din nou, diferă de propria ei rulare din arhivă în 2191 valori, iar reluarea corectată în 124 — nerepetabilitatea FLoRa la contenție mare, ca pe 2026-10-06. Surse refăcute cu alt conținut
+rulată din nou pe două configurații de probă (un dispozitiv), reproduce arhiva identic. Rezultat: **2397 din
+2437** rulări reluate sunt identice cu arhiva în afara celor doi scalari; celelalte 40, toate cu 100–1000 de dispozitive și contenție mare (`n1000_ue` 7, `n500_ue` 2, `holdout_nou` 21, `ned4km_ue` 8, `dlstarv_ue` 2), diferă în traiectorie. Rularea de control (4 km, 100 de dispozitive, standard, rep1, `omnet/flora_fec128/verifica_repetabilitate.sh`) arată că diferențele vin din FLoRa, nu din corecție: biblioteca **veche**, rulată din nou, diferă de propria ei rulare din arhivă în 2191 valori, iar reluarea corectată în 124 — nerepetabilitatea FLoRa la contenție mare, ca pe 2026-10-06. Surse refăcute cu alt conținut
 decât cel trimis: **0**.
 
 **Celula densă cu codare** (campania finală, 3 repetiții; *direct* = cadre logice primite / trimise,
@@ -1305,10 +1318,10 @@ decât cel trimis: **0**.
 
 | Braț | ns-3 direct % | ns-3 după decodare % | ns-3 refăcute % | FLoRa direct % | FLoRa după decodare %, vechi → corectat | FLoRa refăcute %, vechi → corectat |
 |---|---|---|---|---|---|---|
-| standard | 72,1 | 98,6 | 94,9 | 79,4 | 86,5 → în lucru | 34,4 → în lucru |
-| ADRopt + limită | 63,8 | 94,5 | 84,9 | 74,3 | 82,1 → în lucru | 30,6 → în lucru |
-| + marjă | 65,4 | 96,4 | 89,6 | 75,4 | 83,3 → în lucru | 32,1 → în lucru |
-| + marjă + prag | 72,9 | 98,1 | 93,1 | 81,9 | 88,6 → în lucru | 37,1 → în lucru |
+| standard | 72,1 | 98,6 | 94,9 | 79,4 | 86,5 → **99,4** | 34,4 → **97,1** |
+| ADRopt + limită | 63,8 | 94,5 | 84,9 | 74,3 | 82,1 → **99,0** | 30,6 → **96,0** |
+| + marjă | 65,4 | 96,4 | 89,6 | 75,4 | 83,3 → **99,2** | 32,1 → **96,6** |
+| + marjă + prag | 72,9 | 98,1 | 93,1 | 81,9 | 88,6 → **99,7** | 37,1 → **98,4** |
 
 Cu decodorul vechi FLoRa refăcea în jur de o treime din pierderi, aproape cât partea de surse acoperite
 (32 din 101 = 31,7%). Două dintre cele patru brațe o depășesc puțin, pentru că pierderile sunt concentrate
@@ -1320,10 +1333,10 @@ FLoRa, 6 dB în ns-3, 3.5) — poarta FLoRa pierde și ea recepțiile cât emite
 
 | Pas | ns-3 | FLoRa vechi | verdict vechi | FLoRa corectat | verdict corectat |
 |---|---|---|---|---|---|
-| ADRopt + limită față de standard | −4,07 (−23,4 σ) | −4,38 (−60,9 σ) | se reproduce | în lucru | — |
-| + marjă (η = 8) | +1,91 (+9,8 σ) | +1,15 (+18,3 σ) | se reproduce | în lucru | — |
-| + prag (t = 0,05) | +1,70 (+13,9 σ) | +5,35 (+88,9 σ) | se reproduce | în lucru | — |
-| ADRopt + limită + marjă + prag față de standard | −0,46 (−5,5 σ) | +2,11 (+30,4 σ) | semne opuse | în lucru | — |
+| ADRopt + limită față de standard | −4,07 (−23,4 σ) | −4,38 (−60,9 σ) | se reproduce | −0,43 (−9,9 σ) | se reproduce |
+| + marjă (η = 8) | +1,91 (+9,8 σ) | +1,15 (+18,3 σ) | se reproduce | +0,19 (+4,1 σ) | se reproduce |
+| + prag (t = 0,05) | +1,70 (+13,9 σ) | +5,35 (+88,9 σ) | se reproduce | +0,54 (+10,1 σ) | se reproduce |
+| ADRopt + limită + marjă + prag față de standard | −0,46 (−5,5 σ) | +2,11 (+30,4 σ) | semne opuse | +0,30 (+6,0 σ) | semne opuse |
 
 Fără codare, unde decodorul nu intervine, FLoRa livrează mai mult decât ns-3: ADRopt + limită 87,7 față
 de 81,0 %, standardul 80,4 față de 72,3 % (FLoRa / ns-3). Și în campaniile inițiale FLoRa ieșea mult sub ns-3
@@ -1338,8 +1351,8 @@ surse (3,8%). Platoul arăta bine (~99,3%), dar pragul cere 99%, iar peste 98% l
 |---|---|---|---|---|
 | ADRopt + limită, campania finală | −19 / −21 / −22,5 / −24 | −17,5 / −20 / −21 / −22,5 | −19 / −20,5 / −22 / −23,5 | −21,5 / −22,5 / −24 / −25 |
 | ADR standard, campania finală | −19,5 / −22 / −23,5 / −24,5 | −17,5 / −20,5 / −21 / −23 | −19,5 / −20,5 / −22 / −23,5 |  |
-| ADRopt fără limită (FLoRa și fără ciclul dispozitivelor) | −19,5 / −22 / −23 / −24 | −19,5 / −21 / −23 / −23,5 | în lucru (0 din 580) |  |
-| ADR standard, FLoRa fără ciclul dispozitivelor | −19,5 / −22 / −23,5 / −24,5 | −17,5 / −19,5 / −22 / −23,5 | în lucru (0 din 580) |  |
+| ADRopt fără limită (FLoRa și fără ciclul dispozitivelor) | −19,5 / −22 / −23 / −24 | −19,5 / −21 / −23 / −23,5 | −20,5 / −21 / −23 / −24 |  |
+| ADR standard, FLoRa fără ciclul dispozitivelor | −19,5 / −22 / −23,5 / −24,5 | −17,5 / −19,5 / −22 / −23,5 | −19,5 / −20,5 / −22 / −23,5 |  |
 
 Acordul ADRopt între simulatoare, în campania finală: **0–0,5 dB** (înainte de corecție 1–1,5 dB). Față de lucrare:
 ns-3 cu 1–2,5 dB mai conservator, FLoRa cu 1,5–2,5 dB.
@@ -1349,17 +1362,17 @@ duratelor rulărilor originale; *reluate* = rulări corectate terminate în `<se
 
 | Set (`rezultate/flora/redus/`) | rulări | cu codare | surse per dispozitiv | surse acoperite de decodorul vechi % | ore | reluate | ore rămase |
 |---|---|---|---|---|---|---|---|
-| `n1000_ue` | 69 | 24 | 101 | 31,7 | 40,2 | 0 | 40,2 |
-| `n500_ue` | 33 | 18 | 101 | 31,7 | 5,5 | 0 | 5,5 |
-| `holdout_nou` | 54 | 27 | 101 | 31,7 | 11,4 | 0 | 11,4 |
+| `n1000_ue` | 69 | 24 | 101 | 31,7 | 40,2 | 24 | 0,0 |
+| `n500_ue` | 33 | 18 | 101 | 31,7 | 5,5 | 18 | 0,0 |
+| `holdout_nou` | 54 | 27 | 101 | 31,7 | 11,4 | 27 | 0,0 |
 | `ned4km_ue` | 30 | 30 | 151 | 36,4 | 0,5 | 30 | 0,0 |
 | `dlstarv_ue` | 18 | 18 | 151 | 36,4 | 0,6 | 18 | 0,0 |
 | `snr_prag_ue` | 580 | 580 | 2501 | 96,2 | 2,4 | 580 | 0,0 |
 | `snr_prag_adrttn_ue` | 580 | 580 | 2501 | 96,2 | 2,3 | 580 | 0,0 |
-| `snr_prag` | 580 | 580 | 2501 | 96,2 | 3,7 | 0 | 3,7 |
-| `snr_prag_adrttn` | 580 | 580 | 2501 | 96,2 | 3,6 | 0 | 3,6 |
+| `snr_prag` | 580 | 580 | 2501 | 96,2 | 3,7 | 580 | 0,0 |
+| `snr_prag_adrttn` | 580 | 580 | 2501 | 96,2 | 3,6 | 580 | 0,0 |
 
-Rămase: 64,5 ore de calcul, ~11 ore cu 6 rulări simultane. Seturile FLoRa mai vechi cu codare (campaniile
+Toate seturile campaniei finale cu codare sunt reluate. Seturile FLoRa mai vechi cu codare (campaniile
 inițiale) au aceeași eroare și nu se reiau: documentele folosesc campania finală. **Neatinse:** toate
 rezultatele fără codare și toate rezultatele ns-3.
 
@@ -1368,7 +1381,7 @@ rezultatele fără codare și toate rezultatele ns-3.
   + prag față de standard, cu codare (−0,46 / +2,11 pp, ns-3 / FLoRa, înainte de corecție);
 - acordul de 1–1,5 dB pe pragul SNR: titlul Fig. 2, articolul RO/EN, rezumatul SIITME; în S13 și
   „limita costă 1–2 dB în FLoRa”;
-- curba η crescătoare din FLoRa cu codare (P1, `n500_ue`, nereluat);
+- curba η crescătoare din FLoRa cu codare (P1, `n500_ue`; reluat, S17: urcă acum mult mai puțin);
 - legenda Fig. 8 („în FLoRa livrarea comenzilor pe downlink limitează toate variantele”), decalajul
   blocării downlink-ului din Fig. 12 și atribuirea livrării mai mici din FLoRa, cu codare, downlink-ului
   (handoff, nota despre t = 0,05).
@@ -1439,6 +1452,137 @@ valide):
 Cu codare, simulatoarele sunt de acord (același verdict sau nesemnificativ în ambele) pe 4 din 4 pași. La
 1000 de dispozitive, cu decodorul FLoRa greșit, „ADRopt + limită + marjă + prag față de standard” ieșea
 „semne opuse”.
+
+
+### S17. Seturile cu codare de 1000 / 500 și verificarea, cu decodorul FLoRa corectat (2026-10-18 … 19)
+
+**Ce.** Ultimele seturi FLoRa cu codare rulate cu decodorul vechi (fereastra efectivă 32, S15):
+- celula densă de 1000 (`n1000_ue`, 24 de rulări cu FEC);
+- marja la 500 (`n500_ue`, 18);
+- topologia de verificare (`holdout_nou`, 27).
+
+Rulate cu `omnet/flora_fec128/ruleaza.sh PARTI=dense1000 REIA=1` (11 h 02 min, 6 în paralel); ieșirile în
+`rezultate/flora/redus/<set>_fec128/`. Payload-uri recuperate greșit (`FEC_gf256_payload_mismatch`, și în baleiajele
+„ref”): 0. ns-3 și
+rulările fără FEC nu se schimbă.
+
+**Cum se citesc.**
+- `articol_2/date_fec128.py` face ca `date_ue.py` să citească rulările FLoRa cu FEC din `<set>_fec128` (HO: 27 din 54 de fișiere, P1: 18 din 33 de fișiere, P2: 24 din 42 de fișiere), iar
+  restul din seturile vechi.
+- Tot de acolo vin baleiajele SNR „ue”, 4 km și downlink-ul, corectate pe 2026-10-12.
+- Baleiajele SNR „ref” (fără limită, fără ciclu în FLoRa): reluate pe 2026-10-19 (2 × 580 de rulări, 39 min), citite tot din `<set>_fec128`.
+- Toate cifrele, în ambele variante: `python3 articol_2/date_ue.py` și `python3 articol_2/date_fec128.py`.
+
+**Livrarea FLoRa cu FEC** (%, vechi → corectat; ns-3 între paranteze, neschimbat):
+
+| Braț | celula de 1000 | topologia de verificare |
+|---|---|---|
+| ADR standard | 86,51 → 99,41 (98,58) | 64,08 → 83,44 (75,06) |
+| ADRopt + limită | 82,13 → 98,98 (94,51) | 62,03 → 82,32 (64,47) |
+| + marjă (η = 8) | 83,28 → 99,17 (96,42) | 63,88 → 83,52 (73,13) |
+| + marjă + prag | 88,63 → 99,71 (98,12) | 65,97 → 84,26 (73,91) |
+
+**Pașii, cu FEC** (Δ livrare pp: ns-3 / FLoRa corectat; între paranteze FLoRa cu decodorul vechi):
+
+| Pas | ns-3 / FLoRa | Verdict acum (înainte) |
+|---|---|---|
+| 1000: ADRopt + limită față de standard | −4,07 / −0,43 (−4,38) | se reproduce (la fel) |
+| 1000: + marjă | +1,91 / +0,19 (+1,15) | se reproduce (la fel) |
+| 1000: + prag | +1,70 / +0,54 (+5,35) | se reproduce (la fel) |
+| 1000: marjă + prag față de ADRopt + limită | +3,61 / +0,73 (+6,49) | se reproduce (la fel) |
+| 1000: ADRopt + limită + marjă + prag față de standard | −0,46 / +0,30 (+2,11) | semne opuse (la fel) |
+| 1000: + putere | −0,75 / +0,02 (−0,96) | **numai în ns-3** (se reproduce) |
+| 1000: + putere cu gardă | +2,46 / +0,40 (+1,31) | se reproduce (la fel) |
+| 1000: garda față de putere fără gardă | +3,21 / +0,38 (+2,27) | se reproduce (la fel) |
+| 1000: + putere cu gardă, după marjă + prag | −2,12 / −0,42 (−1,25) | se reproduce (la fel) |
+| 1000: marjă + prag + putere cu gardă față de standard | −2,58 / −0,11 (+0,87) | **numai în ns-3** (semne opuse) |
+| 1000: scoaterea codării (marjă + prag) | −14,17 / −11,76 (−0,67) | se reproduce (la fel) |
+| 500: η = 2 față de η = 0 | +0,39 / +0,09 (+0,21) | **nesemnificativ în ambele** (numai în FLoRa) |
+| 500: η = 8 față de η = 0 | +0,97 / +0,26 (+1,17) | se reproduce (la fel) |
+| 500: η = 16 față de η = 0 | +1,30 / +0,31 (+1,79) | se reproduce (la fel) |
+| 500: η = 32 față de η = 0 | +1,62 / +0,41 (+3,30) | se reproduce (la fel) |
+| verificare: ADRopt + limită față de standard | −10,58 / −1,12 (−2,04) | **numai în ns-3** (se reproduce) |
+| verificare: + marjă | +8,66 / +1,19 (+1,85) | **numai în ns-3** (se reproduce) |
+| verificare: + prag | +0,78 / +0,75 (+2,09) | **nesemnificativ în ambele** (numai în FLoRa) |
+| verificare: marjă + prag față de ADRopt + limită | +9,44 / +1,94 (+3,94) | se reproduce (la fel) |
+| verificare: ADRopt + limită + marjă + prag față de standard | −1,14 / +0,82 (+1,90) | **nesemnificativ în ambele** (numai în FLoRa) |
+| verificare: + putere, după marjă + prag | −0,84 / −1,68 (−2,08) | **nesemnificativ în ambele** (numai în FLoRa) |
+
+**Celelalte seturi corectate pe 2026-10-12**, pe care documentele încă le citeau din seturile vechi:
+- **4 km, o poartă:** FLoRa, ADRopt + limită / standard: 99,34 / 99,12; 98,10 / 98,63; 96,32 / 96,44; 96,75 / 96,81; 98,68 / 89,60 la 1 / 10 / 50 / 100 / 200 ED.
+  - „ADRopt + limită e sub standard de la 10 la 100 de ED” rămâne numai în ns-3 (−12,52 … −6,76).
+  - La 200 ED, FLoRa: +9,08.
+- **Pragul SNR, campania finală (ue), 1 / 2 / 4 / 8 GW:**
+  - ADRopt + limită: FLoRa −19 / −20,5 / −22 / −23,5 dB, ns-3 −19 / −21 / −22,5 / −24 dB;
+  - standard: FLoRa −19,5 / −20,5 / −22 / −23,5 dB, ns-3 −19,5 / −22 / −23,5 / −24,5 dB.
+- **Pragul SNR, campania de referință (ref: fără limită, fără ciclu în FLoRa):**
+  - ADRopt: FLoRa −20,5 / −21 / −23 / −24 dB, ns-3 −19,5 / −22 / −23 / −24 dB;
+  - standard: FLoRa −19,5 / −20,5 / −22 / −23,5 dB, ns-3 −19,5 / −22 / −23,5 / −24,5 dB.
+- **Blocarea downlink-ului** (200 ED, SF inițial 11 / 12): FLoRa 75,8 / 75,3 % → 89,3 / 84,1 %; ns-3 ≥ 98,8 %.
+  Pragul la SF11 rămâne.
+
+**Ce înseamnă.**
+- **Cu FEC, FLoRa livrează acum 99,0–99,7 % în celula de 1000, ca ns-3.** Codarea recuperează în FLoRa aproape
+  toate pierderile, deci corecțiile noastre au acolo mult mai puțin de adăugat: +0,73 pp, față de +3,61 în ns-3.
+- **Celula densă:** pașii își păstrează semnul în ambele simulatoare, cu excepțiile marcate mai sus. Mărimile diferă
+  după cât lasă codarea nerecuperat.
+- **Topologia de verificare:** efectele mari din ns-3 (ADRopt sub standard −10,58, marja +8,66) apar în FLoRa de ~8 ori
+  mai mici și nesemnificative la 3 repetiții. Se reproduce numai efectul corecțiilor față de ADRopt.
+- **Fără FEC nu se schimbă nimic.** Pentru direcția fără FEC, codarea valorează 12–14 pp în celula densă, în
+  ambele simulatoare: acesta e golul pe care o corecție fără FEC îl are de acoperit.
+- **Documentele.** Pe 2026-10-19 au fost aduse la cifrele corectate generatoarele figurilor (`date_fec128.aplica()`),
+  ale articolului 2 RO/EN și ale raportului UTCN (subcapitolul 6.11 nou, rezerva pentru campaniile inițiale);
+  documentele se refac cu comenzile din `ADROPT_CHANGELOG.md`. Prezentările și rezumatul SIITME au încă cifrele vechi.
+
+
+### S18. Verificarea configurației campaniei finale; plasa cu FEC pe verificare (2026-10-24)
+
+**Ce.** Configurația efectivă a tuturor rulărilor campaniei finale, citită din fișierele de rezultate (liniile
+`par` din `.sca`, coloanele de configurare din rezumatele ns-3), cu `scripturi/tools/audit_configuratie/ruleaza.sh`
+(numai citire, ~3 min); raportul e `documente/VERIFICARE_CONFIGURARE.md`. Scenariul e identic în cele două
+simulatoare: pozițiile ED și GW (la 0,000 m), atenuarea, umbrirea, traficul, canalele, parametrii ADRopt și ai ADR
+standard, limita de 1 % (aceeași formulă), fereastra FEC 128; niciun parametru nu variază între repetiții.
+
+**Plasa cu FEC.** Runnerele ns-3 dădeau `FALLBACK_KEEP_TP=1` (plasa fidelă, ca FLoRa) numai brațelor fără FEC;
+brațele cu FEC fără control de putere aveau plasa veche, care urcă puterea la 14 dBm. ED-uri ns-3 la 14 dBm pe
+verificare, cu FEC (plasa veche → fidelă; FLoRa 0 %): ADRopt + limită 0,9 → 0,9 %; + marjă 12,2 → 0,9 %; + marjă + prag 12,0 → 0,6 %. Reluarea cu plasa fidelă există din 2026-10-12
+(`run_holdout_plasacod_20261012_222550`), nefolosită până acum; ADRopt + limită iese în ea 64,47 % (campania: 64,47 %), deci
+restul configurației e același. De acum documentele o citesc prin `articol_2/date_plasa.aplica()`.
+
+| Pas, cu FEC, verificare | ns-3, plasa veche | ns-3, plasa fidelă | FLoRa | Verdict (cu plasa veche) |
+|---|---|---|---|---|
+| ADRopt + limită față de standard | −10,58 (−16,9 σ) | −10,58 (−16,9 σ) | −1,12 (−2,3 σ) | numai în ns-3 (la fel) |
+| + marjă | +8,66 (11,7 σ) | +7,71 (14,5 σ) | +1,19 (2,9 σ) | numai în ns-3 (la fel) |
+| + prag | +0,78 (1,3 σ) | −0,32 (−0,4 σ) | +0,75 (1,4 σ) | nesemnificativ în ambele (la fel) |
+| marjă + prag față de ADRopt + limită | +9,44 (17,6 σ) | +7,39 (8,4 σ) | +1,94 (4,0 σ) | se reproduce (la fel) |
+| ADRopt + limită + marjă + prag față de standard | −1,14 (−2,6 σ) | −3,19 (−3,9 σ) | +0,82 (1,4 σ) | **numai în ns-3** (nesemnificativ în ambele) |
+| limita pe marjă + prag | +1,22 (5,3 σ) | −0,98 (−1,3 σ) | +0,29 (0,6 σ) | **nesemnificativ în ambele** (numai în ns-3) |
+| + putere după marjă + prag | −0,84 (−1,2 σ) | +1,21 (1,2 σ) | −1,68 (−1,8 σ) | nesemnificativ în ambele (la fel) |
+
+**Celelalte diferențe**, declarate în articolul 2 și în raport (subcapitolul 6.12):
+- cadrele: ns-3 24 B (antet 9 B, fără MIC) / 28 B cu FEC, FLoRa 32 / 40 B (antet MAC 17 B), cu formula proprie a
+  timpului în aer: +6…36 %; limita ADRopt presupune în ambele cadrul LoRaWAN de 28 B;
+- structura codării: cadre sursă și codate separate în ambele porturi, lucrarea pune redundanța în fiecare cadru;
+- pachete per ED: FLoRa 200 (apoi tace până la 65.000 s), ns-3 ~216;
+- comenzile emise și neprimite în FLoRa (D9, preluarea receptorului ED): ED-urile primesc 54–85 % din comenzile emise
+  în celula densă cu FEC, 30–69 % fără FEC, 31–64 % pe verificare;
+- ștergerile din coada MAC-ului FLoRa (D11): 0–0,33 % în seturile ADRopt, 0,5–0,76 % la standard în baleiajul SNR;
+- blocarea downlink-ului: ns-3 a rulat cu fereastra FEC 32 (`reproduce_ue.sh` nu dă `--fecWindow`), FLoRa cu 128;
+- revenirea ADR din ED (D8): ns-3 urcă puterea, FLoRa SF-ul;
+- celula densă: plasa veche rămâne în brațele ns-3 cu FEC (≤ 0,1 % ED la 14 dBm; la alegerea marjei 0,9 % la η = 16,
+  9,3 % la η = 32), fără reluare; se declară.
+
+Ciclul de 1 % al ED-urilor se raportează cum îl declară simulatoarele (decizia utilizatorului din 2026-10-24);
+ciclul efectiv al FLoRa se măsoară mai târziu.
+
+**Reluările FLoRa care nu reproduc arhiva** (40 din 2.437, S17): pe verificare, divergența urmează data rulării
+originale (toate cele 21 din 2026-10-02 diferă, cele 6 din 2026-10-05 nu), iar `NetworkServerApp.cc` s-a schimbat
+pe 2026-10-05; mediana 0,09 pp, maximum 1,4 pp înainte de decodare. Testul care lămurește: o rulare din 02.10
+reluată de două ori cu biblioteca actuală.
+
+**Documentele.** Pe 2026-10-24 au fost aduse la zi articolul 2 RO/EN, raportul UTCN (subcapitolul 6.12 nou),
+rezumatul SIITME (cifrele FLoRa corectate) și prezentările RO/EN (cifrele FLoRa corectate, verificarea cu plasa
+fidelă, slide nou „Ce am verificat după campania finală”); se refac cu comenzile din `ADROPT_CHANGELOG.md`.
 
 
 ## 5. Inventarul — ce avem și ce nu avem
@@ -1525,9 +1669,10 @@ diferă, au prioritate; documentele de la 2026-10-03 le folosesc pe ele.
   despre downlink rămâne.
 - **Orice cifră de cadre din ns-3 din documente** (3.1): se recalculează din `_nodes.csv`, fără rulări.
 - **FLoRa, rezultatele cu codare** (S15): fereastra FEC efectivă era 32, nu 128. Corectată 2026-10-12;
-  reluate baleiajele SNR, 4 km, downlink-ul și campania cu 100 de dispozitive (S16). De reluat: celula densă
-  de 1000 (`n1000_ue`, 24 de rulări), η la 500 (`n500_ue`, 18), verificarea (`holdout_nou`, 27); campaniile
-  inițiale nu se reiau. ns-3 și rezultatele fără codare rămân valabile.
+  reluate baleiajele SNR, 4 km, downlink-ul și campania cu 100 de dispozitive (S16), apoi pe 2026-10-18 … 19
+  celula densă de 1000 (`n1000_ue`, 24 de rulări), η la 500 (`n500_ue`, 18) și verificarea (`holdout_nou`, 27):
+  S17; baleiajele SNR „ref” pe 2026-10-19 (S17). Campaniile inițiale nu se reiau. ns-3 și rezultatele fără codare
+  rămân valabile.
 
 ### 5.6 Netestat
 
@@ -1586,9 +1731,9 @@ datată). În plus, documentele spun acum explicit condițiile fiecărei compara
 9. Fereastra FEC din FLoRa (S15): ~~corecția în cod și verificarea bit cu bit~~ — făcute 2026-10-12,
    împreună cu reluarea baleiajelor SNR, a 4 km, a downlink-ului, cu campania de 100 de dispozitive (S16),
    cu reluarea celor 7 rulări oprite și cu rularea de control (nerepetabilitatea FLoRa, S15).
-   Rămân: seturile cu codare de 1000 / 500 (S15, „ore rămase”; `omnet/flora_fec128/ruleaza.sh`
-   PARTI=dense1000); trecerea corecției în `omnet/flora/src`; lista cadrelor FEC primite, salvată de server
-   (nefăcută); apoi documentele. Separat: structura cadrelor FEC (S15) se declară în documente.
+   ~~Seturile cu codare de 1000 / 500 și verificarea~~ — făcute 2026-10-18 … 19 (S17). Rămân: trecerea corecției
+   în `omnet/flora/src`; lista cadrelor FEC primite, salvată de server (nefăcută); apoi documentele, regenerate
+   cu `articol_2/date_fec128.py`. Separat: structura cadrelor FEC (S15) se declară în documente.
 
 ## 7. Reproducere
 

@@ -57,7 +57,7 @@ CMAP = {
     "adropt_eta2pow": "#d62728",
     "adropt_powguard_r0.3": "#8c564b",
     "adropt_powguard_r0.5": "#e377c2",
-    "adropt_powguard_r0.7": "#7f7f7f",
+    "adropt_powguard_r0.7": "#637939",
     "adropt_nbfloor_t0.05": "#17becf",
     "adropt_nbfloor_t0.10": "#bcbd22",
     "adropt_nbfloor_t0.1": "#bcbd22",
@@ -91,6 +91,21 @@ LMAP = {
     "nofec_nbeta": "ADRopt nbeta NO-FEC",
     "nofec_adrttn": "ADR-TTN NO-FEC",
 }
+# culorile bratelor din afara CMAP (verificarea ho_*, pornirea flotei rw_*, bratele campaniei finale);
+# fara gri, ca bratele sa nu iasa necolorate
+PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17becf",
+           "#bcbd22", "#393b79", "#ad494a", "#637939", "#8c6d31", "#7b4173", "#3182bd", "#e6550d",
+           "#31a354", "#756bb1", "#843c39", "#de9ed6"]
+
+
+def arm_colors(methods):
+    """{brat: culoare}: CMAP pentru bratele cunoscute, PALETTE in ordinea alfabetica pentru celelalte,
+    fara culorile deja luate; aceleasi brate primesc aceleasi culori in toate figurile rularii."""
+    out = {m: CMAP[m] for m in methods if m in CMAP}
+    free = [c for c in PALETTE if c not in out.values()] or PALETTE
+    for i, m in enumerate(sorted(m for m in methods if m not in CMAP)):
+        out[m] = free[i % len(free)]
+    return out
 
 # FLoRa fara --etichete-ns3: tiparele vechi ale numelor .sca (arhiva din august) -> brat
 FLORA_LEGACY = [
@@ -233,12 +248,18 @@ def filter_by_scenario(runs, scenario):
 
 # ------------------------------------------------------------------ figurile
 def _per_arm(runs, width, draw):
-    """O figura cu un panou pe brat, in ordinea alfabetica a bratelor."""
+    """O figura cu un panou pe brat, in ordinea alfabetica a bratelor, pe randuri de cel mult 4 panouri
+    (3 cand numarul bratelor se imparte la 3 si nu la 4, ex. pornirea flotei: 3 metode x 3 porti)."""
     methods = sorted(runs.keys())
     n = max(len(methods), 1)
-    fig, axes = plt.subplots(1, n, figsize=(width * n, 4.5), squeeze=False)
-    for i, m in enumerate(methods):
-        draw(axes[0][i], m)
+    ncols = n if n <= 4 else (3 if n % 3 == 0 and n % 4 else 4)
+    nrows = -(-n // ncols)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(width * ncols, 4.5 * nrows), squeeze=False)
+    flat = axes.ravel()
+    for ax, m in zip(flat, methods):
+        draw(ax, m)
+    for ax in flat[len(methods):]:
+        ax.set_visible(False)
     fig.tight_layout()
     return fig
 
@@ -251,12 +272,14 @@ def _save(fig, out_dir, name):
 
 
 def plot_sf_histogram(runs, out_dir):
+    col = arm_colors(runs)
+
     def draw(ax, m):
         all_sf = [nd["finalSF"] for r in runs[m] for nd in r["nodes"]]
         sfs = range(7, 13)
         total = len(all_sf) or 1
         pcts = [100.0 * all_sf.count(sf) / total for sf in sfs]
-        ax.bar(sfs, pcts, color=CMAP.get(m, "#999"), edgecolor="black", linewidth=0.5)
+        ax.bar(sfs, pcts, color=col[m], edgecolor="black", linewidth=0.5)
         for x, p in zip(sfs, pcts):
             if p > 1:
                 ax.text(x, p + 0.5, f"{p:.0f}%", ha="center", fontsize=8)
@@ -270,12 +293,14 @@ def plot_sf_histogram(runs, out_dir):
 
 
 def plot_nbtrans_histogram(runs, out_dir):
+    col = arm_colors(runs)
+
     def draw(ax, m):
         all_nb = [nd["finalNbTrans"] for r in runs[m] for nd in r["nodes"]]
         nbs = [1, 2, 3]
         total = len(all_nb) or 1
         pcts = [100.0 * all_nb.count(nb) / total for nb in nbs]
-        ax.bar(nbs, pcts, color=CMAP.get(m, "#999"), edgecolor="black", linewidth=0.5)
+        ax.bar(nbs, pcts, color=col[m], edgecolor="black", linewidth=0.5)
         for x, p in zip(nbs, pcts):
             if p > 1:
                 ax.text(x, p + 0.5, f"{p:.0f}%", ha="center", fontsize=8)
@@ -289,10 +314,12 @@ def plot_nbtrans_histogram(runs, out_dir):
 
 
 def plot_sf_vs_distance(runs, out_dir):
+    col = arm_colors(runs)
+
     def draw(ax, m):
         for r in runs[m]:
             ax.scatter([nd["dist"] for nd in r["nodes"]], [nd["finalSF"] for nd in r["nodes"]],
-                       s=3, alpha=0.3, color=CMAP.get(m, "#999"))
+                       s=6, alpha=0.5, color=col[m])
         ax.set_xlabel("Distance from GW (m)")
         ax.set_ylabel("Final SF")
         ax.set_title(f"SF vs Dist — {LMAP.get(m, m)}", fontsize=9)
@@ -303,13 +330,15 @@ def plot_sf_vs_distance(runs, out_dir):
 
 
 def plot_adr_commands_histogram(runs, out_dir):
+    col = arm_colors(runs)
+
     def draw(ax, m):
         cmds = [nd["receivedADRCommands"] for r in runs[m] for nd in r["nodes"]]
         upper = max(cmds or [1]) + 2
-        ax.hist(cmds, bins=range(0, upper), color=CMAP.get(m, "#999"),
+        ax.hist(cmds, bins=range(0, upper), color=col[m],
                 edgecolor="black", linewidth=0.3, alpha=0.85)
         mn = np.mean(cmds) if cmds else 0
-        ax.axvline(mn, color="red", linestyle="--", linewidth=1.5, label=f"mean={mn:.1f}")
+        ax.axvline(mn, color="black", linestyle="--", linewidth=1.5, label=f"mean={mn:.1f}")
         ax.set_xlabel("ADR Commands Received")
         ax.set_ylabel("Count (EDs × reps)")
         ax.set_title(f"ADR Cmds — {LMAP.get(m, m)}", fontsize=9)
@@ -318,32 +347,36 @@ def plot_adr_commands_histogram(runs, out_dir):
     _save(_per_arm(runs, 5, draw), out_dir, "dense1k_adr_commands.png")
 
 
-def plot_bar_comparison(runs, out_dir, simname="ns-3"):
+def plot_bar_comparison(runs, out_dir, simname="ns-3", source=""):
+    """Livrarea si eroarea pe brat, media +/- abaterea repetitiilor, cu bare orizontale (numele bratelor
+    raman lizibile oricate ar fi); titlul numeste simulatorul si setul (source)."""
     methods = sorted(runs.keys())
     if not methods:
         return
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
-    for ax, metric, title, ylab in [
-        (axes[0], "der_extr", f"Data Delivery Rate ({simname})", "DER_extr (%)"),
-        (axes[1], "der_err", f"Data Error Rate ({simname})", "DER_err (%)"),
+    col = arm_colors(methods)
+    y = np.arange(len(methods))
+    fig, axes = plt.subplots(1, 2, figsize=(14, max(3.5, 0.4 * len(methods) + 1.8)), sharey=True)
+    for ax, metric, title, xlab in [
+        (axes[0], "der_extr", "Data Delivery Rate", "DER_extr (%)"),
+        (axes[1], "der_err", "Data Error Rate", "DER_err (%)"),
     ]:
-        means, stds = [], []
-        for m in methods:
-            vals = [r[metric] * 100 for r in runs[m]]
-            means.append(np.mean(vals))
-            stds.append(np.std(vals))
-        colors = [CMAP.get(m, "#999999") for m in methods]
-        labels = [LMAP.get(m, m) for m in methods]
-        x = np.arange(len(methods))
-        bars = ax.bar(x, means, yerr=stds, capsize=8, color=colors, edgecolor="black", linewidth=0.5)
-        ax.set_xticks(x)
-        ax.set_xticklabels(labels, rotation=25, ha="right", fontsize=8)
-        ax.set_ylabel(ylab)
-        ax.set_title(f"{title} — Dense 1k (1 GW, 1 km)")
-        ax.grid(axis="y", alpha=0.3)
-        for bar, mean in zip(bars, means):
-            ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.2,
-                    f"{mean:.2f}%", ha="center", va="bottom", fontsize=9, fontweight="bold")
+        means = np.array([np.mean([r[metric] * 100 for r in runs[m]]) for m in methods])
+        stds = np.array([np.std([r[metric] * 100 for r in runs[m]]) for m in methods])
+        ax.barh(y, means, xerr=stds, capsize=4, color=[col[m] for m in methods],
+                edgecolor="black", linewidth=0.5)
+        ends = means + stds
+        top = float(np.nanmax(ends)) if np.isfinite(ends).any() else 1.0
+        for yi, end, mean in zip(y, ends, means):
+            if np.isfinite(end):
+                ax.text(end + 0.01 * top, yi, f"{mean:.2f}%", va="center", fontsize=8)
+        ax.set_xlim(0, top * 1.15 if top > 0 else 1.0)
+        ax.set_xlabel(xlab)
+        ax.set_title(title)
+        ax.grid(axis="x", alpha=0.3)
+    axes[0].set_yticks(y)
+    axes[0].set_yticklabels([LMAP.get(m, m) for m in methods], fontsize=8)
+    axes[0].invert_yaxis()
+    fig.suptitle(f"{simname} — {source}" if source else simname, fontsize=10)
     fig.tight_layout()
     _save(fig, out_dir, "dense1k_der_comparison.png")
 
@@ -422,6 +455,7 @@ def main(argv=None):
         if args.scenario:
             runs = filter_by_scenario(runs, args.scenario)
         missing = f"No CSV files found in {run_dir}/summaries"
+        source = os.path.basename(os.path.normpath(run_dir))
     else:
         folder = args.run or args.results or FLORA_RESULTS
         scenario = args.scenario or "dense1k"
@@ -429,6 +463,7 @@ def main(argv=None):
         os.makedirs(out, exist_ok=True)
         runs = filter_by_scenario(load_flora(folder, keep, args.etichete_ns3), scenario)
         missing = f"No '{scenario}' arms found in {folder}"
+        source = f"{os.path.normpath(folder)}, {scenario}"
     if keep:
         runs = {m: runs[m] for m in keep if m in runs}
     if not runs:
@@ -440,7 +475,7 @@ def main(argv=None):
     for m in sorted(runs.keys()):
         print(f"  {m}: {len(runs[m])} reps")
 
-    plot_bar_comparison(runs, out, SIMNAME[args.sim])
+    plot_bar_comparison(runs, out, SIMNAME[args.sim], source)
     # figurile pe dispozitive numai daca exista dispozitivele (rularile ns-3 vechi nu au _nodes.csv)
     if any(r["nodes"] for arm in runs.values() for r in arm):
         plot_sf_histogram(runs, out)

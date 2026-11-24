@@ -7,6 +7,7 @@ Handles file discovery, filename parsing, and JSON structure normalization.
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import re
@@ -702,13 +703,17 @@ def _offset_spread(offsets: List[float]) -> float:
     return max(offsets) - min(offsets)
 
 
-def _rssi_per_packet(raw_values: List[float], n_packets: int) -> List[float]:
+def _rssi_per_packet(raw_values: List[float], n_packets: int, db_only: bool = False) -> List[float]:
     """
     FLoRa quirk: 'Vector of RSSI per node' is often exported as:
       [rssi_pkt0, rssi_pkt0 (duplicate), rssi_pkt1, rssi_pkt2, ...]
+    FLoRa 1.3 ('Vector of RSSI <address>', db_only): [first arrival, pkt0, pkt1, ...].
     """
     if n_packets <= 0 or not raw_values:
         return []
+
+    if db_only:
+        return raw_values[1:1 + n_packets] if len(raw_values) == n_packets + 1 else raw_values[:n_packets]
 
     if len(raw_values) == n_packets:
         return raw_values[:n_packets]
@@ -726,14 +731,19 @@ def _rssi_per_packet(raw_values: List[float], n_packets: int) -> List[float]:
     return raw_values
 
 
-def _snir_db_per_packet(raw_values: List[float], n_packets: int) -> List[float]:
+def _snir_db_per_packet(raw_values: List[float], n_packets: int, db_only: bool = False) -> List[float]:
     """
     FLoRa quirk: 'Vector of SNIR per node' is often exported as:
       [snir_pkt0_dB, snir_pkt0_linear (duplicate), snir_pkt1_linear, ...]
     We output dB per packet.
+    FLoRa 1.3 ('Vector of SNIR <address>', db_only) converts the SNIR to dB before storing it:
+      [first arrival, pkt0, pkt1, ...], all in dB.
     """
     if n_packets <= 0 or not raw_values:
         return []
+
+    if db_only:
+        return raw_values[1:1 + n_packets] if len(raw_values) == n_packets + 1 else raw_values[:n_packets]
 
     # If it already looks like dB per packet
     if len(raw_values) == n_packets:
@@ -758,6 +768,66 @@ def _snir_db_per_packet(raw_values: List[float], n_packets: int) -> List[float]:
 
     # Fallback: attempt to interpret as dB and trim
     return raw_values[:n_packets]
+
+
+_NS_VECTORS = {'Received Sequence number': 'seq', 'Vector of SNIR per node': 'snir',
+               'Vector of RSSI per node': 'rssi'}
+# FLoRa 1.3.0 and later: one vector per device, named with its MAC address
+_NS_VECTOR_PREFIXES = {'Received SeqNo ': 'seq', 'Vector of SNIR ': 'snir', 'Vector of RSSI ': 'rssi'}
+
+
+def _ns_vector_kind(name: str) -> Tuple[Optional[str], Optional[str]]:
+    """('seq' | 'snir' | 'rssi', device address or None) of a network-server per-device vector,
+    (None, None) for any other vector."""
+    if name in _NS_VECTORS:
+        return _NS_VECTORS[name], None
+    for prefix, kind in _NS_VECTOR_PREFIXES.items():
+        if name.startswith(prefix) and len(name) > len(prefix):
+            return kind, name[len(prefix):]
+    return None, None
+
+
+def ns_received_by_rssi(app_path: Optional[Path], predicted_rssi: Dict[int, float]) -> Dict[int, int]:
+    """Packets the network server counted per device (loRaNodes index), for exports without the
+    'numReceivedFromNode <i>' scalars (FLoRa 0.8 and AFLoRa). Their per-device server vectors carry
+    no device identity, and devices that start together have the same transmit times, so the
+    time alignment of extract_per_node_radio_samples cannot tell them apart. In the deterministic
+    PHY scenarios (no fading, sigma = 0) the RSSI identifies the device instead: each
+    'Received Sequence number' vector, paired with its RSSI vector (same time stamps), goes with
+    its count to a different device, choosing the assignment whose predicted RSSIs are closest to
+    the mean received RSSIs. A device the server never heard from is absent."""
+    if app_path is None or not predicted_rssi:
+        return {}
+    seqs, rssi_by_times = [], {}
+    for e in load_and_normalize(app_path):
+        if not isinstance(e, dict):
+            continue
+        kind, _ = _ns_vector_kind(e.get('name') or '')
+        if kind == 'seq':
+            seqs.append(e)
+        elif kind == 'rssi':
+            t = tuple(_safe_float_list(e.get('time')))
+            rssi_by_times[t[1:] if len(t) >= 2 else t] = e   # time[1:] matches the seq times
+    groups = []   # (mean received RSSI, packets) per server vector
+    for s in seqs:
+        r = rssi_by_times.get(tuple(_safe_float_list(s.get('time'))))
+        vals = _safe_float_list(r.get('value')) if r is not None else []
+        if vals:
+            groups.append((sum(vals) / len(vals), len(_safe_int_list(s.get('value')))))
+    out: Dict[int, int] = {}
+    nodes = list(predicted_rssi)
+    if len(groups) <= len(nodes):
+        # one vector per device, the assignment with the smallest total RSSI error; with equal
+        # predicted RSSIs (identical devices) each device still gets one of the vectors
+        best = min(itertools.permutations(nodes, len(groups)),
+                   key=lambda perm: sum(abs(predicted_rssi[n] - g[0]) for n, g in zip(perm, groups)))
+        for n, g in zip(best, groups):
+            out[n] = out.get(n, 0) + g[1]
+    else:
+        for mean, count in groups:
+            n = min(nodes, key=lambda i: abs(predicted_rssi[i] - mean))
+            out[n] = out.get(n, 0) + count
+    return out
 
 
 def extract_per_node_radio_samples(entries: List[Dict], strict: bool = False) -> Dict[int, NodeRadioSamples]:
@@ -809,25 +879,44 @@ def extract_per_node_radio_samples(entries: List[Dict], strict: bool = False) ->
         elif name == 'TP Vector':
             nodes[node_id].tp = [int(v) for v in _safe_float_list(e.get('value'))]
             nodes[node_id].raw['tp_entry'] = e
+        elif name == 'SF node count':      # AFLoRa: SF of every frame, recorded by the MAC
+            nodes[node_id].raw['sf_mac_entry'] = e
+        elif name == 'TP tx frame':        # AFLoRa: TX power of every frame, recorded by the MAC
+            nodes[node_id].raw['tp_mac_entry'] = e
+
+    # AFLoRa original keeps no SF/TP vectors in the app: the MAC's give the TX times
+    for ns in nodes.values():
+        if not ns.tx_times and 'sf_mac_entry' in ns.raw:
+            ns.tx_times = _safe_float_list(ns.raw['sf_mac_entry'].get('time'))
+            ns.sf = [int(v) for v in _safe_float_list(ns.raw['sf_mac_entry'].get('value'))]
+            if 'tp_mac_entry' in ns.raw:
+                ns.tp = [int(v) for v in _safe_float_list(ns.raw['tp_mac_entry'].get('value'))]
 
     if not nodes:
         return {}
 
-    # 2) networkServer vectors (node id is not encoded in module)
+    # 2) networkServer vectors (node id is not encoded in module). FLoRa 1.3 puts the device's
+    #    MAC address in the name instead ('Received SeqNo <addr>', ...); its SNIR is already in dB.
     seq_entries: List[Dict[str, Any]] = []
     snir_entries: List[Dict[str, Any]] = []
     rssi_entries: List[Dict[str, Any]] = []
+    snir_by_addr: Dict[str, Dict[str, Any]] = {}
+    rssi_by_addr: Dict[str, Dict[str, Any]] = {}
 
     for e in entries:
         if not isinstance(e, dict):
             continue
-        name = e.get('name')
-        if name == 'Received Sequence number':
+        kind, addr = _ns_vector_kind(e.get('name') or '')
+        if kind == 'seq':
             seq_entries.append(e)
-        elif name == 'Vector of SNIR per node':
+        elif kind == 'snir':
             snir_entries.append(e)
-        elif name == 'Vector of RSSI per node':
+            if addr is not None:
+                snir_by_addr[addr] = e
+        elif kind == 'rssi':
             rssi_entries.append(e)
+            if addr is not None:
+                rssi_by_addr[addr] = e
 
     # Helper: index SNIR/RSSI entries by their seq-time tuples (time[1:] matches seq times)
     snir_by_seq_times: Dict[Tuple[float, ...], Dict[str, Any]] = {}
@@ -866,10 +955,16 @@ def extract_per_node_radio_samples(entries: List[Dict], strict: bool = False) ->
         for node_id, ns in nodes.items():
             if node_id in assigned_nodes:
                 continue
-            if not ns.tx_times or len(ns.tx_times) != len(seq_times):
+            if not ns.tx_times:
                 continue
-
-            offsets = [seq_times[i] - ns.tx_times[i] for i in range(len(seq_times))]
+            if len(ns.tx_times) == len(seq_times):
+                offsets = [seq_times[i] - ns.tx_times[i] for i in range(len(seq_times))]
+            elif (len(seq_vals) == len(seq_times) and seq_vals
+                  and 0 <= min(seq_vals) and max(seq_vals) < len(ns.tx_times)):
+                # some packets lost: sequence number k is the device's k-th transmission
+                offsets = [t - ns.tx_times[k] for t, k in zip(seq_times, seq_vals)]
+            else:
+                continue
             spread = _offset_spread(offsets)
             if spread < best_spread:
                 best_spread = spread
@@ -891,16 +986,21 @@ def extract_per_node_radio_samples(entries: List[Dict], strict: bool = False) ->
         if not seq_key:
             continue
 
-        snir_e = snir_by_seq_times.get(seq_key)
-        rssi_e = rssi_by_seq_times.get(seq_key)
+        addr = _ns_vector_kind(ns.raw['seq_entry'].get('name') or '')[1]
+        if addr is not None:
+            snir_e = snir_by_addr.get(addr)
+            rssi_e = rssi_by_addr.get(addr)
+        else:
+            snir_e = snir_by_seq_times.get(seq_key)
+            rssi_e = rssi_by_seq_times.get(seq_key)
 
         if snir_e is not None:
             raw_snir = _safe_float_list(snir_e.get('value'))
-            ns.snir_db = _snir_db_per_packet(raw_snir, n_packets=len(seq_key))
+            ns.snir_db = _snir_db_per_packet(raw_snir, n_packets=len(seq_key), db_only=addr is not None)
             ns.raw['snir_entry'] = snir_e
         if rssi_e is not None:
             raw_rssi = _safe_float_list(rssi_e.get('value'))
-            ns.rssi_dbm = _rssi_per_packet(raw_rssi, n_packets=len(seq_key))
+            ns.rssi_dbm = _rssi_per_packet(raw_rssi, n_packets=len(seq_key), db_only=addr is not None)
             ns.raw['rssi_entry'] = rssi_e
 
     # 5) Best-effort fallback when sequence vectors are absent

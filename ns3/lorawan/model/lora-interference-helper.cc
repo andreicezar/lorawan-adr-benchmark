@@ -13,7 +13,9 @@
 #include "ns3/enum.h"
 #include "ns3/log.h"
 
+#include <algorithm>
 #include <limits>
+#include <vector>
 
 namespace ns3
 {
@@ -358,6 +360,54 @@ LoraInterferenceHelper::IsDestroyedByInterference(Ptr<LoraInterferenceHelper::Ev
 
     // Since the packet was not destroyed, we return 0.
     return uint8_t(0);
+}
+
+double
+LoraInterferenceHelper::GetMaxInterferencePower(Ptr<LoraInterferenceHelper::Event> event)
+{
+    NS_LOG_FUNCTION(this << event);
+
+    // As FLoRa: a signal interferes if it overlaps the frame (end > start, start < end), and its
+    // power counts from its start to its end. The noise level is checked at the frame start and
+    // after every change before the frame end; simultaneous changes count together.
+    const Time start = event->GetStartTime();
+    const Time end = event->GetEndTime();
+    double level = 0;                             // [W] at the frame start
+    std::vector<std::pair<Time, double>> changes; // [W] power changes inside the frame
+    for (const auto& other : m_events)
+    {
+        if (other == event || other->GetFrequency() != event->GetFrequency() ||
+            other->GetEndTime() <= start || other->GetStartTime() >= end)
+        {
+            continue;
+        }
+        const double powerW = DbmToW(other->GetRxPowerdBm());
+        if (other->GetStartTime() <= start)
+        {
+            level += powerW;
+        }
+        else
+        {
+            changes.emplace_back(other->GetStartTime(), powerW);
+        }
+        if (other->GetEndTime() < end)
+        {
+            changes.emplace_back(other->GetEndTime(), -powerW);
+        }
+    }
+    std::sort(changes.begin(), changes.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    double maxLevel = level;
+    for (std::size_t k = 0; k < changes.size(); k++)
+    {
+        level += changes[k].second;
+        if (k + 1 == changes.size() || changes[k + 1].first != changes[k].first)
+        {
+            maxLevel = std::max(maxLevel, level);
+        }
+    }
+    return maxLevel;
 }
 
 void

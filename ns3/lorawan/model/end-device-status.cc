@@ -169,7 +169,17 @@ EndDeviceStatus::GetMac()
     return m_mac;
 }
 
-EndDeviceStatus::ReceivedPacketList
+uint32_t EndDeviceStatus::s_maxHistory = 0;
+uint32_t EndDeviceStatus::s_searchDepth = 0;
+
+void
+EndDeviceStatus::SetHistoryLimits(uint32_t maxHistory, uint32_t searchDepth)
+{
+    s_maxHistory = maxHistory;
+    s_searchDepth = searchDepth;
+}
+
+const EndDeviceStatus::ReceivedPacketList&
 EndDeviceStatus::GetReceivedPacketList() const
 {
     NS_LOG_FUNCTION_NOARGS();
@@ -258,14 +268,20 @@ EndDeviceStatus::InsertReceivedPacket(Ptr<const Packet> receivedPacket, const Ad
     info.packet = receivedPacket;
 
     double rcvPower = tag.GetReceivePower();
+    double maxInterferenceW = tag.GetMaxInterferencePower();
 
     // Perform insertion in list, also checking that the packet isn't already in
     // the list (it could have been already received by another gateway)
 
-    // Start searching from the end
-    auto it = m_receivedPacketList.rbegin();
-    for (; it != m_receivedPacketList.rend(); it++)
+    // Start searching from the end (only the last s_searchDepth entries, when limited)
+    bool found = false;
+    uint32_t searched = 0;
+    for (auto it = m_receivedPacketList.rbegin(); it != m_receivedPacketList.rend(); it++)
     {
+        if (s_searchDepth > 0 && searched++ >= s_searchDepth)
+        {
+            break;
+        }
         // Get the frame counter of the current packet to compare it with the
         // newly received one
         Ptr<Packet> packetCopy = ((*it).first)->Copy();
@@ -290,23 +306,30 @@ EndDeviceStatus::InsertReceivedPacket(Ptr<const Packet> receivedPacket, const Ad
             PacketInfoPerGw gwInfo;
             gwInfo.receivedTime = Now();
             gwInfo.rxPower = rcvPower;
+            gwInfo.maxInterferenceW = maxInterferenceW;
             gwInfo.gwAddress = gwAddress;
             gwList.insert(std::pair<Address, PacketInfoPerGw>(gwAddress, gwInfo));
 
             NS_LOG_DEBUG("Size of gateway list: " << gwList.size());
 
+            found = true;
             break; // Exit from the cycle
         }
     }
-    if (it == m_receivedPacketList.rend())
+    if (!found)
     {
         NS_LOG_INFO("Packet was received for the first time");
         PacketInfoPerGw gwInfo;
         gwInfo.receivedTime = Now();
         gwInfo.rxPower = rcvPower;
+        gwInfo.maxInterferenceW = maxInterferenceW;
         gwInfo.gwAddress = gwAddress;
         info.gwList.insert(std::pair<Address, PacketInfoPerGw>(gwAddress, gwInfo));
         m_receivedPacketList.emplace_back(receivedPacket, info);
+        if (s_maxHistory > 0 && m_receivedPacketList.size() > s_maxHistory)
+        {
+            m_receivedPacketList.pop_front();
+        }
     }
     NS_LOG_DEBUG(*this);
 }

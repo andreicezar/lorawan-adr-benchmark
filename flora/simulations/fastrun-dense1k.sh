@@ -11,6 +11,7 @@
 #   SIM_JOBS=1 bash fastrun-dense1k.sh # serial (lowest memory)
 
 set -eo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SIM_JOBS="${SIM_JOBS:-2}"

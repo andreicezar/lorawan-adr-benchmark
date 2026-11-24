@@ -2,6 +2,7 @@
 # Run selected OMNeT++ .ini(s) and export JSON *after each run*, area-aware.
 
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 # OMNeT++ env (if not already exported)
 : "${OMNETPP_ROOT:=/home/andrei/tools/omnetpp-6.2.0}"

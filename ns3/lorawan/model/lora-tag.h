@@ -129,12 +129,29 @@ class LoraTag : public Tag
      */
     void SetDataRate(uint8_t dataRate);
 
+    /**
+     * Set the largest total power of the other signals on the packet's frequency (any SF)
+     * during its reception, as measured by the gateway (FLoRa's noise for its minimum SNIR).
+     *
+     * @param powerW The power [W], 0 when nothing overlapped.
+     */
+    void SetMaxInterferencePower(double powerW);
+
+    /**
+     * Get the largest total interference power during the reception (see
+     * SetMaxInterferencePower).
+     *
+     * @return The power [W], NaN when the gateway did not measure it.
+     */
+    double GetMaxInterferencePower() const;
+
   private:
     uint8_t m_sf;           //!< The Spreading Factor used by the packet.
     uint8_t m_destroyedBy;  //!< The Spreading Factor that destroyed the packet.
     double m_receivePower;  //!< The reception power of this packet.
     uint8_t m_dataRate;     //!< The data rate that needs to be used to send this packet.
     uint32_t m_frequencyHz; //!< The frequency [Hz] of this packet
+    double m_maxInterferenceW; //!< Largest co-channel interference power [W] during reception
 };
 } // namespace lorawan
 } // namespace ns3

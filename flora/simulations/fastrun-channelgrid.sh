@@ -6,6 +6,7 @@
 #
 # 360 runs per ini, 1080 total (~2-3 h on 12 cores at 300 frames).
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd ~/dev/omnet/flora/simulations
 
 OMNETPP_ROOT="${OMNETPP_ROOT:-/home/andrei/tools/omnetpp-6.2.0}"

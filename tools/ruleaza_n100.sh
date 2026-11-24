@@ -16,6 +16,7 @@
 #   J=10 bash ~/dev/scripturi/tools/ruleaza_n100.sh 2>&1 | tee -a ~/dev/rezultate/ns3/results_redus/n100.log
 #   DRY_RUN=1 bash ~/dev/scripturi/tools/ruleaza_n100.sh        # numara rularile
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd /home/andrei/dev/ns3/ns-3-dev
 J=${J:-10}
 PARTI=" ${PARTI:-celula flota verificare} "

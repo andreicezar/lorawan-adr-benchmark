@@ -6,6 +6,7 @@
 #
 # Usage:  bash ~/dev/scripturi/downlink_starvation/reproduce.sh
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 FLORA=~/dev/omnet/flora
 NS3=~/dev/ns3/ns-3-dev
 INET="${INET_ROOT:-$HOME/dev/omnet/inet4.4}"

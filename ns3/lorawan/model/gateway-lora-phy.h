@@ -93,8 +93,9 @@ class GatewayLoraPhy : public LoraPhy
      */
     void AddFrequency(uint32_t frequencyHz);
 
-    static const double sensitivity[6]; //!< A vector containing the sensitivities required to
-                                        //!< correctly decode different spreading factors.
+    static double sensitivity[6]; //!< A vector containing the sensitivities required to
+                                  //!< correctly decode different spreading factors.
+                                  //!< Written only by scratch/reale (--sensibilitateGw).
 
   protected:
     /**

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")/../.."          # ns-3 root
 # =============================================================================
 # DENSE URBAN CELL — ns-3 counterpart of FLoRa's adropt_dense1k*.ini family.
@@ -335,7 +336,8 @@ for arm in "${ARMS[@]}"; do
 done
 
 # Run in parallel
-parallel -j "${NUM_JOBS}" --no-notice < "${JOBLIST}"
+CRON_DIR=$(realpath -m "$RUN_DIR")   # cronometru: duratele langa rezultate
+parallel --joblog "$(cron_joblog run_dense1k_sweep)" -j "${NUM_JOBS}" --no-notice < "${JOBLIST}"
 rm -f "${JOBLIST}"
 
 echo ""

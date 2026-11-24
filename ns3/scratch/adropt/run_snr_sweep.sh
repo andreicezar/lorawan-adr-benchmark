@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")/../.."
 
 # =============================================================================
@@ -303,7 +304,8 @@ run_job_list() {
   if (( N == 0 )); then return 0; fi
   echo -e "${BLUE}Attempt ${ATTEMPT}: running ${N} job(s)...${NC}"
   if command -v parallel &> /dev/null; then
-    cat "${LIST}" | parallel -j "${NUM_JOBS}" --colsep ' ' \
+    CRON_DIR=$(realpath -m "$RUN_DIR")   # cronometru: duratele langa rezultate
+    cat "${LIST}" | parallel --joblog "$(cron_joblog run_snr_sweep)" -j "${NUM_JOBS}" --colsep ' ' \
       run_single_sim {1} {2} {3} {4} {5} {6} {7} {8} \
       | tee "${RUN_DIR}/logs/status_attempt${ATTEMPT}.txt" \
       | tee -a "${STATUS_LOG}" \

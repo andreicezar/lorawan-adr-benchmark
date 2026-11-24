@@ -144,6 +144,11 @@ SimpleGatewayLoraPhy::StartReceive(Ptr<Packet> packet,
     Ptr<LoraInterferenceHelper::Event> event;
     event = m_interference.Add(duration, rxPowerDbm, sf, packet, frequencyHz);
 
+    // UPGRADE v0.3.7 (PR #221): upstream drops DOWN-polarity frames here, so a GW no longer
+    // locks a reception path onto another GW's downlink. Here it can (nothing below checks the
+    // polarity or the frequency); GatewayLorawanMac::Receive then discards the frame. Matters
+    // only with several GWs in range of each other.
+
     // Cycle over the receive paths to check availability to receive the packet
     std::list<Ptr<SimpleGatewayLoraPhy::ReceptionPath>>::iterator it;
 
@@ -281,6 +286,7 @@ SimpleGatewayLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelper:
             packet->RemovePacketTag(tag);
             tag.SetReceivePower(event->GetRxPowerdBm());
             tag.SetFrequency(event->GetFrequency());
+            tag.SetMaxInterferencePower(m_interference.GetMaxInterferencePower(event));
             packet->AddPacketTag(tag);
 
             m_rxOkCallback(packet);

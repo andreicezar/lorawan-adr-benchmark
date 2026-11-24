@@ -2,6 +2,7 @@
 # Run ONE ADRopt SNR-sweep config with vector-recording ON, then export to JSON.
 # Override the point via env, e.g.:  SNR=5 NGW=1 FEC=true bash verify_adropt_vectors.sh
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")"                       # .../flora/simulations
 
 SNR="${SNR:--16}"; NGW="${NGW:-8}"; ADR="${ADR:-adropt}"; FEC="${FEC:-true}"; REP="${REP:-0}"

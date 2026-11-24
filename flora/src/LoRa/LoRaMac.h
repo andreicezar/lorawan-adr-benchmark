@@ -5,6 +5,8 @@
 #include "inet/linklayer/contract/IMacProtocol.h"
 #include "inet/linklayer/base/MacProtocolBase.h"
 #include "inet/common/FSMA.h"
+#include <functional>
+#include <vector>
 #include "inet/queueing/contract/IPacketQueue.h"
 #include "LoRaMacControlInfo_m.h"
 #include "LoRaMacFrame_m.h"
@@ -109,6 +111,15 @@ class LoRaMac : public MacProtocolBase, public IMacProtocol, public queueing::IA
     long numAckNotReceived = 0;
     long numDroppedDC = 0;        // uplink packets dropped because queue was full
     long numRetryGivenUp = 0;
+
+    // 2026-11-17 (Garlisi): opt-in corrections, see LoRaMac.ned. With deferFsmEntryActions the entry
+    // actions of the states are collected while the FSM runs and executed after it has settled
+    // (the INET 4.6 Fsm::insertDelayedAction / executeDelayedActions of FLoRa 1.3.2, here in INET 4.4).
+    bool deferFsmEntryActions = false;
+    bool keepQueuedDuringDutyCycle = false;
+    std::vector<std::function<void()>> fsmDelayedActions;
+    void fsmEntry(std::function<void()> action);
+    void executeFsmDelayedActions();
 
     // ---------------------------------------------------------------
     // NbTrans (LoRaWAN spec §4.2 / ADRopt paper) — MAC-level retx

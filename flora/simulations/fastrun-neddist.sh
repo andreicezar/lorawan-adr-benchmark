@@ -8,6 +8,7 @@
 #       x {adropt,adrttn} x fec=true x 1 rep  ->  640 runs.
 #       Deterministic even-spaced ED timing + fading off => fully reproducible.
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd ~/dev/omnet/flora/simulations
 
 OMNETPP_ROOT="${OMNETPP_ROOT:-/home/andrei/tools/omnetpp-6.2.0}"

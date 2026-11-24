@@ -128,5 +128,14 @@ LogicalLoraChannelHelper::IsFrequencyValid(uint32_t frequencyHz) const
     return (bool)(GetSubBandFromFrequency(frequencyHz));
 }
 
+void
+LogicalLoraChannelHelper::SetSubBandDutyCycle(uint32_t frequencyHz, double dutyCycle)
+{
+    NS_LOG_FUNCTION(this << frequencyHz << dutyCycle);
+    auto subBand = GetSubBandFromFrequency(frequencyHz);
+    NS_ASSERT_MSG(subBand, "Input frequency is out-of-band");
+    subBand->SetDutyCycle(dutyCycle);
+}
+
 } // namespace lorawan
 } // namespace ns3

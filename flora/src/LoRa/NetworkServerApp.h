@@ -110,6 +110,7 @@ class NetworkServerApp : public cSimpleModule, cListener
     int totalReceivedPackets;
     std::string adrMethod;
     double adrDeviceMargin;
+    std::string adrFloraCombining;   // adrMethod "flora": "max" or "avg" over the last 19 SNIR values
     std::map<int, int> numReceivedPerNode;
 
     // Per-packet trace vectors (NS) for loss localization

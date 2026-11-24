@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 # Run from ns-3 root even if invoked from scripts folder
 cd "$(dirname "$0")/../.."
@@ -189,7 +190,8 @@ run_progress_printer() {
 }
 
 if command -v parallel &> /dev/null; then
-  cat "${JOB_LIST}" | parallel -j "${NUM_JOBS}" --colsep ' ' \
+  CRON_DIR=$(realpath -m "$RUN_DIR")   # cronometru: duratele langa rezultate
+  cat "${JOB_LIST}" | parallel --joblog "$(cron_joblog run_poc_parallel_extended)" -j "${NUM_JOBS}" --colsep ' ' \
     'run_single_sim {1} {2} {3} {4} {5} {6} {7} {8} {9} {10}' | run_progress_printer
 else
   cat "${JOB_LIST}" | xargs -P "${NUM_JOBS}" -n 10 bash -c 'run_single_sim "$@"' _ | run_progress_printer

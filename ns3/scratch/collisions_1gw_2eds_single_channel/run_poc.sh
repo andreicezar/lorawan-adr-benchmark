@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 # Run from ns-3 root even if invoked from scripts folder
 cd "$(dirname "$0")/../.."

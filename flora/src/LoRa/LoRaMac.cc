@@ -78,6 +78,10 @@ void LoRaMac::initialize(int stage)
         numberOfChannels = par("numberOfChannels");
         baseCFHz = par("baseCF").doubleValue();
 
+        // 2026-11-17 (Garlisi): opt-in corrections, false = the old behaviour (LoRaMac.ned)
+        deferFsmEntryActions = par("deferFsmEntryActions");
+        keepQueuedDuringDutyCycle = par("keepQueuedDuringDutyCycle");
+
         const char *addressString = par("address");
         if (!strcmp(addressString, "auto")) {
             // assign automatic address
@@ -353,11 +357,11 @@ void LoRaMac::handleWithFsm(cMessage *msg)
         const auto &chunk = pkt->peekAtFront<Chunk>();
         frame = dynamicPtrCast<LoRaMacFrame>(constPtrCast<Chunk>(chunk));
     }
-    FSMA_Switch(fsm)
+    { FSMA_Switch(fsm)
     {
         FSMA_State(IDLE)
         {
-            FSMA_Enter(turnOffReceiver());
+            FSMA_Enter(fsmEntry([this]() { turnOffReceiver(); }));
             // AFLoRa gating: defer the transition while duty-cycle is active.
             // msg == currentTxFrame happens after retry scheduling (retransmission).
             FSMA_Event_Transition(Idle-Transmit,
@@ -367,7 +371,7 @@ void LoRaMac::handleWithFsm(cMessage *msg)
         }
         FSMA_State(TRANSMIT)
         {
-            FSMA_Enter(sendDataFrame(getCurrentTransmission()));
+            FSMA_Enter(fsmEntry([this]() { sendDataFrame(getCurrentTransmission()); }));
             FSMA_Event_Transition(Transmit-Wait_Delay_1,
                                   msg == endTransmission,
                                   WAIT_DELAY_1,
@@ -377,7 +381,7 @@ void LoRaMac::handleWithFsm(cMessage *msg)
         }
         FSMA_State(WAIT_DELAY_1)
         {
-            FSMA_Enter(turnOffReceiver());
+            FSMA_Enter(fsmEntry([this]() { turnOffReceiver(); }));
             FSMA_Event_Transition(Wait_Delay_1-Listening_1,
                                   msg == endDelay_1 || endDelay_1->isScheduled() == false,
                                   LISTENING_1,
@@ -385,7 +389,7 @@ void LoRaMac::handleWithFsm(cMessage *msg)
         }
         FSMA_State(LISTENING_1)
         {
-            FSMA_Enter(turnOnReceiver());
+            FSMA_Enter(fsmEntry([this]() { turnOnReceiver(); }));
             FSMA_Event_Transition(Listening_1-Wait_Delay_2,
                                   msg == endListening_1 || endListening_1->isScheduled() == false,
                                   WAIT_DELAY_2,
@@ -431,7 +435,7 @@ void LoRaMac::handleWithFsm(cMessage *msg)
         }
         FSMA_State(WAIT_DELAY_2)
         {
-            FSMA_Enter(turnOffReceiver());
+            FSMA_Enter(fsmEntry([this]() { turnOffReceiver(); }));
             FSMA_Event_Transition(Wait_Delay_2-Listening_2,
                                   msg == endDelay_2 || endDelay_2->isScheduled() == false,
                                   LISTENING_2,
@@ -439,7 +443,7 @@ void LoRaMac::handleWithFsm(cMessage *msg)
         }
         FSMA_State(LISTENING_2)
         {
-            FSMA_Enter(turnOnReceiver());
+            FSMA_Enter(fsmEntry([this]() { turnOnReceiver(); }));
             FSMA_Event_Transition(Listening_2-idle,
                                   msg == endListening_2 || endListening_2->isScheduled() == false,
                                   IDLE,
@@ -499,7 +503,8 @@ void LoRaMac::handleWithFsm(cMessage *msg)
                                   LISTENING_2,
             );
         }
-    }
+    } }
+    executeFsmDelayedActions();   // nothing to do unless deferFsmEntryActions (2026-11-17)
 
 //    if (fsm.getState() == IDLE) {
 //        if (isReceiving())
@@ -517,7 +522,8 @@ void LoRaMac::handleWithFsm(cMessage *msg)
             handleWithFsm(mediumStateChange);
         else if (currentTxFrame != nullptr)
             handleWithFsm(currentTxFrame);
-        else if (!txQueue->isEmpty()) {
+        else if (!txQueue->isEmpty() && !(keepQueuedDuringDutyCycle && (dcTimeOff || ACKPending))) {
+            // keepQueuedDuringDutyCycle: during the off-time the packet waits; endDCTimeOff pulls it
             processUpperPacket();
         }
     }
@@ -765,6 +771,28 @@ void LoRaMac::turnOnReceiver()
     LoRaRadio *loraRadio;
     loraRadio = check_and_cast<LoRaRadio *>(radio);
     loraRadio->setRadioMode(IRadio::RADIO_MODE_RECEIVER);
+}
+
+// 2026-11-17 (Garlisi): the state entry actions, run at once (the old behaviour) or, with
+// deferFsmEntryActions, after the FSM pass has settled, as FLoRa 1.3.2 (FSMA_Delay_Action).
+void LoRaMac::fsmEntry(std::function<void()> action)
+{
+    if (deferFsmEntryActions)
+        fsmDelayedActions.push_back(action);
+    else
+        action();
+}
+
+// As INET 4.6 Fsm::executeDelayedActions: the list is moved out first, so the actions of a nested FSM
+// pass (started by a radio signal from one of these actions) are collected and run by that pass.
+void LoRaMac::executeFsmDelayedActions()
+{
+    if (fsmDelayedActions.empty())
+        return;
+    auto actions = fsmDelayedActions;
+    fsmDelayedActions.clear();
+    for (auto& action : actions)
+        action();
 }
 
 void LoRaMac::turnOffReceiver()

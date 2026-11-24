@@ -21,6 +21,7 @@
 #   PARTI="snr garda" ...   numai partile date (implicit toate trei)
 #   DRY_RUN=1 ...           arata ce e complet si ce s-ar rula, apoi iese (fara compilare)
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 NS=/home/andrei/dev/ns3/ns-3-dev
 NR=$NS/results_redus
 SIM=/home/andrei/dev/omnet/flora/simulations

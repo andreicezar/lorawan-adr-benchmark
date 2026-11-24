@@ -21,9 +21,9 @@ python3 -m lora_analysis <analysis> [--sim ns3|flora] [options]      # python3 -
 | `lora.py` | LoRa formulas: time on air, the FLoRa and ns-3 transmit-current models. |
 | `config.py`, `config_extractor.py` | PHY constants and the configuration of a post-run analysis. Only the ns-3 PHY scenarios read `simulation_config.json` or create it if missing. |
 | `phy/` | The PHY scenarios of article 1 (BASE / COLLISION / CAPTURE) for ns-3: loaders, metrics, figures, tables, reports, the loss breakdown. |
-| `phy/flora/` | The FLoRa PHY analyzer, moved unchanged from `flora/simulations/flora_analysis/` (its own loaders, metrics, figures, CLI options). |
-| `phy/compara.py`, `phy/rezultate.py` | The two article 1 comparisons of the simulators. |
-| `snr.py`, `ned.py`, `celula.py`, `cauze.py`, `putere.py`, `campanii.py`, `repetitii.py` | One analysis each (below). |
+| `phy/flora/` | The FLoRa PHY analyzer, moved from `flora/simulations/flora_analysis/` (its own loaders, metrics, figures, CLI options). Since 2026-10-15 its loaders also read FLoRa 1.3's per-device vector names (`Received SeqNo <address>`, ...) and AFLoRa's (TX times from the MAC's `SF node count`, per-device counts from the server's vectors when the `numReceivedFromNode` scalars are missing); the article 1 exports give the same `detailed.csv` as before. |
+| `phy/compara.py`, `phy/rezultate.py`, `phy/straturi.py` | The article 1 comparisons: the two simulators, and the FLoRa layers against both. |
+| `snr.py`, `ned.py`, `celula.py`, `cauze.py`, `putere.py`, `campanii.py`, `repetitii.py`, `agricol.py` | One analysis each (below). |
 | `pasi.py`, `eta.py`, `prag.py`, `prag_fara_codare.py`, `garda.py`, `downlink.py` | One comparison each (below). |
 | `cli.py` | The command line. |
 
@@ -51,6 +51,12 @@ s = stats.step(n3["adropt_eta8"], n3["adropt"])      # {"d", "s", "tx", "e", "id
 | `putere` | Dense cell, power (ns-3) | `--run <run> [--ref <run>]` | How devices reach 14 dBm, from the `edcfg/` log |
 | `campanii` | Any (ns-3) | `--a <run> --b <run>` | The same variants in two campaigns: delivery, energy, share at 14 dBm, bit identity |
 | `repetitii` | Any (FLoRa) | `<folder with .sca> ...` | Do the NbTrans repetitions go on air? Physical transmissions per packet per arm; exit code 1 if an arm has NbTrans > 1 without them |
+| `downlink_diag` | FLoRa runs with the diagnostic library `omnet/flora_diag` | `[<folder with .sca> ...]` (default `~/dev/rezultate/flora/agricol/diag`) | D9 and D5 of `documente/DIFERENTE_DE_MODEL_DOWNLINK.md`: every ADR command addressed to an ED, step by step from the server to the MAC (dropped by the GW duty cycle, refused or ignored at the radio, replaced, aborted, deleted by the MAC); the signals that take the ED receiver over (same / other SF, vs sensitivity, power vs the command, measured λ vs 1 − e^(−λT)); uplinks the GW loses or keeps while it transmits; checks that each step closes and ranks the loss causes |
+| `agricol` | Agricultural scenario of Yascaribay et al. 2022 (FLoRa; `omnet/flora/simulations/ruleaza_agricol.sh`) | `--etapa calibrare\|proba\|validare\|pristin\|articol\|exemple\|diag [--in <folder>] [--out <folder>] [--rural / --ideal / --gw2]` | Calibration: no-ADR delivery per propagation model and GW placement against the paper, and the generator options for validation. Validation: delivery, ADR gain (FLoRa's ADR max / avg = the paper's, ADR-TTN for comparison; field-corrected), energy per ED, GW collisions against the paper's Figs. 10–14 (`livrare.png`, `energie.png`, `coliziuni.png`), and per ADR arm and N the EDs pushed out of / brought into coverage and the covered EDs that never received a command (against the no-ADR pair on the same field, averaged over repetitions); `pristin` = the same on unmodified FLoRa 1.3.2; `articol` = the paper's scenario (Fig. 9 grid at N = 100, 5 repetitions) and `exemple` = FLoRa 1.0.0's example inis included unchanged (with their shadowing σ 3.57 and without), both as plain 5-run means without the field correction, like the paper, plus the probe checks at N = 100 (same field, the arm's ADR and propagation read back from the `.sca`); `agricol_<etapa>.csv` in `~/dev/rezultate/analize/agricol/<etapa>/` |
+| `citoni` | The real Glasgow deployment of Citoni et al. 2022 (20 ED, 15 GW) in ns-3 (`ns3/ns-3-dev/scratch/reale/run_citoni.sh`, program `scratch/reale/reale.cc`) and FLoRa (`omnet/flora/simulations/ruleaza_citoni.sh`, library `omnet/flora_reala`); reconstruction in `documente/CITONI_RECONSTRUCTIE.md`, published data in `date_reale.py` | `--etapa proba\|complet [--out <folder>]` | Per arm, averaged over repetitions: per-ED PDR (unique receptions / app packets, like the paper's MyCounter PDR) against Table I and against the authors' own simulation (Fig. 5, digitized), the paper's metric (mean \|ΔPDR\| per ED; authors 21.3 pp, perfect network 25.14 pp), PDR per group against Fig. 3, GW-ED pairs against Table II, generated / Table I packets (`complet`). `proba`: OK / ATENȚIE checks per run (ns-3 `_parametri.csv`, FLoRa `par` lines: propagation, shadowing seed, traffic modes, duty cycle, channels, ADR; counters; generated vs topology; FLoRa forwarder addresses) and the ns-3 / FLoRa pair per ED. `raport.txt`, `citoni_<etapa>.csv`, `pdr_ed.png` in `~/dev/rezultate/analize/citoni/<etapa>/` |
+| `agricol_ns3` | The agricultural scenario in ns-3 (`ns3/ns-3-dev/scratch/adropt/run_agricol.sh`) | `--camp [--etape proba,validare]` or `--etapa proba\|validare\|articol\|exemple [--in <folder>] [--flora <folder>]` | `--camp`: exports each no-ADR FLoRa run's field (ED positions, initial SF / TP) as an ns-3 topology CSV (`~/dev/rezultate/ns3/agricol/campuri/<etapa>/`). `--etapa`: ns-3 delivery per arm and N against FLoRa on the same field and against the paper, gains, ADR commands, final SF / TP, EDs pushed out of coverage, GW outcomes; then ED by ED on the same field: which covered EDs each simulator pushes out, and how many of those pushed out only by ns-3 never received a command in FLoRa (lost commands, D2 / D9). With several repetitions (`articol`, `exemple`): plain means without the field correction, ADR details averaged, the ED-by-ED counts summed |
+| `adr_straturi` | Simple ADR scenario on the FLoRa layers (FLoRa; `tools/flora_straturi/ruleaza_adr.sh`) | `[--dir <folder>] [--out <folder>]` | SF, TX power and delivery of each ED over time per variant (`adr_sf_tp_aproape.png`, `adr_sf_tp_departe.png`); the server's SNR against RSSI per SF and the first command the server rule gives each ED (`adr_rezumat.txt`) |
+| `durate` | Every past run (both simulators) | `[--rezultate <folder>] [--out <folder>]` | Durations of the runs made before the timer (`tools/cronometru.sh`), rebuilt from the result files, per simulation in both simulators: FLoRa (start in the `.sca` header, end = file time) and ns-3 (start = creation time of `logs/<simulation>.log`, end = time of `summaries/<simulation>.csv`); copies and mass rewrites of archives excluded. `durate_estimate.tsv` (one row per simulation) and `durate_estimate.txt` (per ED count, and per folder / run with span, active time, batches and the sum of durations) in `~/dev/rezultate/` |
 
 `snr`, `ned` and `phy` write to `plots/<input folder name>` unless `--output` is given. `celula --sim
 flora` without `--run` reads `simulations/results`; its default output depends on `--scenario`
@@ -68,6 +74,7 @@ flora` without `--run` reads `simulations/results`; its default output depends o
 | `downlink` | Downlink starvation: final SF, delivery, commands lost at the gateway, per initial SF | `--flora <folder> --ns3 <folder>` |
 | `phy_compara` | Article 1: the PHY scenarios cell by cell (DER, PLR, sent, received) | the latest runs, or `--ns3-*-dir` / `--flora-*-dir` |
 | `phy_rezultate` | Article 1: the paired outcome figures of collision and capture | the article runs, `--lang ro\|en`, `--out <dir>` |
+| `phy_straturi` | Article 1 on the FLoRa layers (1.3.2, AFLoRa original, 1.3.2 + AFLoRa, + our corrections): DER and outcomes per cell against the article's FLoRa and ns-3, cells that differ per pair of layers | `--dir <analyses of tools/flora_straturi/analizeaza_articol1.sh> [--out <dir>]` |
 
 ## Where it runs
 
@@ -127,7 +134,9 @@ and `auto` guesses the scenario.
 - FLoRa: `run_flora_batch_export_and_analyze.sh` (`phy`, `snr`, `ned`, `pierderi` with `--sim flora`),
   `fastrun-ned.sh`, `analyze_all_scenarios.sh`, `recover_and_analyze.sh`, `run_all_flora_scenarios.sh`
   (`celula --sim flora`), `ruleaza_redus_holdout.sh` (`repetitii`), `downlink_starvation/reproduce*.sh`
-  (`downlink`).
+  (`downlink`); `ruleaza_agricol.sh` prints the `agricol` command when it ends.
+- The FLoRa layers: `tools/flora_straturi/analizeaza_articol1.sh` (`phy --sim flora`, then
+  `phy_straturi`).
 - The comparison runners in `tools/` (`ruleaza_ue.sh`, `ruleaza_p5.sh`, `ruleaza_putere_permax.sh`,
   `ruleaza_actualizare.sh`, `ruleaza_scurte.sh`): `pasi`, `eta`, `prag`, `prag_fara_codare`, `garda`.
 
@@ -216,3 +225,28 @@ set and is identical, figures pixel for pixel):
   before). This only occurs in FLoRa exports without the `ngw` iteration variable.
 - The FLoRa PHY analyzer is unchanged; only the unused `COUTAUD_REFERENCE` is gone from its `config.py`,
   as in ns-3.
+
+2026-10-15 (figures; the tables are unchanged):
+- `celula` colours every variant. Only the arm names in `CMAP` had a colour; every other name (the
+  verification topology `ho_*`, the fleet join `rw_*`, the final-campaign arms) was drawn grey. Those
+  arms now take colours from `PALETTE`, in alphabetical order, with the same colour in all five
+  figures of a run.
+- `celula` draws one panel per variant on a grid of at most four columns (three for 3, 6 or 9
+  variants), not on a single row. A single row was up to 36,750 px wide.
+- `dense1k_der_comparison.png` uses horizontal bars, so the variant names stay readable. Its title
+  names the simulator and the set (the ns-3 run folder, or the FLoRa folder and scenario) instead of
+  the fixed "Dense 1k (1 GW, 1 km)", which was wrong for the verification and fleet-join sets.
+- The points of `dense1k_sf_vs_distance.png` are larger and less transparent. The mean line in
+  `dense1k_adr_commands.png` is black.
+- `snr` writes no empty figures:
+  - the gateway figures need at least two gateway counts (one gateway gave a single point);
+  - Fig. 3 and Fig. 4 of the paper need one of their two series: standard ADR without coding or
+    ADRopt with coding. An ADRopt sweep without coding has neither;
+  - the other figures need at least one curve.
+- The title of `plr_vs_snr_*.png` no longer says "Paper Fig. 4" (Fig. 4 of the paper is the airtime
+  cost).
+- `tools/ruleaza_analizoarele.sh` (no-coding SNR part) detects the algorithm with a glob. The former
+  `ls | grep -q` under `pipefail` sometimes labelled the ADRopt sweep `adrttn`, and both sweeps then
+  went to `ns3_adrttn`.
+- Both runners take `NAME=value` arguments (PowerShell). `NUMAI_GRAFICE=1` runs only the analyzers
+  that draw figures.

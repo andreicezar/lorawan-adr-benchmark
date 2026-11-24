@@ -19,6 +19,9 @@ Scrie, dupa profil (standard implicit):
   <scenariu>_analysis.csv, <scenariu>_report.md    tabelul rularilor si rezumatul (scenariul adropt sau adrttn)
 Figura 4 a lucrarii cere SF-ul final pe rulare; rezumatele SNR ns-3 nu il au, deci lipseste in ns-3
 (costul in timp de emisie se calculeaza din _nodes.csv in articol_2/date_ue.snr_cost).
+Figurile fara date nu se scriu: cele pe porti cer cel putin doua numere de porti, figurile 3 si 4 ale
+lucrarii cer una dintre seriile lor (ADR standard fara codare, ADRopt cu codare; un baleiaj numai fara
+codare cu ADRopt nu are niciuna), celelalte cel putin o curba.
 
 Tabelul vine din lora_analysis.ns3.table sau lora_analysis.flora.table (aceleasi coloane); report()
 face aceleasi figuri pentru ambele simulatoare.
@@ -120,9 +123,10 @@ def report(df, config, fer=None, bursts=None, simname="ns-3") -> dict:
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
     # ------------------------------------------------------------ PLR pe porti (fara codare); fara numarul
-    # de porti (exporturile FLoRa fara itervar-ul ngw) figurile pe porti ar iesi goale
+    # de porti (exporturile FLoRa fara itervar-ul ngw) figurile pe porti ar iesi goale, iar cu o singura
+    # poarta ar avea un singur punct, deci se scriu numai cu cel putin doua numere de porti
     df_nofec = df[~df["fec"]] if has_fec_col else df
-    if gateways and not df_nofec.empty and "plr" in df_nofec.columns:
+    if len(gateways) > 1 and not df_nofec.empty and "plr" in df_nofec.columns:
         fig, ax = plt.subplots(figsize=(8, 5))
         if len(devices) > 1:
             for i, ndev in enumerate(devices):
@@ -151,7 +155,7 @@ def report(df, config, fer=None, bursts=None, simname="ns-3") -> dict:
              "Data Delivery Rate (%)", "s", "DER_extr"),
             ("der_err", has_der_err, "der_err_vs_gateways_fec_comparison.png",
              "Data Error Rate (%)", "^", "DER_err")):
-        if not has or not gateways:
+        if not has or len(gateways) < 2:
             continue
         fig, ax = plt.subplots(figsize=(10, 6))
         if has_fec_col:
@@ -296,7 +300,7 @@ def report(df, config, fer=None, bursts=None, simname="ns-3") -> dict:
         adr_groups = [(None, df)]
     for metric, has, mk_fec, ylab, title, stem in (
             ("der_err", has_der_err, "^", r"$DER_{err}$ (%)", "DER_err vs SNR — {} (Paper Fig. 3)", "der_err_vs_snr"),
-            ("plr", "plr" in df.columns, "s", "Packet Loss Rate (%)", "PLR vs SNR — {} (Paper Fig. 4)", "plr_vs_snr")):
+            ("plr", "plr" in df.columns, "s", "Packet Loss Rate (%)", "PLR vs SNR — {}", "plr_vs_snr")):
         if not has_snr or not has:
             continue
         for adr_val, df_adr in adr_groups:
@@ -305,17 +309,22 @@ def report(df, config, fer=None, bursts=None, simname="ns-3") -> dict:
             fig, ax = plt.subplots(figsize=(14, 6))
             variants = ([(False, "--", "o", "no FEC"), (True, "-", mk_fec, "with FEC")] if has_fec_col
                         else [(None, None, "o", None)])
+            drawn = 0
             for fec_val, ls, mk, label_suffix in variants:
                 sub_fec = df_adr[df_adr["fec"] == fec_val] if fec_val is not None else df_adr
                 for i, ngw in enumerate(gateways):
                     grp = (sub_fec[sub_fec["nGateways"] == ngw].groupby(snr_col)[metric]
-                           .mean().reset_index().sort_values(snr_col))
+                           .mean().dropna().reset_index().sort_values(snr_col))
                     if grp.empty:
                         continue
+                    drawn += 1
                     kw = {"linestyle": ls} if ls else {}
                     lbl = f"{int(ngw)} GW ({label_suffix})" if label_suffix else f"{int(ngw)} GW"
                     ax.plot(grp[snr_col], grp[metric] * 100, marker=mk, color=colors[i % len(colors)],
                             label=lbl, markevery=me, markersize=5, linewidth=1.5, **kw)
+            if not drawn:
+                plt.close(fig)
+                continue
             if metric == "der_err":
                 ax.axhline(y=1, color="gray", linestyle=":", alpha=0.5, label="1% threshold")
             ax.set_xlabel("Mean SNR (dB)")
@@ -339,6 +348,7 @@ def report(df, config, fer=None, bursts=None, simname="ns-3") -> dict:
         ax.grid(True, alpha=0.3)
         ax.set_xticks(sorted(fer["sf"].dropna().unique()))
         files.append(savefig(fig, "fer_vs_sf.png"))
+    bursts = [b for b in (bursts or []) if b >= 1]   # rafale de cel putin un cadru pierdut
     if bursts:
         fig, ax = plt.subplots(figsize=(8, 5))
         ax.hist(bursts, bins=range(1, min(max(bursts), 30) + 2), edgecolor="black", alpha=0.7, density=True)
@@ -405,6 +415,9 @@ def write_report(df, path, summ, scenario_label="adropt"):
 # ======================================================================== figurile lucrarii
 def _agg(df, alg, gw, fec, metric, snr_col):
     sub = df[(df["adr_type"] == alg) & (df["nGateways"] == gw) & (df["fec"] == fec)]
+    # numai valorile finite (rularile ns-3 fara codare au source_sent = 0: timp de emisie infinit)
+    vals = pd.to_numeric(sub[metric], errors="coerce").replace([float("inf"), float("-inf")], float("nan"))
+    sub = sub[vals.notna()]
     rows = [(snr, *stats.ci99(g[metric])) for snr, g in sub.groupby(snr_col)]
     return pd.DataFrame(rows, columns=["snr", "mean", "ci"]).sort_values("snr")
 
@@ -453,6 +466,14 @@ def _save(fig, output_path, name):
     return [str(out)]
 
 
+def _skip(fig, name):
+    """O figura fara nicio serie nu se scrie (ex. figura 3 pe un baleiaj ADRopt numai fara codare)."""
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+    print(f"  ({name}: nicio serie in date, nu se scrie)")
+    return []
+
+
 def plot_der_vs_snr_panels(df, output_path, simname="", snr_col=None):
     """Figura 3 a lucrarii: y liniar 0..1, un panou pe porti, ADR-TTN fara codare si ADRopt cu codare,
     IC 99 %, linia aurie la 0,01, pragul ADRopt al lucrarii punctat."""
@@ -463,11 +484,13 @@ def plot_der_vs_snr_panels(df, output_path, simname="", snr_col=None):
     if not gws:
         return []
     fig, axes = _panels(len(gws), 4.2, 4.2)
+    drawn = 0
     for ax, gw in zip(axes, gws):
         for alg, fec, c, mk, fill, lbl in _PAPER_SERIES:
             d = _agg(df, alg, gw, fec, "der_err", snr_col)
             if d.empty:
                 continue
+            drawn += 1
             ax.errorbar(d["snr"], d["mean"], yerr=d["ci"], fmt=mk, color=c, markersize=3.5,
                         markerfacecolor=fill, elinewidth=0.6, capsize=1.5, linestyle="none", label=lbl)
         ax.axhline(0.01, color="gold", linestyle="--", linewidth=1.5, zorder=1)
@@ -479,6 +502,8 @@ def plot_der_vs_snr_panels(df, output_path, simname="", snr_col=None):
         ax.set_xlabel(r"$\overline{SNR}$ (dB)")
         ax.set_title(f"{gw} GW")
         ax.grid(True, alpha=0.3)
+    if not drawn:
+        return _skip(fig, "fig3_der_vs_snr_panels.png")
     axes[0].set_ylabel("Data Error Rate")
     axes[-1].legend(fontsize=9, loc="upper right")
     tag = f" — {simname}" if simname else ""
@@ -498,11 +523,13 @@ def plot_toa_overhead_vs_snr(df, output_path, simname="", snr_col=None):
     if not gws:
         return []
     fig, axes = _panels(len(gws), 4.2, 4.2)
+    drawn = 0
     for ax, gw in zip(axes, gws):
         for alg, fec, c, mk, fill, lbl in _PAPER_SERIES:
             a = _agg(d, alg, gw, fec, "toa_ratio", snr_col)
             if a.empty:
                 continue
+            drawn += 1
             ax.errorbar(a["snr"], a["mean"], yerr=a["ci"], fmt=mk, color=c, markersize=3.5,
                         markerfacecolor=fill, elinewidth=0.6, capsize=1.5, linestyle="none", label=lbl)
         ax.set_xlim(-31, 11)
@@ -510,6 +537,8 @@ def plot_toa_overhead_vs_snr(df, output_path, simname="", snr_col=None):
         ax.set_xlabel(r"$\overline{SNR}$ (dB)")
         ax.set_title(f"{gw} GW")
         ax.grid(True, alpha=0.3)
+    if not drawn:
+        return _skip(fig, "fig4_toa_overhead_vs_snr.png")
     axes[0].set_ylabel("Time On Air Overhead Ratio\n(norm. to no FEC, SF7, NbTrans=1)")
     axes[-1].legend(fontsize=9, loc="upper right")
     tag = f" — {simname}" if simname else ""
@@ -528,6 +557,7 @@ def plot_der_vs_snr_all(df, output_path, simname="", snr_col=None):
         return []
     algs = [a for a in ("adropt", "adrttn") if a in set(df["adr_type"].dropna())]
     fig, axes = _panels(len(gws), 5, 4.5)
+    drawn = 0
     for ax, gw in zip(axes, gws):
         for alg in algs:
             for fec in (False, True):
@@ -535,6 +565,7 @@ def plot_der_vs_snr_all(df, output_path, simname="", snr_col=None):
                 d = _agg(df, alg, gw, fec, "der_err", snr_col)
                 if d.empty:
                     continue
+                drawn += 1
                 me = max(1, len(d) // 18)
                 lo = (d["mean"] - d["ci"]).clip(lower=DER_FLOOR)
                 hi = (d["mean"] + d["ci"]).clip(lower=DER_FLOOR)
@@ -548,6 +579,8 @@ def plot_der_vs_snr_all(df, output_path, simname="", snr_col=None):
         ax.set_xlabel(r"$\overline{SNR}$ (dB)")
         ax.set_title(f"{gw} GW")
         ax.grid(True, which="both", alpha=0.3)
+    if not drawn:
+        return _skip(fig, "fig3_der_vs_snr_all.png")
     axes[0].set_ylabel("Data Error Rate (log)")
     axes[-1].legend(fontsize=7, loc="lower left")
     tag = f" — {simname}" if simname else ""
@@ -567,6 +600,7 @@ def plot_toa_overhead_vs_snr_all(df, output_path, simname="", snr_col=None):
     if not gws:
         return []
     fig, axes = _panels(len(gws), 5, 4.5)
+    drawn = 0
     for ax, gw in zip(axes, gws):
         for alg in algs:
             for fec in (False, True):
@@ -574,6 +608,7 @@ def plot_toa_overhead_vs_snr_all(df, output_path, simname="", snr_col=None):
                 a = _agg(d, alg, gw, fec, "toa_ratio", snr_col)
                 if a.empty:
                     continue
+                drawn += 1
                 me = max(1, len(a) // 18)
                 ax.fill_between(a["snr"], a["mean"] - a["ci"], a["mean"] + a["ci"], color=c, alpha=0.12)
                 ax.plot(a["snr"], a["mean"], ls, color=c, marker=mk, markevery=me, markersize=4,
@@ -583,6 +618,8 @@ def plot_toa_overhead_vs_snr_all(df, output_path, simname="", snr_col=None):
         ax.set_xlabel(r"$\overline{SNR}$ (dB)")
         ax.set_title(f"{gw} GW")
         ax.grid(True, alpha=0.3)
+    if not drawn:
+        return _skip(fig, "fig4_toa_overhead_vs_snr_all.png")
     axes[0].set_ylabel("Time On Air Overhead Ratio")
     axes[-1].legend(fontsize=7, loc="upper right")
     tag = f" — {simname}" if simname else ""

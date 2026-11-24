@@ -11,6 +11,7 @@
 #   FARA_FEC=1 ...  fara codare, -30..+10 dB, o poarta (Tabelul I) -> redus/snr_fara_fec[_adrttn][_ue]/
 #   DRY_RUN=1 ...   numara rularile si iese
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")"               # simulations/
 SIM=$PWD
 JOBS=${JOBS:-12}
@@ -60,7 +61,8 @@ run_one() {
 }
 export -f run_one
 export OUT NED_PATH FLORA_SRC INET_SRC INI
-tr ' ' '\n' <<< "$runs" | grep -v '^$' | parallel -j "$JOBS" --no-notice run_one {}
+CRON_DIR=$(realpath -m "$OUT")   # cronometru: duratele langa rezultate
+tr ' ' '\n' <<< "$runs" | grep -v '^$' | parallel --joblog "$(cron_joblog ruleaza_redus_snr_prag)" -j "$JOBS" --no-notice run_one {}
 
 cd "$SIM"
 got=$(ls "$OUT"/*.sca 2>/dev/null | wc -l)

@@ -24,6 +24,7 @@
 # Env overrides: REPEAT (default 3), NUM_JOBS (default 3), SKIP_BUILD=1
 # =============================================================================
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd /home/andrei/dev/ns3/ns-3-dev
 
 TOPOLOGY_FILE=${TOPOLOGY_FILE:-/home/andrei/dev/scripturi/ned_topology/dense1k_topology.csv}

@@ -6,6 +6,7 @@
 # Exit 0 on PASS, non-zero on FAIL. Writes a one-row CSV with the verdict.
 
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")/../.."
 
 RED='\033[0;31m'

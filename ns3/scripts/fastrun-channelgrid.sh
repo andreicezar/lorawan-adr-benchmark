@@ -11,6 +11,7 @@
 #              1080 total (~30-45 min on 12 cores at 300 frames).
 # Each channel gets its own run dir (RUN_TAG) + `-s ned` analysis into plots/.
 set -e
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd ~/dev/ns3/ns-3-dev
 
 echo "=== BUILD ns-3 (incremental) ==="

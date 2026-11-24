@@ -19,8 +19,20 @@
 # Nu se aplica (seturile lor nu exista in campania finala), cu motivul in README.txt din folderul de
 # iesire: analizoarele din ~/dev/scripturi/istoric/ (README.md acolo), pierderi, phy_compara, phy_rezultate.
 #
-# Folosire:  bash ~/dev/scripturi/tools/ruleaza_analizoarele.sh      PARTI="densa_n1000 verificare" ... numai acelea
+# Folosire:  bash ~/dev/scripturi/tools/ruleaza_analizoarele.sh
+#            bash ... PARTI=densa_n1000,verificare   numai acelea
+#            bash ... NUMAI_GRAFICE=1                numai analizoarele cu grafice (celula, snr, figura 3 la
+#                                                    4 km); tabelele .txt raman cum erau
+# Variabilele se dau ca argumente NUME=valoare (merge si din PowerShell) sau, in bash, ca
+# NUME=valoare bash ...; listele pot folosi virgula in loc de spatiu.
 set -uo pipefail
+for a in "$@"; do
+  case $a in
+    [A-Z]*=*) export "${a%%=*}=${a#*=}" ;;
+    *) echo "argument necunoscut: $a (forma: NUME=valoare)"; exit 2 ;;
+  esac
+done
+[[ -n ${PARTI:-} ]] && PARTI=${PARTI//,/ }
 DEV=/home/andrei/dev
 NS=$DEV/ns3/ns-3-dev
 NR=results_redus
@@ -38,7 +50,8 @@ ns3_densa() { (cd "$NS" && python3 -m lora_analysis celula --run "$NR/$1" -o "$2
 flora_densa() { local res=$1 out=$2 sc=$3 brate=$4
   (cd "$SIM" && python3 -m lora_analysis celula --sim flora --run "$res" --etichete-ns3 --scenario "$sc" \
      --brate "$brate" -o "$out"); }
-txt() { local f=$1; shift; "$@" > "$f" 2>&1; }
+txt() { local f=$1; shift; [[ ${NUMAI_GRAFICE:-0} == 1 ]] && { log "   sarit (NUMAI_GRAFICE=1)"; return 0; }
+  "$@" > "$f" 2>&1; }
 log "analizoarele campaniei finale: parti {${PARTI# }}"
 
 if are densa_n500; then
@@ -143,7 +156,9 @@ fi
 if are snr_fara_codare; then
   O=$P/snr_fara_codare; mkdir -p "$O"
   for d in $(cd "$NS/$NR/snr_fara_fec_ue" && ls -d run_snr_*); do
-    m=$(ls "$NS/$NR/snr_fara_fec_ue/$d/summaries" | grep -q "^adropt_" && echo adropt || echo adrttn)
+    # glob, nu ls | grep -q: cu pipefail, grep -q iese la prima potrivire, ls primeste SIGPIPE si
+    # bratul ADRopt iesea uneori drept adrttn (ambele baleiaje ajungeau in ns3_adrttn)
+    m=adrttn; compgen -G "$NS/$NR/snr_fara_fec_ue/$d/summaries/adropt_*" > /dev/null && m=adropt
     pas "ns-3 SNR fara FEC, $m" bash -c "cd $NS && python3 -m lora_analysis snr --input $NR/snr_fara_fec_ue/$d --output $O/ns3_$m"
   done
   pas "FLoRa SNR fara FEC, ADRopt + limita" snr_flora snr_fara_fec_ue snr_fara_fec_ue "$O/flora_adropt"

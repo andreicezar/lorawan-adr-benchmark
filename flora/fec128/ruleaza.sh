@@ -21,10 +21,19 @@
 #              "SIGINT or SIGTERM received": o rulare oprita isi scrie totusi rezultatele partiale)
 #   DRY_RUN=1  numara rularile pe ini si iese
 #
-# Folosire:
-#   PARTI="snr_ue scurte n100" bash ~/dev/omnet/flora_fec128/ruleaza.sh 2>&1 | tee -a ~/dev/rezultate/flora/redus/fec128.log
-#   REIA=1 PARTI=snr_ue bash ~/dev/omnet/flora_fec128/ruleaza.sh      # continua ce a ramas
+# Folosire (variabilele ca argumente NUME=valoare, merge si din PowerShell; din 2026-10-18, inainte numai
+# ca variabile de mediu, iar argumentele erau ignorate):
+#   bash ~/dev/omnet/flora_fec128/ruleaza.sh PARTI="snr_ue scurte n100" 2>&1 | tee -a ~/dev/rezultate/flora/redus/fec128.log
+#   bash ~/dev/omnet/flora_fec128/ruleaza.sh PARTI=snr_ue REIA=1      # continua ce a ramas
+#   bash ~/dev/omnet/flora_fec128/ruleaza.sh PARTI=dense1000 REIA=1 DRY_RUN=1
 set -uo pipefail
+for a in "$@"; do
+  case $a in
+    [A-Z]*=*) export "${a%%=*}=${a#*=}" ;;
+    *) echo "argument necunoscut: $a (forma: NUME=valoare)"; exit 2 ;;
+  esac
+done
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 SIM=/home/andrei/dev/omnet/flora/simulations
 FLORA_SRC=/home/andrei/dev/omnet/flora_fec128/src
 INET_SRC=/home/andrei/dev/omnet/inet4.4/src
@@ -88,7 +97,8 @@ parte() {
   done
   log "$nume: $(wc -l < "$jl") rulari din $# ini-uri, $j in paralel (REIA=${REIA:-0})"
   if [[ "${DRY_RUN:-0}" == "1" ]]; then cut -d' ' -f1 "$jl" | sort | uniq -c; rm -f "$jl"; return 0; fi
-  parallel -j "$j" --no-notice --colsep ' ' run_one {1} {2} :::: "$jl"
+  cron_pas "fec128 $nume" \
+    parallel --joblog "$(cron_joblog "fec128_$nume")" -j "$j" --no-notice --colsep ' ' run_one {1} {2} :::: "$jl"
   rm -f "$jl"
   log "$nume: gata"
 }

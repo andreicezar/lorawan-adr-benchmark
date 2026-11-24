@@ -1,5 +1,2197 @@
 # ADRopt Replication — Change History
 
+## 2026-11-24 — prezentarea articolului 2: LoRaSim numai ca literatură; sursa pragului de captură al FLoRa
+
+- **Regula utilizatorului:** proiectul are doar ns-3 și FLoRa (AFLoRa ține de FLoRa). Nicăieri nu scriem că am folosit
+  LoRaSim.
+- **Verificat în tot proiectul** (docx, pptx, pdf, generatoare, note; fără `rezultate/`, `_vechi/` și sursele
+  simulatoarelor): nicio frază nu spune că am folosit LoRaSim. Cele 94 de mențiuni sunt toate de un fel din acestea:
+  - lucrări ale altora (secțiunea II a articolului 2, slide-ul 3, taxonomia articolului 3, rapoartele de cercetare);
+  - simulările lui Garlisi;
+  - nume din codul FLoRa/AFLoRa: parametrii `LoRaLogNormalShadowing`, configurațiile `LoRaSim-NoADR` / `-ADR` din
+    `batchTest.ini`.
+- **Prezentarea, verificată slide cu slide** în cele trei deck-uri (text, note, alt text, layout-uri, imagini):
+  - LoRaSim apare numai pe slide-ul 3 („Ce există în literatură și ce lipsește”), plus în notele lui în RO și EN;
+  - textul de spus, întrebările și foaia cu cifre nu-l pomenesc;
+  - imaginile sunt toate cele 10 figuri ale noastre.
+- **Greșeală găsită și corectată.** Nota slide-ului 5 (RO, EN) și `comisie/INTREBARI.md` atribuiau pragul de captură
+  de ~1 dB al FLoRa lui „Bor et al., 2016”.
+  - De fapt, tabelul `nonOrthDelta` din `LoRaReceiver.h` (FLoRa ≥ 1.0.0, commit a401d30 din 2019-04-28) e identic,
+    valoare cu valoare, cu Tabelul II din Croce et al., IEEE Commun. Lett. 22(4), 2018. Acolo pragurile sunt măsurate
+    cu un transceiver SX1272 (verificat pe PDF).
+  - Pragul fix de 6 dB (Bor) era în FLoRa ≤ 0.8 și în AFLoRa.
+  - Articolul 1 spunea corect. Articolul 2 le citează pe toate trei: Bor, Croce, Goursaud.
+- **Corecturile:**
+  - `build_prez_ro.js` (nota slide-ului 5);
+  - `build_prez_en.py` (un `_derive`);
+  - `comisie/INTREBARI.md` (întrebarea 4);
+  - `verifica.py`: VECHI „de Bor și colaboratorii” / „by Bor et al. with real devices”, NOI fraza cu Croce în ambele
+    deck-uri;
+  - memoria `adropt-phy-prevalidation`, de unde venea atribuirea greșită.
+- **Proba** (`~/dev/rezultate/proba_articol_2_20261124/`): totul se construiește, „still Romanian” 0, cele trei
+  deck-uri valide, `verifica.py` 0 probleme.
+  - Față de proiect, în RO și EN diferă numai nota slide-ului 5; imaginile sunt identice.
+  - Deck-ul pentru comisie e identic: notele lui sunt textul de spus, care nu numește sursa.
+- **Refăcut de utilizator** (19:38):
+  `bash -c "cd ~/dev/articol_2/prezentare && node build_prez_ro.js && python3 build_prez_en.py && python3 comisie/fa_deck_comisie.py"`.
+  - `verifica.py` pe documentele din proiect: 0 probleme.
+  - Cele trei deck-uri sunt valide, cu textul, notele și imaginile identice cu proba.
+  - În notele lor, „Bor” nu mai apare, iar „Croce” apare o dată (slide-ul 5, RO și EN).
+
+## 2026-11-23 — articolul 2: pregătirea prezentării la comisia doctorală
+
+- **Cererea utilizatorului:** prezentarea articolului 2 în fața comisiei doctorale, în română, 20 de minute sau mai
+  mult; deck-ul la zi, textul de spus, întrebările probabile și o foaie cu cifrele.
+- **Deck-urile** (`build_prez_ro.js`; în `build_prez_en.py` intrări `TR`, două `_derive` și `'22'` în `SKIP`), acum
+  22 de slide-uri:
+  - slide nou după problemă, „Ce există în literatură și ce lipsește”, din secțiunea II a articolului: algoritmii ADR,
+    fiecare evaluat într-un singur simulator; simulatoarele, validate fiecare în felul lui; terenul (Marais 2019,
+    Citoni 2022); niciun studiu cu aceleași experimente în două simulatoare;
+  - slide-ul cu verificările, pe două rânduri, cu un al patrulea card: auditul codului (costul aproximat, cadența,
+    pornirea aleatoare și repetițiile ns-3, declarate în articol), plus paragraful din note;
+  - pe titlu, stadiul publicării (IEEE Sensors Journal; continuă lucrarea SIITME 2026, acceptată);
+  - nota slide-ului cu ipotezele: costul 2^(SF−7) · N „aproximează” timpul în aer și diferă la egalități (era „ordinea
+    e cea corectă”);
+  - EN: „replaced by the rerun” în loc de „by the repetition” pe slide-ul cu verificările.
+- **`articol_2/prezentare/comisie/`** (nou):
+  - `TEXT_DE_SPUS.md`: textul de spus, câte o secțiune pe slide, cu timpi; 2.419 cuvinte, ~18,5 min la 130 de cuvinte
+    pe minut;
+  - `fa_deck_comisie.py`: scrie `Prezentare_ADRopt_RO_comisie.pptx`, deck-ul RO cu acest text în note (verifică
+    titlurile; schimbă numai paginile de note);
+  - `INTREBARI.md`: 25 de întrebări probabile, cu răspunsuri și cifre;
+  - `CIFRE.md`: cifrele-cheie pe o pagină.
+- `proba.sh` construiește și verifică și deck-ul pentru comisie.
+- **Proba** (`~/dev/rezultate/proba_articol_2_20261123/`): totul se construiește, `verifica.py` 0 probleme, „still
+  Romanian” 0, cele trei deck-uri valide; deck-ul pentru comisie diferă de cel RO numai prin cele 22 de pagini de
+  note. Slide-urile 1, 3 și 21, exportate din PowerPoint în RO și în EN, au textele în casete.
+- **Refăcut de utilizator** (20:32): `bash -c "cd ~/dev/articol_2/prezentare && node build_prez_ro.js && python3 build_prez_en.py && python3 comisie/fa_deck_comisie.py"`.
+  `verifica.py` pe documentele din proiect: 0 probleme; cele trei deck-uri au 22 de slide-uri, textul, notele și
+  imaginile identice cu proba, iar deck-ul pentru comisie trece validarea.
+
+## 2026-11-22 (seara) — raportul, prezentările și rezumatul SIITME: cadența de 20 de cadre e citirea noastră
+
+- **Cererea utilizatorului:** după articol, și raportul UTCN, cele două prezentări și rezumatul SIITME, acolo unde
+  atribuiau lucrării cadența de 20 de cadre (și raportul, costul 2^(SF−7) · N). Articolele le refăcuse deja
+  utilizatorul, la 15:37 (identice cu proba de mai jos).
+- **Raportul** (`documente/build_raport_utcn.py`, 14 locuri): cuprinsul și titlul 5.13 („o decizie la 20 de cadre,
+  aceeași atenuare și ciclul de 1%”), introducerea, 4.3, 5.1 („Lucrarea originală nu spune cât de des decide ADRopt:
+  Algoritmul 1 decide când dispozitivul cere o confirmare”), legendele, 5.13 („lucrarea decide mult mai rar […];
+  ADRopt decide acum o dată la 20 de cadre, citirea noastră a lucrării”), 6.9, contribuțiile și concluziile.
+  Costul (III, limitarea 2): „lucrarea nu dă o formulă pentru el; ambele noastre implementări îl aproximează”, plus
+  un paragraf nou cu egalitățile (s, 2) = (s + 1, 1), cele 11–39 % și de ce limitarea rămâne cu timpul în aer real.
+- **Prezentările** (`build_prez_ro.js`, iar în `build_prez_en.py` două intrări `TR` schimbate și un `_derive` nou
+  pentru nota slide-ului 6): slide-ul 6 („o decizie la 20 de cadre, ciclul de 1%”), legenda tabelului de pe
+  slide-ul 13, nota slide-ului 6 („o decizie la 20 de cadre, citirea noastră a lucrării”).
+- **Rezumatul SIITME:** „one decision per 20 frames” în locul „the paper's cadence”.
+- `verifica.py`: formulările vechi („cadența lucrării”, „the paper's cadence”, „Lucrarea originală ia o decizie ADR”
+  …) sunt acum VECHI în toate documentele, iar fiecare document are fraza lui nouă în NOI.
+- **Proba** (`~/dev/rezultate/proba_articol_2_20261122/`, 67 s): 0 probleme; față de proiect se schimbă numai cele de
+  mai sus (raportul: 15 paragrafe, 870 față de 869; rezumatul: 1; prezentările: slide-urile 6 și 13 și nota 6, fără
+  „still Romanian”, validate). Rezumatul rămâne pe 2 pagini în Word (textul se termină la 26,5 cm); slide-urile 6
+  și 13, exportate din PowerPoint, încap în RO și în EN.
+- **Refăcut de utilizator** (15:58: raportul, prezentările, rezumatul; articolele la 15:37). `verifica.py` pe
+  documentele din proiect: 0 probleme. Toate șase identice cu proba: articolele, rezumatul și raportul în
+  document.xml, biblioteca de surse și imagini; prezentările în textul slide-urilor și al notelor și în imagini
+  (XML-ul diferă numai prin calea figurilor scrisă în textul alternativ, `articol_2/figuri` față de folderul probei).
+
+## 2026-11-22 — articolul 2 declară abaterile găsite de audit (`AUDIT_MODIFICARI.md` §5)
+
+- **Cererea utilizatorului:** toate abaterile pe care auditul din 17 și 21 noiembrie le dă drept nedeclarate, în RO
+  și EN, plus nota despre D8 din `ARTICOL_2_HANDOFF.md`.
+- **Ce s-a scris** (`build_article2_ieee.py`, `_en.py`):
+  - **III:** sensibilitatea „aceeași” e a GW-ului pentru că am înlocuit tabelul SX1301 din ns-3 cu cel FLoRa (C1);
+    paragraf nou: pornirea cu fază aleatoare în ns-3 (U(0, 300 s), FLoRa eșalonat), repetițiile ns-3 cu contorul
+    pachetului următor și pierdute la RX2 ocupat (fără filtrul I/Q; reparate după v0.3.5), revenirea din ED (D8:
+    64 + 32 de uplink-uri; FLoRa urcă SF-ul, ns-3 întâi puterea), decizia ADRopt din FLoRa la ADRACKReq, interferența
+    din SNR-ul FLoRa (D7), puterea citită direct de server, adăugirile noastre (C2; F11, F13, F14, F4);
+  - **IV:** costul e „cel al implementărilor noastre”; paragraf nou: lucrarea cere timpul minim în aer fără formulă,
+    egalitățile (s, 2) = (s + 1, 1) rezolvate spre (s, 2) față de (s + 1, 1) în patru din cinci cu timpul real, 11–39 %
+    din ED-urile ADRopt + limită ns-3 în astfel de configurații, limitarea 2 rămâne; istoricul cu prima copie (ŜNR
+    −0,9 / −1,3 dB); pragurile modelului față de sensibilitățile simulate (0,5–1 dB, egale la SF8 și SF12);
+  - **V:** lucrarea nu dă perioada deciziilor (Algoritmul 1 decide la cererea de confirmare); 20 de cadre e citirea
+    noastră, cu decizia trimisă mereu; fără control de putere, puterea de pornire (2 dBm în celula densă și pe
+    verificare, cu 12 dB sub maximul lucrării; 14 dBm în rest);
+  - cadența atribuită lucrării, corectată și în VII.A, IX, X și în rezumatul RO (cel EN n-o pomenea; rămâne 248 de
+    cuvinte).
+- `verifica.py` cere cele trei fraze noi în fiecare limbă.
+- **Proba** (`~/dev/rezultate/proba_articol_2_20261122/`, 77 s): 0 probleme; față de documentele din 2026-11-16 se
+  schimbă numai paragrafele de mai sus (RO 9, EN 8), cu aceleași 44 de citări, 30 de surse, 8 ecuații și aceleași
+  imagini; raportul, rezumatul SIITME și prezentările ies identice cu proiectul. Word: 13 pagini în RO și EN
+  (12.539 și 12.785 de cuvinte, +455 / +445); după F9, EN 13 (textul se termină la 25,4 cm din 29,7), RO 14.
+- **Nu s-a schimbat:** raportul, prezentările și rezumatul SIITME, care atribuie încă lucrării cadența de 20 de
+  cadre (raportul și costul); nicio reluare.
+- **D8 în `ARTICOL_2_HANDOFF.md`:** nota spunea din 2026-11-17 că articolul nu are D8; acum îl are (III).
+  `AUDIT_MODIFICARI.md` §5 și `STAREA_PROIECTULUI.md` §7–8 spun unde e declarat fiecare rând (și că prezentările au
+  fost refăcute pe 2026-11-20).
+- De refăcut: `bash ~/dev/articol_2/build.sh` (figurile ies identice; `aduna_figurile.sh` nu mai e nevoie).
+
+## 2026-11-21 (11:20) — ns-3: baza rămâne v0.3.5; ce repară v0.3.7, marcat în cod cu `UPGRADE v0.3.7`
+
+- **La cererea utilizatorului:** „i do not want to update our base yet, but i want to include some comments in which
+  we mention that these are to be solved if we upgrade to the latest version”. Deci nicio corecție adusă în v0.3.5
+  și nicio mutare pe v0.3.7.
+- **Comentariile** (numai comentarii, în engleză, ca restul codului), în 6 fișiere deja schimbate de noi; lista:
+  `grep -rn "UPGRADE v0.3.7" ~/dev/ns3/ns-3-dev/src/lorawan`.
+  - `end-device-lorawan-mac.cc`: `DoSend` și `ApplyNecessaryOptions` (C3, FCnt-ul repetițiilor);
+  - `class-a-end-device-lorawan-mac.cc`: `CloseSecondReceiveWindow` (explicația repetițiilor abandonate),
+    `OpenSecondReceiveWindow`, `Receive`, `FailedReception`, ramura C2 (inutilă în v0.3.7) și
+    `GetNextClassTransmissionDelay` (#163);
+  - `simple-end-device-lora-phy.cc` și `simple-gateway-lora-phy.cc`: `StartReceive` (I/Q);
+  - `adr-component.cc:135-137` și `adr-opt-component.cc:248-250`: comentariile care spuneau că repetițiile păstrează
+    contorul (AUDIT §6), corectate pe același număr de rânduri. Unul la fel, nesemnalat până acum, în `DoSend`
+    („retries share the same FCnt”), corectat și el.
+- **Verificat:** codul preprocesat al celor 6 fișiere (`g++ -E -P`, aceleași opțiuni) e identic înainte și după, în
+  afara numerelor de linie din două `NS_ABORT_MSG` (336 → 343, 439 → 457), tipărite numai la abandon. Fără CR, niciun
+  rând nou peste 100 de coloane. Nicio rulare în curs. Biblioteca nu s-a recompilat; următoarea compilare reface
+  cele 6 fișiere, cu aceleași rezultate.
+- **Aflat azi din sursele v0.3.7:**
+  - filtrul I/Q e și la GW: un GW nu mai ocupă o cale de recepție cu downlink-ul altui GW (la noi poate, numai cu
+    mai multe GW);
+  - repetiția reluată de `ManageRetransmissions` trece prin `Send()`, deci tot prin ciclul de 1 %;
+  - #163 în v0.3.5: o emisie poate ajunge la PHY cât încă recepționează și se pierde acolo, după ce MAC-ul a
+    numărat-o. Sub ciclul de 1 % nu se poate întâmpla: următoarea emisie vine după cel puțin 99 × ToA (≥ 6 s).
+- **Numerele de linie** din AUDIT (C2, C3, C5) și din DIFERENTE (ferestrele RX, D1) trecute pe cele noi. Cinci din
+  DIFERENTE erau deja decalate dinainte: patru cu un rând, unul cu 23.
+- **Documente:** AUDIT §2 (starea), 2.5, 2.6 (tabelul și hotărârea), §5 (două abateri nedeclarate noi), §6, §7
+  punctul 12; DIFERENTE, D9 (partea ns-3); STAREA §8; ARTICOL_2_HANDOFF (abaterile nedeclarate); memoria.
+- **Rămas deschis:** articolul 2 nu declară C3, repetițiile abandonate și prinderea pe uplink-uri; hotărârea e a
+  utilizatorului.
+
+## 2026-11-21 — ns-3 lorawan v0.3.7 repară două defecte ale repetițiilor pe care le avem în v0.3.5
+
+- **De unde:** raportul de cercetare LoRa 2025–2026 (§6) spunea că v0.3.7 (PR #221) „repară retransmisia cadrelor
+  neconfirmate”. Verificat pe notele versiunilor, pe PR, pe problemele #163 și #207 și pe sursele v0.3.7.
+- **Modulul nostru** e v0.3.5 (`9abb0a0`, 2025-11-09) cu 25 de fișiere schimbate. Ce repară amontele de atunci și
+  ne privește (`AUDIT_MODIFICARI.md` 2.6):
+  - **C3:** în v0.3.7 repetițiile păstrează FCnt-ul pachetului (la noi poartă FCnt-ul următorului);
+  - **repetițiile abandonate (2.5):** v0.3.7 le amână până se termină recepția în curs; la noi se pierd fără urmă
+    când RX2 se închide cu PHY-ul ocupat. Confirmat în cod: `CloseSecondReceiveWindow` iese devreme, iar
+    `FailedReception` retrimite numai cadrele confirmate;
+  - **I/Q:** v0.3.7 filtrează polaritatea în PHY. În v0.3.5, un ED în RX1 se poate prinde pe uplink-ul altui ED de pe
+    același canal și SF (`simple-end-device-lora-phy.cc` nu verifică direcția). Nemăsurat.
+  - Fără efect la noi: depășirea din timpul în aer (v0.3.6, numai cadre sub SF/2 octeți), contorul ADRACKCnt.
+  - Altele de știut: mașina de stări nouă a PHY-ului ED, valorile de energie (somn 0,1 µA, recepție 10,8 mA),
+    redenumiri de API; `AdrComponent` are aceeași logică.
+- **FLoRa:** corecția din 1.3.1 (SNIR liniar comparat cu praguri în dB) o aveam deja (F3); reintrarea FSM-ului din
+  1.3.2 e D11, documentată.
+- **Nimic schimbat în cod și nicio rulare.** Hotărârea (corecțiile aduse în v0.3.5 ca opțiuni, mutarea pe v0.3.7
+  sau numai declararea) e a utilizatorului.
+
+## 2026-11-18 (23:55) — prezentarea și istoricul: ultimele două note învechite, corectate în generatoare
+
+- **La cererea utilizatorului** („Da, corectează-le”).
+- **Prezentarea articolului 2** (`articol_2/prezentare/build_prez_ro.js`, `build_prez_en.py`).
+  - Locurile corectate sunt patru, nu două: slide-ul 16 (criteriul aplicat: text și note) și slide-ul 21
+    (concluziile: tabel și note).
+  - Spuneau că FLoRa oprea implicit ciclul de 1 %. Acum spun că ciclul de 1 % pe ED e adăugat de noi în FLoRa și era
+    oprit implicit (FLoRa original nu-l are; l-am preluat din AFLoRa). EN: „the 1% duty cycle we added to FLoRa was
+    off by default”.
+  - Cheile EN: patru apeluri `_derive` noi, după ultimul existent.
+  - Încăperea: am măsurat cu Calibri ambele casete strâmte (slide-ul 16 și tabelul de concluzii); textul nou rămâne
+    pe același număr de rânduri, 2 și 4, în RO și în EN.
+  - Proba `bash ~/dev/scripturi/tools/articol_2/proba.sh ~/dev/rezultate/proba_articol_2_20261118`: tot se
+    construiește, `still Romanian: 0`, ambele deck-uri valide, `verifica.py` 0 probleme. În deck-urile probei,
+    formularea veche lipsește, iar cea nouă apare în cele patru locuri, în RO și în EN.
+  - **De refăcut de utilizator** (apoi copia de pe D:, dacă e ținută la zi):
+    ```bash
+    bash -c "cd ~/dev/articol_2/prezentare && node build_prez_ro.js && python3 build_prez_en.py"
+    ```
+- **`ADROPT_HISTORY.md`** (`scripturi/tools/history_text.py`, apoi `python3 ~/dev/scripturi/tools/build_history.py`):
+  - 3.3: FLoRa are și el revenire în ED (ADRACKReq după 64 de uplink-uri fără downlink, SF + 1 după încă 32,
+    niciodată puterea); clichetul de putere rămâne numai ns-3, pentru că plasa FLoRa păstrează puterea cu
+    `adrOptEnablePowerControl = false`;
+  - 3.4: „de corectat în documente” devine „corectat” (articolul pe 2026-09-28, handoff pe 2026-11-18);
+  - 3.5: revenirea ADR din ED există în ambele, ns-3 urcă puterea, FLoRa SF-ul.
+  - Construit întâi într-o copie, cu ieșirea în scratchpad: diferă numai rândurile corectate, restul celor 1745 de
+    rânduri iese identic octet cu octet (deci și datele sunt aceleași ca pe 2026-10-24). Apoi regenerat pe loc, pe
+    2026-11-20 (prima rulare, din 18, a fost oprită de repornirea WSL): 1746 de rânduri, identic cu proba în afara
+    împărțirii unui rând.
+- **Documentele:** `ADROPT_REPLICATION_HANDOFF.md` (avertismentul 8), `STAREA_PROIECTULUI.md` (§7, §8, §9).
+- **Rămas, intenționat:** `SCENARIOS_CATALOG.md` §14 cu „114 rulări”, ca versiune datată.
+
+## 2026-11-18 (23:30) — contradicțiile din documentul de referință, corectate
+
+- **La cererea utilizatorului** („Da, corectează-le”): toate punctele din §9 al `STAREA_PROIECTULUI.md`. Fiecare loc
+  poartă mențiunea „corrected / corectat 2026-11-18” și spune ce scria înainte.
+- **Verificat în date înainte de corectură:**
+  - `cifre.py` pe datele documentelor: pragurile SNR, verificarea, puterea, curba η;
+  - rezumatele ns-3: `run_fec_t_sweep_*` au 123 de rulări, toate cu `simTime_s = 150000`, plus o probă de 3 la
+    301 000 s; `run_dense1k_20260914_232754` are 12 rulări, la 260 000 s;
+  - deck-urile au 21 de slide-uri; PDF-ul articolului 1 are 8 pagini în EN și 9 în RO;
+  - codul FLoRa pentru plasa de siguranță (`NetworkServerApp.cc`, pasul 5 și ramura de putere).
+- **`ADROPT_REPLICATION_HANDOFF.md`:**
+  - campania pragului: 150 000 s și 123 de rulări (§9c, §9d E2, §9e B, exemplul din §9f);
+  - podeaua NbTrans peste k_P: §9f aliniat la datele R = 40 din §9c;
+  - curba η: cele două formulări reconciliate; campania finală adăugată în §9e C; rândul η din §9e B adus la zi;
+  - r marcat empiric, derivarea abandonată pe 2026-10-06 (§9d C, §9e B, D, E);
+  - plasa FLoRa: antetul și §3 spun ce face codul;
+  - verificarea din iulie: criteriul (a) pică fără codare în ambele; nota de sub tabelul de scor din §9g.5;
+  - diferența FLoRa cu codare: notă în §7 (avertismentul 6), trimiteri din §5, §8, §9;
+  - pragul SNR: tabelul din §8 are campania finală lângă iunie;
+  - §11: tabelul livrabilelor la zi, Fig. 8 cu generator, rândul camera-ready al articolului 1; un rând cu caractere
+    de control reparat (calea `D:\10_Work\…`).
+- **`VERIFICARE_CONFIGURARE.md` §2.1 și §2.3:** spun acum ce s-a făcut pe 2026-10-24.
+- **`STAREA_PROIECTULUI.md`:** §9 spune ce s-a corectat și ce a rămas; raportul UTCN și nota de derivare figurează
+  refăcute pe 2026-11-17.
+- **Rămase necorectate:**
+  - generatoarele prezentării spun încă „FLoRa oprea implicit ciclul de 1 %”; o schimbare cere refacerea deck-urilor;
+  - `ADROPT_HISTORY.md` 3.3 spune încă „FLoRa nu are backoff în dispozitiv”; fraza vine din
+    `scripturi/tools/history_text.py`;
+  - `SCENARIOS_CATALOG.md` §14 păstrează „114 rulări”, ca versiune datată.
+- **Copia de dinainte** a documentului de referință e în scratchpad-ul sesiunii.
+
+## 2026-11-18 (22:30) — starea întregului proiect, centralizată (`STAREA_PROIECTULUI.md`)
+
+- **Documentul nou** `documente/STAREA_PROIECTULUI.md`, într-un singur loc:
+  - ce am replicat și cât de bine;
+  - cele două implementări și corecțiile ADRopt;
+  - toate scenariile, în trei faze: explorarea, campania finală UE, scenariile din literatură (agricol, Citoni,
+    Garlisi);
+  - diferențele dintre simulatoare, livrabilele și tot ce e deschis.
+- **Sursele:** cifrele vin din documentele existente. Pe cele din rezumatul de la început (pragurile SNR, afirmațiile
+  articolului 2, starea articolelor) le-am verificat în surse.
+- **§9 al documentului:** contradicțiile și notele învechite găsite în `ADROPT_REPLICATION_HANDOFF.md` și
+  `VERIFICARE_CONFIGURARE.md`, încă necorectate. Exemple:
+  - durata campaniei pragului t;
+  - curba η cu codare;
+  - r prezentat ca derivat;
+  - instantaneul din §11, din 2026-08-24.
+- **Legăturile:** documentul e legat din antetul `ADROPT_REPLICATION_HANDOFF.md`.
+
+## 2026-11-18 (21:40) — Garlisi: FLoRa UE, repetițiile 1–2 la 18–2000 de pachete pe zi
+
+- **Rularea:** 42 de rulări (`REIA=1`, cu lista `NUME` a ratelor 18, 1000 și 2000), 20:43–21:26, adică 43 min,
+  cât s-a estimat. Toate trec verificarea parametrilor. Analizorul nu dă ATENȚIE noi.
+- **Câștigul față de alocarea statică** (pp, a doua jumătate, 3 repetiții în ambele). Abaterea standard pe
+  repetiții a DER-ului e ≤ 0,006 în FLoRa și ≤ 0,004 în ns-3:
+
+  | Braț | 18: ns-3 | 18: FLoRa | 1000: ns-3 | 1000: FLoRa | 2000: ns-3 | 2000: FLoRa |
+  |---|---|---|---|---|---|---|
+  | ADR-TTN | −2,2 | −2,2 | −8,9 | −8,4 | −6,6 | −10,9 |
+  | ADRopt + limită | +0,1 | +0,2 | +1,7 | −1,0 | +2,2 | −4,6 |
+  | + marjă | +0,1 | +0,1 | +1,4 | −0,6 | +2,2 | −7,4 |
+  | + putere | +0,1 | +0,1 | +1,4 | −0,5 | +1,9 | −4,0 |
+  | PERmax 0,3 | −0,4 | −0,4 | −1,7 | −3,7 | −2,4 | −6,8 |
+  | PERmax 0,3 + prag | −0,5 | −0,5 | −0,3 | −3,0 | −0,1 | −5,5 |
+
+  - **La 18 pe zi:** simulatoarele se potrivesc la 0,1 pp pe toate brațele.
+  - **La 1000 pe zi, ADR-TTN se potrivește** (−8,9 / −8,4 pp), dar ADRopt nu.
+    - ADRopt + limită dă +1,7 pp în ns-3 și −1,0 pp în FLoRa, fiecare cu ~0,2 pp abaterea standard a mediei.
+      Semnul opus e deci sigur.
+    - Se potrivește cu lanțul G15, pornit în FLoRa deja la 1000 pe zi. La repetiția 0: 31 de ED la SF12 față de 0
+      în ns-3; 4,3 comenzi pe ED față de 7,9.
+  - **Alocarea statică:** FLoRa 0,998 / 0,890 / 0,814, ns-3 0,998 / 0,875 / 0,778, deci +0 / +1,5 / +3,6 pp.
+- **La 3000–8000 rămân cifrele repetiției 0** (intrarea de la 20:45).
+  - Repetițiile 1–2 de acolo sunt opționale: 84 de rulări, ~3,5–4 h.
+  - Brațele dinamice FLoRa sunt dominate acolo de G15. La ratele mici, abaterile au ieșit ≤ 0,006.
+
+## 2026-11-18 (20:45) — Garlisi: FLoRa UE, repetiția 0, terminată; brațele dinamice FLoRa se prăbușesc de la 2000–3000 de pachete pe zi (G15)
+
+- **Rularea:** 63 din 63 de rulări (`REPETITII=1`), 17:21–20:19, adică 2 h 58 min. Toate trec verificarea
+  parametrilor, iar planificatorul n-a amânat nicio rulare.
+  - Estimarea dinainte, ~6,7 h, folosea transmisiile ns-3. În regimul UE, FLoRa trimite mult mai puține cadre.
+  - Vârfurile de memorie (`memorie_mb.tsv`): 2292 MB la alocarea statică, 8000 pe zi; la brațele dinamice, cel
+    mult 1258 MB (ADR-TTN, 4000 pe zi).
+  - Între 18:13 și 18:41, toate rulările au încetinit deodată de ~2,5 ori, apoi și-au revenit tot deodată.
+    Cauza nu se vede din WSL.
+- **Alocarea statică, FLoRa față de ns-3** (DER pe a doua jumătate; ns-3: media pe 3 repetiții; FLoRa:
+  repetiția 0):
+
+  | Pachete pe zi pe ED | 18 | 1000 | 2000 | 3000 | 4000 | 5000 | 6000 | 7000 | 8000 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ns-3 | 0,998 | 0,875 | 0,778 | 0,699 | 0,627 | 0,570 | 0,525 | 0,489 | 0,457 |
+  | FLoRa | 0,998 | 0,891 | 0,817 | 0,752 | 0,700 | 0,647 | 0,607 | 0,566 | 0,530 |
+
+  - **Diferența:** FLoRa e cu +1,6 … +8,2 pp deasupra.
+  - **Cea mai mare parte vine dinaintea radioului.** Pe toată rularea, la 1000 / 4000 / 8000 pe zi, FLoRa pierde
+    înainte de radio 4,4 / 13,4 / 23,4 % din pachetele generate, iar ns-3 6,2 / 19,0 / 29,9 %.
+  - **Pe pachetele ajunse la radio,** FLoRa reușește cu −0,6 / +2,4 / +3,8 pp mai des: captura, G1.
+  - **De ce pierde ns-3 mai multe înainte de radio** nu e desfăcut încă. Candidatele sunt pauzele (G4, mai jos),
+    ferestrele RX și coada (G12).
+- **Câștigul față de alocarea statică, în FLoRa** (pp, a doua jumătate, repetiția 0; ns-3: intrarea de la 17:10):
+
+  | Braț | 18 | 1000 | 2000 | 3000 | 4000 | 5000 | 6000 | 7000 | 8000 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ADR-TTN | −2,1 | −8,9 | −11,4 | −14,7 | −27,1 | −37,9 | −44,4 | −45,2 | −43,4 |
+  | ADRopt + limită | +0,2 | −1,4 | −5,2 | −16,5 | −37,1 | −43,0 | −47,9 | −46,3 | −44,9 |
+  | + marjă | +0,2 | −0,8 | −7,0 | −24,5 | −42,3 | −46,0 | −46,7 | −46,8 | −47,2 |
+  | + putere | +0,2 | −0,9 | −4,4 | −17,0 | −33,7 | −43,2 | −46,6 | −46,3 | −44,0 |
+  | PERmax 0,3 | −0,4 | −4,5 | −6,5 | −14,0 | −29,9 | −41,4 | −46,3 | −45,4 | −44,4 |
+  | PERmax 0,3 + prag | −0,3 | −3,6 | −6,0 | −17,6 | −39,1 | −46,9 | −48,7 | −47,4 | −49,9 |
+
+- **De ce: lanțul G15 merge pe toată plaja, nu numai la 8000 pe zi.** Pentru ADRopt + limită, repetiția 0:
+
+  | Pachete pe zi pe ED | 18 | 1000 | 2000 | 3000 | 4000 | 5000 | 6000 | 7000 | 8000 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | FLoRa: ED la SF12 (în P1: 18) | 14 | 31 | 41 | 79 | 190 | 221 | 239 | 244 | 250 |
+  | FLoRa: ED peste SF-ul din P1 | 0 | 27 | 94 | 176 | 210 | 218 | 227 | 234 | 234 |
+  | FLoRa: comenzi ADR primite pe ED | 9,2 | 4,3 | 4,1 | 3,5 | 2,4 | 2,4 | 1,8 | 1,9 | 1,8 |
+  | FLoRa: downlink-uri refuzate de GW (pauza lui) | 0 % | 14 % | 22 % | 29 % | 34 % | 35 % | 36 % | 36 % | 37 % |
+  | FLoRa: pierdute înainte de radio | 0,0 % | 5,1 % | 11,6 % | 22,1 % | 39,7 % | 51,7 % | 62,9 % | 69,1 % | 74,7 % |
+  | ns-3: ED la SF12 | 12 | 0 | 0 | 0 | 1 | 4 | 9 | 14 | 12 |
+  | ns-3: comenzi ADR primite pe ED | 9,6 | 7,9 | 10,1 | 11,0 | 10,7 | 11,2 | 11,2 | 11,1 | 9,4 |
+
+  - **ADR-TTN în FLoRa:** cere mult mai multe downlink-uri, iar GW-ul refuză 33 % din ele la 1000 pe zi și 89 % la
+    8000. ED-urile de la SF12 cresc de la 29 la 239. În ns-3 rămân 15–23 de ED la SF12, la toate ratele.
+  - **Pragurile:** lanțul pornește deja la 1000 pe zi (31 de ED la SF12) și e complet de la 4000 (190).
+  - **De citit:** sus urcă ED-urile, apoi pauza de 1 % de la SF12 (147 s) umple coada de un pachet. Comenzile care
+    le-ar coborî ajung tot mai rar.
+- **Concluzia de acum:**
+  - **ns-3:** ADRopt + limită face mai bine decât alocarea statică, cu +1,0 … +2,7 pp (limita de jos) la 1000–7000
+    de pachete pe zi.
+  - **FLoRa:** peste ~1000 pe zi nu poate nici confirma, nici infirma. DER-ul brațelor dinamice măsoară acolo
+    modelul de downlink al FLoRa (G5, G15), nu algoritmul.
+  - **Unde se potrivesc simulatoarele:**
+    - la 18 pe zi: ADRopt +0,1 / +0,2 pp, ADR-TTN −2,2 / −2,1 pp;
+    - la 1000 pe zi, ADR-TTN: −8,9 / −8,9 pp.
+  - **Unde nu se potrivesc:** la 1000 pe zi, ADRopt + limită are semne opuse, +1,7 în ns-3 și −1,4 în FLoRa.
+- **Ciclul efectiv** (ATENȚIE în analizor, numai la alocarea statică):
+  - **FLoRa:** cel mult 1,035 … 1,071 % pe ED, de la 5000 pe zi. Sunt ED-urile de la SF10.
+    - Pauza vine din tabelul din `LoRaMac::getDutyCycleTimeOff` (codul nostru, `dutyCycleEnabled`). La SF10,
+      tabelul dă 0,3707 s, dar cadrul FLoRa de 20 B durează 0,3953 s (G3). Ciclul iese deci 1,066 %.
+    - La celelalte SF-uri, tabelul e mai lung decât cadrul: 0,97 % la SF7, 0,88 % la SF8, 0,96 % la SF9, SF11 și
+      SF12.
+    - G4 dădea ~0,97 %; e adevărat numai la SF7.
+  - **ns-3:** cel mult 1,017 %, de la 3000 pe zi. Cauza nu e verificată.
+  - **În documente:** după hotărârea din 2026-10-24, documentele spun 1 % (declarat), iar valorile măsurate se dau
+    alături.
+- **Mai departe:** repetițiile 1–2 ale FLoRa, cu `REIA=1`.
+  - Toate: ~4,5 h (estimarea planificării, `estimeaza_rest.py`).
+  - Numai 18–2000 pe zi (42 de rulări): ~45 min. Acolo comparația FLoRa are sens.
+  - Comparația ADRopt la rate mari rămâne în ns-3 (propunerea G15).
+
+## 2026-11-18 (17:10) — Garlisi: FLoRa „ca în lucrare” și ns-3 UE terminate; planificatorul urmărește memoria
+
+- **FLoRa, regimul „ca în lucrare”:** 27 din 27 de rulări, în 2 h 26 min cu planificatorul de memorie. Toate trec
+  verificarea parametrilor. DER-ul pe a doua jumătate (abaterea standard pe repetiții ≤ 0,005):
+
+  | Pachete pe zi pe ED | 18 | 1000 | 2000 | 3000 | 4000 | 5000 | 6000 | 7000 | 8000 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ns-3 | 0,996 | 0,830 | 0,691 | 0,570 | 0,491 | 0,430 | 0,380 | 0,337 | 0,301 |
+  | FLoRa | 0,997 | 0,802 | 0,683 | 0,594 | 0,523 | 0,468 | 0,421 | 0,381 | 0,347 |
+  | Fig. 9-b „LoRaWAN” | 0,81 | 0,67 | 0,58 | 0,50 | 0,44 | 0,39 | 0,34 | 0,30 | 0,26 |
+
+  - **FLoRa față de ns-3:** −2,8 pp la 1000 pe zi, −0,8 pp la 2000, apoi +2,4 … +4,6 pp. Modelele de captură diferă
+    (G1), deci diferența nu arată o greșeală a vreunuia.
+  - **Față de lucrare:** înmulțite cu 0,81 (pierderea fixă, neexplicată, a lucrării), curbele cad pe Fig. 9-b.
+    FLoRa rămâne la −2,7 … +2,1 pp, iar ns-3 la −4,2 … +0,2 pp.
+  - **Pierderile dinaintea radioului:** FLoRa pierde 0,1 % la 1000 pe zi … 6,4 % la 8000. Coada de un pachet
+    aruncă pachetele cât ED-ul e ocupat, ~4 s după fiecare uplink (G12). ns-3 pierde 5,2 % la 8000.
+- **Verificarea parametrilor, corectată:** semnala o problemă falsă la 7000 pe zi.
+  - Linia „par” scrie intervalul `exponential(12,34285714 s)` cu 6 cifre: `exponential(12,3429s)`.
+  - Toleranța pentru cele 6 cifre nu se aplica și numerelor din expresii. Acum se aplică (`expresii_egale`,
+    încercată pe 9 cazuri), iar verificarea dă 27/27 OK.
+- **Memoria FLoRa măsurată** (GNU time, `memorie_mb.tsv`): 157 MB la 18 pe zi … 3563 MB la 8000, ±0,5 % între
+  repetiții. Crește mai repede decât liniar: 6,9 KB pe transmisie la 1000–2000 pe zi, 14,1 KB la 7000–8000.
+- **Planificatorul, a doua formă** (`scripturi/tools/planificator_memorie.py`):
+  - **De ce:** în regimul UE, repetițiile NbTrans schimbă numărul de transmisii. ns-3 a dat 0,12 … 1,85 transmisii
+    pe pachet generat. FLoRa amână repetițiile, nu le aruncă, deci poate trece de ns-3. Vârful nu se știe
+    dinainte.
+  - **Cum:** la fiecare 10 s măsoară RSS-ul grupului de procese al fiecărei rulări și progresul ei (`t=` din
+    jurnalul Cmdenv). Proiectează vârful liniar până la sfârșit, din tot drumul și din ultimele 5 % (cea mai mare
+    dintre ele, plus 5 %).
+  - **Când amână:** rularea pornită cel mai recent e oprită și repornită mai târziu dacă suma estimărilor trece de
+    110 % din buget. Se amână tot așa dacă memoria disponibilă, minus creșterea așteptată, scade sub 1000 MB.
+  - **Estimarea dinainte:** 150 + 5 N + 0,0175 N² MB, cu N mii de transmisii așteptate. N vine din pachete × 1
+    la brațul static și × 1,3 la cele dinamice. Formula trece cu 3–35 % peste toate vârfurile etapei.
+  - **Încercat fără simulări**, pe rulări false cu estimări de 2–3 ori prea mici, cu un buget de 600 MB: totalul
+    a rămas la 607 MB, iar 5/5 rulări s-au terminat. Joblog-ul are numai rulările terminate. Ctrl-C ajunge la
+    rulări, iar ieșirea dă codul 130 în 0,4 s.
+- **Etapa FLoRa UE, estimată** prin simularea planificării, cu vârfurile măsurate și transmisiile ns-3:
+  - 189 de rulări: ~19,5 h; fără limita de memorie ar fi 6,8 h.
+  - o repetiție (63 de rulări): ~6,7 h. Rulatorul are acum `REPETITII=k`; `REIA=1` completează apoi restul.
+- **ns-3, regimul UE (1 %, trei canale):** 189 din 189 de rulări, toate trec verificarea. Câștigul față de
+  alocarea statică, pe a doua jumătate (pp; limita de jos fără FCnt-urile fantomă e în paranteză):
+
+  | Braț | 18 | 1000 | 2000 | 3000 | 4000 | 5000 | 6000 | 7000 | 8000 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ADR-TTN | −2,2 | −8,9 | −6,6 | −4,5 | −2,3 | −1,2 | −1,6 | −1,8 | −2,2 |
+  | ADRopt + limită | +0,1 (−0,6) | +1,7 (+1,0) | +2,2 (+1,8) | +2,0 (+1,7) | +2,9 (+2,7) | +2,0 (+1,8) | +2,7 (+2,6) | +2,5 (+2,4) | −2,4 |
+  | + marjă | +0,1 | +1,4 (+0,6) | +2,2 (+1,7) | +2,6 (+2,3) | +2,2 (+2,0) | +1,5 (+1,3) | +2,9 (+2,8) | +2,0 (+1,9) | −8,0 |
+  | + putere | +0,1 | +1,4 (+0,7) | +1,9 (+1,5) | +2,0 (+1,8) | +2,4 (+2,2) | +1,4 (+1,2) | +2,6 (+2,5) | +2,4 (+2,3) | −2,5 |
+  | PERmax 0,3 | −0,4 | −1,7 | −2,4 | −2,2 | −0,2 | +0,6 | +2,1 | +2,5 | +2,9 |
+  | PERmax 0,3 + prag | −0,5 | −0,3 | −0,1 | −0,2 | +1,0 | +0,9 | +1,1 | +1,0 | −42,6 |
+
+  - **Fantoma:** repetițiile ultimului pachet poartă FCnt + 1 (C3). Un ED cu NbTrans ≥ 2 poate adăuga deci un FCnt
+    primit fără pachet generat, iar limita de jos scade unul pe fiecare astfel de ED (`_nodes.csv`).
+  - **Restul deplasării nu umflă rezultatul:** repetiția lui k e numărată la k+1, dar în medie se compensează. ns-3
+    anulează repetiția în așteptare când vine un pachet nou (`PostponeTransmission`), deci un pachet câștigă exact
+    șansa pe care o pierde următorul.
+  - **Comparația cu EXPLoRa-C:** în Fig. 9-b, EXPLoRa-C câștigă +1 … +8 pp față de „LoRaWAN”, dar în regimul
+    „ca în lucrare” (un canal, fără ciclu). O comparație directă cere brațele ADRopt în acel regim.
+- **Unealta `repetitii`** semnala fals ADR-TTN la 8000 pe zi în proba FLoRa (NbTrans 1,67, 0,34 transmisii pe
+  pachet).
+  - Coada de un pachet aruncă 72 % din pachetele aplicației la SF12. Pe pachetele ajunse la MAC (coada NIC-ului
+    minus `numDroppedDC`), sunt 1,19 transmisii pe pachet, deci repetițiile pleacă.
+  - Numitorul s-a mutat în cod (`flora.tx_counts` dă și pachetele ajunse la MAC), dar unealta schimbată n-a rulat
+    încă, iar docstring-ul ei descrie încă numitorul vechi.
+
+## 2026-11-18 (13:40) — validarea ns-3 față de Fig. 9-b (regimul „ca în lucrare”, trafic Poisson)
+
+- **ns-3:** 27 din 27 de rulări, toate trec verificarea parametrilor. DER-ul pe a doua jumătate, cu abaterea
+  standard pe repetiții ≤ 0,003, față de curba „LoRaWAN”:
+
+  | Pachete pe zi pe ED | 18 | 1000 | 2000 | 3000 | 4000 | 5000 | 6000 | 7000 | 8000 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ns-3 | 0,996 | 0,830 | 0,691 | 0,570 | 0,491 | 0,430 | 0,380 | 0,337 | 0,301 |
+  | Fig. 9-b | 0,81 | 0,67 | 0,58 | 0,50 | 0,44 | 0,39 | 0,34 | 0,30 | 0,26 |
+
+- **Forma curbei se reproduce.** Diferența e de +19 pp la sarcină mică și scade la +4 pp de la 4000 pe zi în sus.
+  ns-3 înmulțit cu 0,81 cade pe lucrare la 1000–2000 pe zi (±2 pp). Peste 2000, lucrarea rămâne cu 2–4 pp deasupra,
+  cum ar da captura ei probabilistică, mai îngăduitoare decât pragul de 6 dB din ns-3 (G1).
+- **Pierderea fixă de ~19 % a lucrării rămâne neexplicată** (§1, punctul 7).
+- **FLoRa:** campania a fost oprită, iar memoria e liberă. Se repornește cu planificatorul după memorie.
+- **Corectat:** analizorul și verificarea nu mai iau drept terminată o rulare FLoRa oprită. OMNeT++ scrie și atunci
+  rezultate și „Calling finish()”; se citește jurnalul.
+
+## 2026-11-18 (13:25) — campania Garlisi `lucrare`, FLoRa: memoria plină; rulatorul planifică acum după memorie
+
+- **Ce s-a întâmplat:**
+  - campania pornită la 11:11 (27 de rulări, 10 în paralel) a ajuns la 11,8 GB din cei 12 GB ai WSL, plus 1,4 GB
+    de swap;
+  - oom-killer a oprit toate cele trei rulări la 8000 pe zi (`Killed`, `Out of memory` în dmesg);
+  - celelalte au încetinit la ~1,3 s simulate pe secundă, de ~5 ori mai încet decât în probă.
+- **Cauza:** o rulare FLoRa ține ~9 KB pentru fiecare pachet trimis, până la sfârșit. Am măsurat-o pe procesele
+  în curs: 100 MB + 8,8 MB la 1000 de pachete, ±5 %. O rulare de 4 h la 8000 pe zi ajunge la ~3,2 GB, iar cele zece
+  rulări grele de la început ar fi cerut ~25 GB. Mediul radio își curăță transmisiile vechi; sursa exactă a
+  creșterii nu e încă găsită. În probă a încăput, pentru că rulările UE trimit mult mai puțin.
+- **Corecția, fără cod de simulator:**
+  - `scripturi/tools/planificator_memorie.py` pornește rularea cea mai grea care încape în bugetul `MEM_MB`
+    (implicit memoria WSL minus 2500 MB), cel mult `JOBS` deodată, cu jurnalul în formatul GNU parallel;
+  - `ruleaza_garlisi.sh` îl folosește și salvează vârful măsurat al fiecărei rulări (GNU time) în
+    `logs/<nume>-rep<k>.mem` și `memorie_mb.tsv`;
+  - încercat pe comenzi `sleep`: ordinea și bugetul sunt respectate.
+- **Durata estimată a etapei `lucrare` în FLoRa:** ~2–2,5 h, limitată de memorie, nu de procesoare.
+
+## 2026-11-18 — de ce se prăbușesc brațele dinamice FLoRa la 8000 de pachete pe zi (G15, G16)
+
+- **Datele** sunt din proba Garlisi, cu trafic Poisson, în regimul UE: SF-urile finale, comenzile primite,
+  contorii GW-ului (FLoRa) și schimbările de SF (ns-3, `_edcfg.csv`).
+- **FLoRa:**
+  - 241–268 din 268 de ED termină la SF12 (în alocarea statică: 18);
+  - 228–250 de ED au urcat peste SF-ul P1;
+  - 204–646 de comenzi primite, de numai 81–154 de ED;
+  - GW-ul a trimis 1151–4032 de downlink-uri și a renunțat la 537–30.744 din cauza propriei pauze: în FLoRa
+    original, 0,62 s la SF7 … 14,5 s la SF12 după fiecare downlink, fără RX2;
+  - ED-urile primesc numai 13–28 % din downlink-urile trimise: receptorul lor se fixează pe orice semnal (D9).
+- **ns-3:**
+  - comenzile ajung (2350–2900, la 256–258 de ED);
+  - revenirile din ED sunt tot ~950–1060, dar comenzile le compensează;
+  - SF-urile rămân mai ales SF7–SF9.
+- **Concluzia:** în FLoRa, la rate mari, ADR-ul nu mai poate ține ED-urile jos. Revenirea din ED le duce la SF12,
+  unde pauza de 1 % (147 s) aruncă 71–84 % din pachete. Rezultatul măsoară modelul de downlink al FLoRa, nu ADR-ul.
+  Se declară (G15). Comparația ADRopt la rate mari se face în ns-3.
+- **Separat, în ambele simulatoare:** ADRopt + prag duce toate ED-urile la SF12 la 8000 pe zi. Pragul cere
+  NbTrans ≥ 2, limita de 1 % nu permite nicio astfel de configurație, deci rămâne plasa de siguranță, SF12 (G16).
+
+## 2026-11-17 (23:50) — implicitele revăzute; toată proba trece verificarea
+
+- **Probele:** proba FLoRa s-a terminat, 16 din 16 rulări în 38 min. Verificarea parametrilor trece pentru toate
+  cele 32 de rulări (FLoRa F1–F4, ns-3 N1–N4).
+- **Listele implicitelor** sunt revăzute și instalate: `implicite_flora.tsv` (1172 de chei) și `implicite_ns3.tsv`
+  (566), fiecare cu observația ei.
+- **Verificat în cod:**
+  - în FLoRa nu se folosesc sensibilitatea și pragul SNIR din NED, nici puterea de emisie din NED (ED-ul ia TP-ul
+    aplicației, GW-ul 14 dBm), nici alpha sau systemLoss;
+  - în ns-3, `FecEnabled` trebuie să rămână true, altfel PERmax 0,3 ar deveni 0,1.
+- **Nou de declarat:** antetul de 8 B pe care GW-ul FLoRa îl pune pe downlink (G14).
+
+## 2026-11-17 (23:40) — proba Garlisi, trafic Poisson, cu corecțiile: ambele simulatoare merg
+
+- **Rulările:**
+  - ns-3: 16 din 16 în 20 min, cu JOBS=2;
+  - FLoRa: fără nicio oprire (15 din 16 la 23:38; ultima, „ca în lucrare” la 8000 pe zi, era aproape gata). Cele
+    6 brațe dinamice UE la 8000 pe zi, care se opreau înainte, au mers până la capăt.
+- **Verificarea parametrilor ns-3:** totul trece, în afară de lista implicitelor, care trebuie revăzută
+  (`implicite_ns3.tsv.nou`, 566 de chei; FLoRa `implicite_flora.tsv.nou`, 1172). Trec opțiunile și valorile lor,
+  apoi, pentru fiecare ED, poziția, SF-ul inițial și bitul ADR: oprit în brațul static, pornit în cele dinamice.
+  Corectat în verificare: în ns-3, nodul 0 e GW-ul, iar ED-ul k e nodul k + 1.
+- **DER-ul, pe a doua jumătate:**
+  - „ca în lucrare”, static: 0,995 / 0,998 (ns-3 / FLoRa) la 18 pe zi, față de 0,81 în lucrare; ns-3 0,30 la 8000,
+    față de 0,26;
+  - UE, static, la 8000: 0,46 / 0,53;
+  - UE, brațele dinamice, la 8000:
+    - ns-3: între −8 și +3 pp față de cel static, cu excepția lui + prag, care se prăbușește la 0,03;
+    - FLoRa: toate se prăbușesc, la 0,06–0,09. ED-urile primesc numai 200–650 de comenzi (în ns-3: 2300–2900), iar
+      71–84 % din pachete se pierd la coada plină. Pare D9: receptorul ED-ului se fixează pe alte semnale în RX, iar
+      revenirea din ED urcă SF-urile. E de verificat.
+  - ns-3, brațele cu NbTrans > 1: DER-ul pe toată rularea poate trece de 1 (cu cel mult 0,5 %), pentru că
+    repetițiile poartă FCnt-ul următor (C3). Se folosește a doua jumătate.
+
+## 2026-11-17 (seara) — scenariul Garlisi construit; trei asimetrii noi de hotărât (`SCENARIU_GARLISI.md`)
+
+- **Cererea utilizatorului:** ADRopt și variantele noastre în scenariul real din Garlisi et al., IEEE TWC 2021
+  (268 de contoare de apă). Fiecare parametru trebuie setat explicit sau trebuie să-i știm implicitul. Specificația
+  a fost aprobată („Approve, start building”), cu deciziile 1–4 și P1–P6.
+- **Construit** (§8 din specificație; nimic rulat):
+  - `gen_garlisi.py`: topologia din Fig. 9-a, cu 268 de ED și SF-uri P1 (SF7 211, SF8 14, SF9 9, SF10 8, SF11 8,
+    SF12 18, la 274 m … 26,4 km). Generează și 88 de ini-uri FLoRa și lista comună a rulărilor;
+  - `run_garlisi.sh` (ns-3) și `ruleaza_garlisi.sh` (FLoRa), cu cronometru, `NUME=valoare`, `REIA`, `DRY_RUN`;
+  - opțiunea `adropt.cc --attributeDumpFile` (ConfigStore; singura schimbare de cod; compilată fără avertismente);
+  - `scripturi/tools/verifica_parametri/verifica.py`: valorile din ini aplicate, cheile moarte, implicitele
+    revăzute, specificația. Rulează automat după fiecare rulator;
+  - analizorul `python3 -m lora_analysis garlisi`.
+- **A doua jumătate în FLoRa fără `warmup-period`:** toți contorii FLoRa îl respectă, deci s-ar pierde DER-ul pe
+  toată rularea. Doi vectori, înregistrați numai de la D/2, dau a doua jumătate.
+- **Cheia moartă `packetForwarder.indexNumber`** (nu e parametru în FLoRa 1.x): găsită de verificare pe un `.sca`
+  Citoni. E și în ini-urile agricol și Citoni, fără efect. Scoasă din Garlisi.
+- **Trei asimetrii noi** (G9–G11 în §6), hotărâte de utilizator în aceeași seară:
+  - G9: traficul ambelor simulatoare nu e Poisson. Fiecare interval are un minim pe SF, de la 7,8 s la 171 s, așa
+    că la 8000 de pachete pe zi se generează ~50 % din pachetele lucrării. Hotărârea: traficul lucrării devine o
+    opțiune în ambele simulatoare, fără să fim obligați la el:
+    - ns-3: `--traffic=poisson`;
+    - FLoRa: `SimpleLoRaApp.minIntervalPerSF` în `flora_fec128`, implicit true;
+    - rulatoarele: `TRAFIC=poisson` (implicit) sau `flora`; al doilea scrie în `<etapă>_traficflora/`.
+  - G10: în brațul static din ns-3, ED-urile păstrau bitul ADR. Trimiteau ADRACKReq, primeau downlink-uri și își
+    puteau urca singure SF-ul. Acum brațul static are `adropt.cc --edAdrBit=false`.
+  - G11: ns-3 număra în numitorul DER-ului numai pachetele care ajunseseră la radio. Acum `_der.csv` are coloanele
+    `generated` și `der_generated_bin`, deci DER-ul are același numitor ca în FLoRa.
+  - Toate trei au implicitul neschimbat. ns-3 și FLoRa sunt recompilate: ns-3 fără avertismente, FLoRa cu un singur
+    avertisment, dintr-un antet neatins. Copiile de dinainte sunt în `scripturi/istoric/`.
+- **Prima probă FLoRa cu trafic Poisson (22:29–22:50):** s-a oprit în 7 din 16 rulări cu „Received frame from
+  upper layer while already transmitting”. A oprit regimul „ca în lucrare” la t = 9,3 s și 6 din 7 brațe UE la
+  8000 pe zi. Cauza e D11: cu Poisson, pachetele sosesc cât ED-ul e ocupat (~4 s după fiecare uplink). La
+  sfârșitul RX2, comutarea radioului reintră în automatul MAC, care trimite pachetul de două ori (fără ciclu de
+  funcționare) sau îl șterge (cu ciclul). Drumul exact al opririlor din regimul UE nu e confirmat.
+- **Hotărârea utilizatorului** („yes please add it as an option configurable so that we can run the paper”):
+  - două corecții opționale în `flora_fec128/src/LoRa/LoRaMac.*`, implicit oprite:
+    - `deferFsmEntryActions`: acțiunile de intrare în stare rulează după automat, ca FSMA_Delay_Action din FLoRa
+      1.3.2, portat pe INET 4.4;
+    - `keepQueuedDuringDutyCycle`: pachetul așteaptă sfârșitul pauzei;
+  - ini-urile Garlisi le pornesc numai cu `TRAFIC=poisson`;
+  - biblioteca e recompilată (22:49), cu singurul avertisment vechi, din `LoRaMedium.h`;
+  - copiile de dinainte sunt în `scripturi/istoric/flora_fec128_inainte_garlisi_20261117/`.
+- **Ce a mai arătat prima probă (22:29–22:52, cu biblioteca veche):**
+  - Proba ns-3 s-a oprit la citirea opțiunilor, în toate cele 16 rulări: ns-3 respinge `--fecDropPattern=`, adică
+    o opțiune fără valoare. Opțiunile cu implicitul gol rămân acum nedate când le vrem goale. Rulatorul trece prima
+    linie de comandă a fiecărui braț prin binar, cu `--PrintHelp` la sfârșit: ns-3 verifică toate opțiunile și iese
+    fără să simuleze.
+  - Verificarea FLoRa a găsit cheia moartă `LoRaMedium.backgroundNoise.dimensions`, pusă și de `LoRaMedium.ned`;
+    în INET 4.4 nu există. Am scos-o.
+  - Lista implicitelor FLoRa e scrisă din cele 9 rulări terminate (`implicite_flora.tsv.nou`, 1172 de chei), de
+    revăzut.
+  - Cifrele, cu trafic Poisson:
+    - se generează 100–102 % din pachetele nominale;
+    - DER-ul la 18 pe zi e 0,996–0,998, față de 0,81 în lucrare, deci diferența de la sarcină mică rămâne;
+    - regimul UE static, la 8000 pe zi: 36,9 % din pachete s-au pierdut înainte de radio (coada plină 59.945,
+      șterse D11 71.368, cu biblioteca veche).
+- **De rulat de utilizator:**
+  - `verifica_neschimbat.sh`: implicitele ns-3 dau aceleași rezultate, bit cu bit;
+  - proba, pentru fiecare trafic dorit.
+
+## 2026-11-17 (mai târziu) — notele învechite găsite de audit, corectate
+
+- **La cererea utilizatorului** („Yes, correct them”), fiecare cu mențiunea „corectat / corrected 2026-11-17”:
+  - `ADROPT_REPLICATION_HANDOFF.md` §9d: repetițiile repetă un contor; în ns-3 îl poartă pe al pachetului următor.
+  - `ADROPT_REPLICATION_HANDOFF.md` §9g.3: FLoRa are revenire ADR în ED, iar plasa lui urcă la 14 dBm cu
+    `adrOptEnablePowerControl = true`.
+  - `ARTICOL_2_HANDOFF.md` §5, punctul 5: unde e declarată fiecare diferență; D8 numai în raport. Plus un punct nou
+    în §6, cu deciziile rămase după audit.
+  - `VERIFICARE_CONFIGURARE.md`: rezumatul, §1 (traficul, SNR-ul), §2.4, §3 (biblioteca reluărilor) și
+    subcapitolele noi 2.8 (pornirea ED-urilor) și 2.9 (contorul repetițiilor).
+  - `CHANNEL_EFFECTS_EXPLAINER.md`: pornirea ED-urilor.
+  - `omnet/flora132/AFLORA.md` și `OURS.md`: ce s-a simulat pe straturi (necomise în ramura `flora-1.3.2-straturi`).
+  - Generatoarele `documente/build_raport_utcn.py` (6.12, pornirea) și `build_derivare.js` (contorul).
+- **Rămase neschimbate:** comentariile din codul simulatoarelor (ar cere recompilare) și afirmațiile articolului,
+  raportului și prezentării despre cadență și cost, care țin de decizia despre ce declară articolul
+  (`AUDIT_MODIFICARI.md` §5, §6).
+- **Proba** (`~/dev/rezultate/proba_articol_2_20261117/`): totul se construiește, deck-urile sunt valide,
+  `verifica.py` 0 probleme. Raportul și nota de derivare au textul nou și nu mai au frazele vechi („aceeași pornire
+  eșalonată”, „reutilizează același contor”).
+- **De refăcut de utilizator**, raportul și nota de derivare:
+  ```bash
+  bash -c "cd ~/dev/documente && python3 build_raport_utcn.py && node build_derivare.js"
+  ```
+
+## 2026-11-17 — auditul modificărilor față de originale (`AUDIT_MODIFICARI.md`)
+
+- **Ce:** raport nou, `documente/AUDIT_MODIFICARI.md`, scris din diferențele de cod, nu din note. Acoperă:
+  - ADRopt în ambele porturi, față de lucrare;
+  - modulul `lorawan` din ns-3, față de `/home/andrei/original/ns-3-dev`;
+  - FLoRa, față de FLoRa 1.1.0 / 1.3.2 și de AFLoRa original, pe fiecare copie (`flora`, `flora_fec128`,
+    `flora_diag`, `flora_reala`, `flora132`).
+  - Înlocuiește auditul din 2026-09-28 … 10-14, care exista numai în memorie.
+- **Unealta** (numai citire, ~4 s): `bash ~/dev/scripturi/tools/audit_modificari/ruleaza.sh` → diferențele în
+  `~/dev/rezultate/analize/audit_modificari/`. Nicio simulare, niciun fișier de simulator schimbat.
+- **Găsite acum, nedeclarate în articolul 2:**
+  - ADRopt ordonează configurațiile după costul 2^(SF−7) · N, iar lucrarea cere timpul în aer minim. Cu timpul real,
+    patru din cele cinci egalități s-ar rezolva spre (s+1, 1). În ns-3, 11–39 % dintre ED-urile ADRopt + limită
+    termină într-o configurație (s, 2) de acest fel.
+  - Cadența de 20 de cadre e citirea noastră a Algoritmului 1 (care decide la `ACK_Req`). Articolul, raportul și
+    prezentarea o atribuie lucrării.
+  - ns-3: repetițiile NbTrans poartă FCnt-ul pachetului următor (din amonte, v0.3.5, `41b7459`, scos la iveală de
+    repetițiile noastre pentru uplink-uri neconfirmate).
+  - ns-3: pornirea ED-urilor e aleatoare, 10 + 300 · i / N + U(0, 300) s (`PeriodicSenderHelper`, `FecHelper`).
+    FLoRa pornește strict eșalonat. VERIFICARE §1 și raportul (6.12) spun că pornirea e aceeași.
+  - Mai mici: istoricul cu o observație pe FCnt și GW față de sizeS (ŜNR −0,9 / −1,3 dB); pragurile modelului față
+    de sensibilitățile simulate; FLoRa decide ADRopt și la ADRACKReq și are interferența în SNR.
+- **Note învechite** (17, lista în §6 a raportului), între care:
+  - handoff §9g.3 (FLoRa „fără revenire din ED”, plasa „nu urcă la 14 dBm”: ambele greșite);
+  - handoff §9d (repetițiile „cu același contor”);
+  - VERIFICARE §1, §2.4 și §3;
+  - `ARTICOL_2_HANDOFF.md` §5 (D8 e declarat numai în raport, nu și în articol).
+  - Documentele nu au fost corectate; lista e în raport.
+
+## 2026-11-16 — articolul 2: referințele rezistă la actualizarea câmpurilor în Word; proba repetată
+
+- **Starea:** nimic schimbat în `~/dev` după 2026-10-29 22:40; articolele, rezumatul, raportul și prezentările din
+  proiect sunt cele din 2026-10-24 19:10, deci schimbările din 27–29 nu sunt încă în fișiere.
+- **Proba** (`~/dev/rezultate/proba_articol_2_20261116/`): totul se construiește, `verifica.py` 0 probleme, deck-urile
+  valide; articolele au același text și aceleași imagini ca proba din 2026-10-29; Word: 13 pagini în RO și în EN
+  (12.084 și 12.340 de cuvinte), 8 ecuații, rezumatul SIITME 2 pagini; raportul, nota de derivare, prezentările și
+  toate cele 32 de PNG-uri ies identice cu cele din proiect (nu trebuie refăcute); toate cele 12 figuri EN au PDF.
+- **Găsit la actualizarea câmpurilor** (Ctrl+A, F9, cum cere `docx_refs.py`), pe o copie a probei: (1) lista avea 37
+  de intrări, cele 7 surse ale articolului 1 necitate (între ele K-ADR, lăsată deoparte pe 10-29) adăugate ca
+  [31]–[37]; (2) lista EN ieșea în română („și”, „[Interactiv]”, „[Accesat …]”), pentru că toate câmpurile aveau
+  `\l 1048`; (3) câmpul BIBLIOGRAPHY era un `fldSimple` numai pe prima intrare memorată, deci [2]–[30] rămâneau sub
+  lista nouă; 14 pagini. Fără F9 documentul arăta corect (rezultatele memorate).
+- **Corecția** (`articol_2/docx_refs.py`, comun RO/EN): `merge_sources` scoate din biblioteca documentului sursele care
+  nu sunt în `refs_sources.SOURCES` (și pe cea scrisă `<b:Source xmlns:b=…>`, pe care expresia veche n-o vedea) și
+  întoarce și numărul lor; `citations_to_fields` / `bibliography_field` primesc `lcid` (1048 implicit, 1033 din
+  `build_article2_ieee_en.py`); câmpul BIBLIOGRAPHY e complet (begin … separate … end) peste toate intrările.
+  Textul memorat nu se schimbă.
+- **Proba cu corecția:** text identic cu proba din 10-29; 30 de surse în bibliotecă, toate citate; în Word, înainte de
+  F9 13 pagini; după F9 30 de intrări, nimic rămas sub listă, RO în română, EN în engleză, tot 13 pagini. Stilul IEEE
+  din Word nu tipărește DOI-ul, deci după F9 DOI-urile din rezultatul memorat dispar.
+- **Trimiterile la secțiunile articolului:** raportul UTCN nu le citează; istoricul are una, datată (3.2, 2026-09-27,
+  „secțiunea V”), care rămâne; în `ADROPT_REPLICATION_HANDOFF.md` trei trimiteri vechi (§IV, §VI de două ori) duse
+  la §VII.
+- **Refăcut de utilizator** (2026-11-16, 23:51): `bash ~/dev/articol_2/build.sh`, apoi
+  `bash ~/dev/articol_2/trimitere/aduna_figurile.sh`. `verifica.py` pe documentele din proiect: 0 probleme; articolele
+  și rezumatul identice cu proba (document.xml, biblioteca de surse, imaginile), deci și rezultatele din Word: 44 de
+  citări, 30 de surse, EN cu `\l 1033`; figurile: 8 PDF RO, 15 PDF EN, PNG-urile identice; `trimitere/figuri/`:
+  Fig01…Fig12 (PDF + PNG), în ordinea din articol.
+
+## 2026-10-29 — articolul 2: secțiunea II, „Lucrări conexe”, și 12 referințe noi
+
+- **Secțiunea II nouă** (RO „Lucrări conexe”, EN „Related Work”), aprobată de utilizator: II.A algoritmii ADR —
+  fiecare propunere de nivel de rețea e evaluată într-un singur simulator (ns-3, FLoRa, LoRaSim), față de un algoritm
+  de referință implementat tot acolo; II.B simulatoarele și validarea lor — fiecare validat în felul său, studiile
+  comparative compară simulatoare, nu algoritmi; nicio evaluare ADR cu aceleași experimente în două simulatoare
+  independente. Fiecare frază verificată pe rezumatul lucrării citate (PDF-urile din biblioteca utilizatorului);
+  sursele în `articol_2/trimitere/LUCRARI_CONEXE_PROPUNERE.md`.
+- **Renumerotarea:** secțiunile II–X de dinainte devin III–XI, cu cele 18 trimiteri „Section …” / „secțiunea …” și
+  antetele din cod (cele RO erau deja decalate); verificat: 20 de trimiteri, toate spre secțiunea corectă.
+- **Referințele:** 30 (+ Finnegan 2020, Ksiazek 2021, Al-Gumaei 2022, Lehong 2021, Kufakunesu 2024, Bouras 2021,
+  Lehong 2020, Van den Abeele 2017, Reynders 2018, To & Duda 2018, Marini 2021, Marais 2019 — recenzia
+  simulatoarelor), cu etichetele din biblioteca articolului 1, verificate în Crossref; cele 20 de surse care existau
+  acolo sunt înlocuite pe loc. Lăsate deoparte: K-ADR (nu e în Crossref) și Bouras 2019 (necitit).
+- SNR definit la prima folosire (acum în II.A); declarația AI: secțiunile „I–X”; `verifica.py` cere și o frază din
+  secțiunea II, în ambele limbi.
+- **Proba** (`~/dev/rezultate/proba_articol_2_jsen/`): 0 probleme; 44 de citări, 30 de surse, fără duplicate; Word:
+  13 pagini în RO și în EN (12.084 și 12.340 de cuvinte), 8 ecuații.
+- De refăcut, ca pe 2026-10-28: `bash ~/dev/articol_2/build.sh`, apoi `bash ~/dev/articol_2/trimitere/aduna_figurile.sh`.
+
+## 2026-10-28 — articolul 2 pregătit pentru IEEE Sensors Journal: ecuații Word, indici, rezumat de 248 de cuvinte, ortografie americană, referințe, declarația AI
+
+- **Ținta** (decizia utilizatorului, 2026-10-27): IEEE Sensors Journal, la lungimea actuală; regulile revistei în
+  `ARTICOL_2_HANDOFF.md` §6.1.
+- **`articol_2/docx_math.py`** (nou, comun RO/EN): formulele (1)–(8) devin ecuații Word (OMML), scrise într-o sintaxă
+  mică apropiată de LaTeX (`PER_{max}`, `10^{…}`, `\bar{SNR}`, `\hat{SNR}`), centrate în coloană, cu numărul (n) la
+  dreapta prin taburi; în text, legende și tabele, `X_y` / `X_{yz}` devin indici, fără „_” vizibil. Word recunoaște
+  8 obiecte matematice în fiecare articol.
+- **Articolul EN:** rezumatul are 248 de cuvinte, un singur paragraf (IEEE cere cel mult 250; avea 426);
+  „Keywords” → „Index Terms”, în ordine alfabetică; ortografie americană (21 de înlocuiri: modeling, behavior,
+  generalize, optimization, toward…); „Acknowledgment”.
+- **Articolele RO și EN:**
+  - articolul 1 e citat ca lucrarea SIITME 2026 („Deterministic Cross-Simulator Pre-Validation for LoRaWAN ADR
+    Benchmarking”, Proc. IEEE SIITME), nu ca raportul UTCN;
+  - două referințe noi din IEEE Sensors Journal, citate în introducere: Marais et al. 2019 (pe un banc de test
+    permanent, ADR scade livrarea cu 3,6–12,5 pp față de SF12 fix) și Citoni et al. 2022 (o rețea urbană reală
+    față de ns-3: 21,3 pp în medie pe dispozitiv); 16 referințe;
+  - declarația AI numește secțiunile (toate: I–IX, rezumatul și legendele) și codul de simulare, analiză și grafice,
+    cum cere politica IEEE; formularea trebuie confirmată de autori.
+- **Proba** (`~/dev/rezultate/proba_articol_2_jsen/`): ambele articole se construiesc; `verifica.py --proba`: 0
+  probleme; în Word: 12 pagini în RO și în EN, 8 ecuații în fiecare; EN 11.367 de cuvinte, RO 11.076.
+- **Neterminat:** șablonul IEEE Sensors Journal („Colorized Format JSEN.doc”, din IEEE Template Selector) nu s-a putut
+  descărca din script, pentru că serverul IEEE respinge cererile automate; îl salvează utilizatorul. Rezumatul grafic
+  așteaptă șablonul.
+- **Apoi, independent de revistă** (utilizatorul a amânat formatul: șablon, pagini):
+  - textul: toate cele 12 figuri citate în ordine (1, 3, 5, 9, 11 și 12 nu erau citate deloc); abrevieri definite la
+    prima folosire (SF, SNR, MAC); „DER” scos din Tabelul I, „pp” explicat în legenda lui; „adaptive data rate
+    (ADR)” cu litere mici; autorul în ordinea engleză, „Andrei-Cezar Puiu”;
+  - referințele: 18 (+ Magrin 2017, modulul LoRaWAN din ns-3, și specificația LoRaWAN 1.0.4, pentru RX1/RX2);
+    titlurile trunchiate completate (Croce, Casals, Kufakunesu, Idris, Almuhaya, Alhattab) și DOI-urile adăugate,
+    toate verificate în Crossref; `docx_refs.merge_sources` înlocuiește acum pe loc cele șase surse moștenite din
+    biblioteca articolului 1 (cu același Guid), pe care Word le-ar fi afișat la F9 în forma veche (la Bor, câmpul
+    Year era „13–17 November 2016”); autori instituționali prin `corporate`;
+  - figurile: cele patru scripturi EN (`build_figures_en.py`, `build_fig_threshold_en.py`, `gen_fig3_en.py`,
+    `build_fig_bilant.py`) scriu și o copie PDF vectorială, cu fonturi TrueType încorporate; PNG-urile ies identice
+    bit cu bit (32 comparate), deci prezentările și raportul nu se schimbă;
+  - `articol_2/trimitere/` (nou): `PACHET_TRIMITERE.md` (titlu și autori, rezumat scurt de 149 de cuvinte,
+    highlights, declarații, legătura cu articolul 1, scrisoare de însoțire, recenzenți candidați, figurile și
+    textul lor tipărit la diverse lățimi, lista de verificare) și `aduna_figurile.sh` (Fig01…Fig12, în ordinea din
+    articol);
+  - probele: `proba.sh` (figuri, articole, raport, rezumat, prezentări) și articolele din nou: 0 probleme.
+- De refăcut (figurile, articolele, rezumatul SIITME): `bash ~/dev/articol_2/build.sh`, apoi
+  `bash ~/dev/articol_2/trimitere/aduna_figurile.sh`.
+
+## 2026-10-27 — predarea articolului 2 (`ARTICOL_2_HANDOFF.md`), uneltele lui, rezumatul SIITME înapoi la 2 pagini
+
+- **`documente/ARTICOL_2_HANDOFF.md`** (nou): documentul de pornire pentru o discuție nouă despre articolul 2 —
+  structura, figurile, generatoarele și ordinea refacerii, folderele de date și cele două suprapuneri
+  (`date_fec128`, `date_plasa`), rezultatele, deciziile, ce a rămas deschis, cum se lucrează. Trimiteri din
+  `ADROPT_REPLICATION_HANDOFF.md`, `articol_2/README.md` și memorie.
+- **`scripturi/tools/articol_2/`** (nou), uneltele folosite pe 2026-10-24, mutate din spațiul temporar:
+  - `proba.sh` — construiește toate documentele articolului în `~/dev/rezultate/proba_articol_2/`, fără să atingă
+    proiectul, validează deck-urile, apoi rulează `verifica.py`;
+  - `verifica.py` — caută cifrele vechi și pe cele noi în documentele din proiect (sau `--proba FOLDER`); pe
+    documentele refăcute de utilizator pe 2026-10-24: 0 probleme;
+  - `cifre.py` — cifrele citate care nu ies direct din `date_ue.py` (pași cu σ și energie, praguri, 4 km, D9);
+  - `prezentare.py` — dicționarul RO → EN al prezentării: fragmente fără traducere, căutare, verificarea `_derive`.
+- **Rezumatul SIITME avea 3 pagini** (Word): fraza adăugată pe 2026-10-24 despre decodor împingea ultima referință pe
+  pagina 3 (fără ea: 2 pagini, verificat). Fraza e contopită acum cu cea despre configurații, la același număr de
+  cuvinte; 2 pagini, verificat în Word. De refăcut: `bash -c "cd ~/dev/articol_2 && python3 build_siitme_abstract.py"`.
+- **Lungimea** (Word): articolul 12 pagini în RO și în EN, raportul 90.
+
+## 2026-10-24 (19:05) — toate documentele articolului 2 aduse la zi: verificarea ns-3 cu plasa fidelă, diferențele declarate, FLoRa corectat în prezentări și rezumat
+
+- **Datele:** `articol_2/date_plasa.py` (nou, suprapunere ca `date_fec128.py`; `date_ue.NS3_INLOCUIRI`, gol implicit)
+  ia brațele ns-3 cu codare fără control de putere ale verificării din `run_holdout_plasacod_20261012_222550`
+  (plasa fidelă, ca FLoRa). `build_fig_bilant.py` îl aplică. Fig. 7 sus: ns-3 + marjă 72,18 %, + marjă + prag
+  71,86 % (erau 73,13 / 73,91).
+- **Articolul 2 RO/EN:**
+  - rezumatul și concluziile: „cel mult 0,5 pp de standard în celula densă; pe verificare îl egalează în FLoRa și
+    rămâne cu 3,2 pp sub el în ns-3” (era „cel mult 1,2 pp”);
+  - verificarea: marjă + prag +7,39 / +1,94; față de standard −3,19 (3,9 σ) / +0,82; puterea după marjă + prag
+    +1,21 / −1,68; limita pe ADRopt 0,00–0,39 (scria 0,00–0,15, greșit și înainte);
+  - Tabelul III: marja pe verificare +7,71, pragul −0,32, puterea +1,21, rând nou „idem, verificare” −3,19 / +0,82
+    (simulatorului); textul: 7 efecte nereproduse (erau 6), 4 din 6 cu același semn înainte de codare;
+  - secțiunea II, paragraf nou cu diferențele declarate: cadrele 24/28 B față de 32/40 B (limita presupune 28 B),
+    cadre codate separate față de lucrare, 200 față de ~216 pachete, comenzile emise și neprimite în FLoRa (30–85 %
+    primite; 54–85 % în celula densă cu codare), plasa veche rămasă în rulările ns-3 cu codare ale celulei dense
+    (9,3 % la η = 32);
+  - „200 de pachete” → „circa 200 (secțiunea II)”; legenda Fig. 12: ns-3 cu fereastra de codare 32;
+  - discuția: verificarea configurației (plasa cu codare schimba verdictul pe verificare) și un paragraf nou cu D11
+    (0–0,33 % / 0,5–0,76 %) și reluările FLoRa care nu reproduc arhiva (40 din 2.437, mediana 0,09 pp, cel mult 1,4).
+  - Ciclul de 1 % rămâne „1 % în ambele” (decizia utilizatorului).
+- **Raportul UTCN:** aceleași cifre în 5.7, 5.13 (tabelul P3/P5, bilanțul: 5 efecte nereproduse), 5.15 (tabelul și
+  textul puterii), 5.16 (comenzile emise și neprimite), 4.5 (cadrul de 28 B), 5.11 (plasa cu codare în campania
+  finală), 6.11 (reluările), capitolele VII–IX și concluziile; subcapitolul nou **6.12** „Octombrie 2026: verificarea
+  configurării și plasa cu codare” (plus cuprinsul).
+- **Rezumatul SIITME:** 0–0,5 dB între simulatoare, 1–2,5 dB față de lucrare, celula densă −4,1 / −0,4 și
+  −0,5 / +0,3; o frază despre eroarea decodorului găsită prin dezacord (rezumatul are acum 248 de cuvinte).
+- **Prezentările RO/EN:** toate cifrele FLoRa cu codare corectate (slide-urile 2, 6–11, 12b, 13, 14, 14b, 16,
+  concluziile), verificarea cu plasa fidelă, linia D9 pe slide-ul RX1/RX2, slide nou „Ce am verificat după campania
+  finală” (21 de slide-uri). EN: intrări noi în dicționar și `_derive` pentru note; 0 fragmente netraduse; ambele
+  trec `validate.py`.
+- **`documente/build_derivare.js`:** notă că valorile FLoRa cu codare sunt din campaniile inițiale (decodorul vechi).
+- **Istoricul:** S18 (`history_s15.s18`), regenerat. **Handoff, README `articol_2`, `VERIFICARE_CONFIGURARE.md` §4**
+  aduse la zi.
+- **Verificare:** construcție completă în scratchpad (figurile, articolele, raportul, rezumatul, prezentările), apoi
+  căutarea cifrelor vechi: au rămas numai alte mărimi cu aceeași valoare (82 % dintre ED la o transmisie, livrarea
+  brută 74–82 %) și valorile vechi citate voit în 6.11 / 6.12.
+- **Regenerarea (o rulează utilizatorul):**
+  - `bash ~/dev/articol_2/build.sh` (figurile, articolul RO/EN, rezumatul);
+  - `bash -c "cd ~/dev/documente && python3 build_raport_utcn.py && node build_derivare.js"`;
+  - `bash -c "cd ~/dev/articol_2/prezentare && node build_prez_ro.js && python3 build_prez_en.py"` (după figuri).
+
+## 2026-10-24 — configurația campaniei finale verificată în fișierele de rezultate (`VERIFICARE_CONFIGURARE.md`)
+
+- **Ce:** parametrii efectivi din toate cele 4.865 de `.sca` FLoRa (20 de seturi, originale și `_fec128`) și din
+  toate rezumatele ns-3 ale campaniei finale (24 de foldere), plus runnerele și codul pentru ce nu e înregistrat.
+  Unealta: `bash ~/dev/scripturi/tools/audit_configuratie/ruleaza.sh` → `rezultate/analize/audit_configuratie/`.
+- **Identic în ambele:** pozițiile ED / GW (abatere 0,000 m), canalul (2,08 / 103,139 dB la 100 m, σ 3,57, Rayleigh),
+  traficul (300 s, 15 B, eșalonat), radioul, ADRopt (istoric, cadență, PER_max, η, t, r, limita de 3 s cu aceeași
+  formulă, regula de putere), ADR standard, codarea (fereastra 128), repetițiile. Niciun parametru nu diferă între
+  repetițiile aceluiași braț.
+- **Diferențe găsite:**
+  - **plasa ADRopt cu codare:** ns-3 urcă puterea la 14 dBm (plasa veche la brațele cu codare), FLoRa nu. Pe
+    verificare: 12 % din ED la 14 dBm în ns-3, 0 % în FLoRa. O rulare ns-3 cu plasa fidelă există deja
+    (`run_holdout_plasacod_20261012_222550`, nefolosită). Cu ea, două verdicte se schimbă:
+    - ADRopt + limită + marjă + prag față de standard, cu codare: −3,19 în ns-3, deci „numai în ns-3” (era
+      nesemnificativ în ambele);
+    - limita pe marjă + prag: „nesemnificativ în ambele” (era numai în ns-3).
+  - **ciclul de 1 % al ED-urilor în FLoRa:** pauza din tabel (99 × timpul unui cadru de 24 B, de la începutul emisiei)
+    → 1,14–1,52 % real. ns-3 aplică exact 1 %.
+  - **cadrele:** ns-3 24 / 28 B (fără MIC), FLoRa 32 / 40 B (antet MAC 17 B, formula proprie de durată) → +6…36 % timp
+    în aer.
+  - **pachete per ED:** FLoRa 200, ns-3 ~216 (până la 65.000 s).
+  - **blocarea downlink-ului:** ns-3 cu fereastra de codare 32 (implicitul; `reproduce_ue.sh` nu o dă), FLoRa 128.
+  - **reluările FLoRa:** aceeași configurație și aceleași semințe ca originalele. Pe verificare divergența urmează data
+    originalului: toate rulările din 02.10 diferă, toate cele din 05.10 sunt identice. `NetworkServerApp.cc` s-a
+    schimbat pe 05.10 la 00:06, deci cauza poate fi codul, nu numai nerepetabilitatea. Mărime: mediana 0,09 pp,
+    maximum 1,4 pp.
+- **Pentru articolul 2:** trei fraze de corectat (200 de pachete, plasa „corectată”, cadrul de 28 B), diferențele de
+  declarat, iar folosirea `run_holdout_plasacod` e de decis. Nimic nu s-a schimbat în documente.
+- **Decizia utilizatorului despre ciclul de 1 %:** se raportează ce declară simulatoarele. 1 % în ambele, iar fraza din
+  articol rămâne. Ciclul efectiv al ED-urilor FLoRa (estimat din cod la 1,14–1,52 %) se măsoară mai târziu.
+
+## 2026-10-19 (11:00) — articolul 2 (RO/EN), raportul UTCN și figurile lor, cu cifrele FLoRa cu FEC corectate
+
+- **Figurile** (`articol_2/build_figures_ro.py`, `build_figures_en.py`, `gen_fig3.py`, `gen_fig3_en.py`,
+  `build_fig_bilant.py`) citesc seturile corectate prin `date_fec128.aplica()`.
+  - Titlul Fig. 2 e calculat din date (acum „0–0,5 dB”), subtitlul Fig. 3 spune că ADRopt + limită e sub
+    standard numai în ns-3.
+  - Nota din Fig. 8 a articolului (`fig10_energy_frontier`) nu mai spune că livrarea comenzilor limitează
+    variantele FLoRa; spune că energiile absolute diferă de ~7 ori.
+  - `fig7_holdout`: axa până la 100 %, ca legenda să nu acopere barele FLoRa (~84 %). `fig8`: eticheta
+    „BLOCAT” mutată sub curba FLoRa.
+- **Articolul 2 RO/EN** (`build_article2_ieee.py`, `_en.py`), aceleași schimbări în ambele:
+  - acordul pe pragul SNR 0–0,5 dB (era 1–1,5), 1–2,5 dB față de lucrare; Tabelele I și III;
+  - celula densă 98,98–99,71 %, plus un paragraf nou despre livrarea înainte de codare (pașii au același semn în
+    ambele simulatoare, FLoRa îi comprimă după codare); verificarea, 4 km, puterea, energia, curba η;
+  - V.B: 15 efecte reproduse (3 fără efect), 6 nu; discuția are al patrulea exemplu (eroarea decodorului);
+  - concluziile: „cel mult 1,2 pp” față de standard.
+  - Corectate azi la verificarea textului: nerecuperat în ns-3 1,4–5,5 % (era scris 1,5); comenzile FLoRa
+    43,5 mii (era 43,3) și 8–10 % netransmise la ADRopt (era 8–9), din rulările corectate.
+- **Raportul UTCN** (`documente/build_raport_utcn.py`, 61 de înlocuiri; copia de dinainte în scratchpad):
+  - toate cifrele FLoRa cu FEC ale campaniei finale (5.1, 5.4, 5.6–5.9, 5.12–5.16, capitolele IV, VII, VIII,
+    concluziile) și verdictele (5.13: 9 efecte reproduse, 4 nu; puterea: 2 și 2);
+  - explicațiile care se sprijineau pe nivelurile FLoRa vechi („plafonul impus de livrarea comenzilor”, curba η
+    din campaniile inițiale, topologia împrăștiată) sunt înlocuite sau marcate ca neverificate;
+  - rezerva pentru valorile FLoRa cu FEC din campaniile inițiale (introducerile capitolelor IV, V, VII și
+    legendele afectate); subcapitolul nou **6.11** despre eroare și reluări, plus intrarea din cuprins.
+  - Tabelul comenzilor din 5.16 e recalculat pe seturile corectate (`python3 -m lora_analysis celula --sim flora`
+    pe `<set>_fec128`): standardul în celula densă 43.497 de comenzi (era 43.347), marjă + prag 8.044 / 10 %
+    netransmise (8.040 / 9 %), verificarea 19.126 / 19,1 comenzi per ED (18.864 / 19,2). Diferențele vin din
+    nerepetabilitatea FLoRa, nu din decodor.
+- **Istoricul:** S15 numără acum pe seturi cele 40 de reluări care diferă de arhivă (`n1000_ue` 7, `n500_ue` 2,
+  `holdout_nou` 21, `ned4km_ue` 8, `dlstarv_ue` 2; înainte scria „4 km și downlink”); S17 arată starea
+  documentelor.
+- **Verificare:** construcție completă în scratchpad (figurile, ambele articole, raportul), apoi căutarea
+  cifrelor vechi în text. Au rămas numai valorile campaniilor inițiale, marcate, și trimiterile istorice voite.
+- **Regenerarea (o rulează utilizatorul):**
+  `bash -c "cd ~/dev/articol_2 && python3 build_figures_ro.py && python3 build_figures_en.py && python3 gen_fig3.py && python3 gen_fig3_en.py && python3 build_fig_bilant.py && python3 build_article2_ieee.py && python3 build_article2_ieee_en.py && cd ~/dev/documente && python3 build_raport_utcn.py"`
+- **Neactualizate:** prezentările (`build_prez_ro.js`, `build_prez_en.py`), rezumatul SIITME, `build_derivare.js`,
+  handoff-ul.
+
+## 2026-10-19 (10:10) — baleiajele SNR „ref” reluate cu decodorul corectat; toate seturile campaniei finale cu FEC sunt acum corectate
+
+- **Rularea:** `bash ~/dev/omnet/flora_fec128/ruleaza.sh PARTI=snr_ref REIA=1`, 2 × 580 de rulări cu un ED în 38 min
+  47 s, toate OK. Payload-uri recuperate greșit: 0. Identice cu arhiva în afara celor doi scalari ai decodării.
+- **Pragul DER < 0,01, campania „ref”** (fără limită, fără ciclul ED-urilor în FLoRa; 1 / 2 / 4 / 8 GW):
+  - ADRopt: FLoRa −20,5 / −21 / −23 / −24 dB (înainte −19,5 / −21 / −23 / −23,5), ns-3 −19,5 / −22 / −23 / −24;
+  - standard: FLoRa −19,5 / −20,5 / −22 / −23,5 dB (înainte −17,5 / −19,5 / −22 / −23,5), ns-3 −19,5 / −22 /
+    −23,5 / −24,5.
+  - Acordul dintre simulatoare: 0–1 dB pentru ADRopt și 0–1,5 dB pentru standard.
+- `articol_2/date_fec128.py` comută orice baleiaj SNR care are un set corectat complet. S15 arată acum toate
+  seturile ca reluate, iar S17 are și pragurile „ref”.
+
+## 2026-10-19 (01:45) — FLoRa cu FEC la 1000 / 500 de ED și pe verificare, cu decodorul corectat: livrarea ~99 %, efectele corecțiilor mult mai mici (S17)
+
+- **Rulările:** `bash ~/dev/omnet/flora_fec128/ruleaza.sh PARTI=dense1000 REIA=1`, 69 de rulări în 11 h 02 min
+  (6 în paralel), toate OK. Payload-uri recuperate greșit: 0.
+  - celula de 1000: 24 de rulări, 6 h 17 min;
+  - celula de 500: 18, 1 h 33 min;
+  - topologia de verificare: 27, 3 h 12 min.
+- **Citirea:** `articol_2/date_fec128.py` (nou) suprapune seturile `<set>_fec128` peste cele vechi pentru
+  `date_ue.py`: rulările FLoRa cu FEC din seturile corectate, restul neschimbat.
+  - Comparația, ambele variante: `rezultate/analize/campania_finala/fec128/`.
+  - Istoricul are secțiunea **S17**, calculată din date (`history_s15.s17`). S15 își completează singură tabelele,
+    iar secțiunea 0 trimite la S17.
+- **Ce se schimbă**, numai FLoRa cu FEC:
+  - **Celula de 1000:** livrarea urcă de la 82–89 % la 99,0–99,7 % (ns-3 94,5–98,6 %).
+    - Pașii își păstrează semnul, dar sunt de 3–10 ori mai mici. Exemplu: marja + pragul față de ADRopt +
+      limită, +0,73 pp față de +6,49 înainte (ns-3 +3,61).
+    - „+ putere” devine numai ns-3.
+    - Scoaterea codării costă acum −11,76 pp în FLoRa (înainte −0,67), aproape ca în ns-3 (−14,17).
+  - **Topologia de verificare:** livrarea FLoRa 62–66 % → 82–84 % (ns-3 64–75 %).
+    - ADRopt + limită față de standard (−1,12) și marja (+1,19) devin numai ns-3.
+    - Pragul, corectatul față de standard și puterea devin nesemnificative în ambele.
+    - Se reproduce în continuare marja + prag față de ADRopt + limită (+9,44 / +1,94).
+  - **Marja la 500:** η = 2 devine nesemnificativ în ambele; η = 8 / 16 / 32 se reproduc, cu o curbă FLoRa
+    care nu mai urcă abrupt (+0,26 … +0,41 față de +1,17 … +3,30).
+  - **Seturile corectate pe 2026-10-12, citite acum în documente:**
+    - 4 km: „ADRopt sub standard la 10–100 de ED” rămâne numai ns-3; FLoRa e la egalitate.
+    - Pragul SNR în FLoRa: −19 / −20,5 / −22 / −23,5 dB (ns-3 −19 / −21 / −22,5 / −24).
+    - Blocarea downlink-ului: 75–76 % → 84–89 %.
+- **Fără FEC nu se schimbă nimic.** Documentele (articolul, raportul, prezentarea) au încă cifrele FLoRa vechi cu
+  FEC; se regenerează cu `date_fec128.aplica()` dacă afirmațiile cu FEC rămân.
+
+## 2026-10-18 (13:55) — `flora_fec128/ruleaza.sh` primește argumente NUME=valoare; o pornire greșită oprită curat
+
+- Comanda `bash ~/dev/omnet/flora_fec128/ruleaza.sh PARTI=dense1000 REIA=1` (dată de Claude) a fost ignorată:
+  rulatorul citea `PARTI` / `REIA` doar din mediu.
+  - A pornit părțile implicite (`snr_ue scurte n100`) de la zero, la 13:39.
+  - Oprită curat la 13:51 (SIGTERM rulatorului, SIGHUP lui GNU parallel). Cele 10 rulări în curs s-au terminat
+    normal, iar rulatorul a ieșit cu codul 143.
+  - Refăcute: 400 din cele 1160 de rulări `snr_ue`. Sunt rulări cu un singur dispozitiv, aceeași bibliotecă, deci
+    rezultate identice; nu e nimic de reparat. `scurte` și `n100` nu au pornit.
+- Rulatorul acceptă acum argumente `NUME=valoare` (bucla obișnuită, verificată cu `DRY_RUN=1`). Partea
+  `dense1000` are 69 de rulări: 24 + 18 + 27.
+
+## 2026-10-18 (13:10) — etapa `eroare` (3,3 s): succesiunea dublei trimiteri (D11) măsurată
+
+- Rularea `xflora` 2, reluată cu jurnalul ED 9, se oprește la același eveniment (#229222).
+- Declanșatorul:
+  - în RX2, receptorul ED 9 prinde un downlink SF12 de 2,37 s pentru alt ED (D6);
+  - recepția depășește sfârșitul RX2 și pe cel al pauzei de ciclu (8766,107 s);
+  - la sfârșitul ei (8766,203 s), cadrul nu e pentru ED 9. Comutările receptorului (pornit în LISTENING_2, oprit
+    în IDLE) reintră de două ori în FSM;
+  - apelul interior trimite pachetul din coadă, iar bucla întreruptă îl trimite a doua oară.
+- Pașii, cu evenimentele, sunt în D11 (`DIFERENTE_DE_MODEL_DOWNLINK.md`).
+- Rulatorul arată la etapa `eroare` jurnalul, în locul unei analize care nu există.
+
+## 2026-10-18 (13:05) — Citoni `xfaraadrc1`: FLoRa = ns-3 și fără ADR (0,8 pp pe ED); oprirea `xflora` 2 e deterministă
+
+- **`xfaraadrc1`** (fără ADR, coada ED-ului de un pachet):
+  - proba trece (0,7 pp pe ED față de ns-3);
+  - etapa completă, 5 rulări în 4 min 29 s: PDR 31,3 % față de 32,8 % în ns-3 `xfaraadr`; 0,8 pp diferență medie pe
+    ED, maximum 6,8 pp (ED 12).
+- **Cu coada de un pachet, FLoRa = ns-3 în 0,8 pp pe ED, cu ADR (`xflorac1`) și fără (`xfaraadrc1`).**
+  - Restul fără ADR vine din pauza de ciclu. Tabelul furcii dă la SF12 1,4828 s (un cadru de ~25 B), cadrul ns-3 de
+    19 B are 1,3189 s.
+  - ns-3 trimite deci la 131,7 s, FLoRa la 146,8 s (raport 1,114). PDR-urile ED-urilor 2, 7, 9, 12 și 17 au raportul
+    1,109–1,117.
+- **`xflora` 2 reluată (`REIA=1`):** aceeași eroare, la același eveniment (#229222, t = 8766,2033500937 s). Oprirea
+  e deterministă, deci brațul rămâne cu 4 repetiții. D11 și `CITONI_RECONSTRUCTIE.md` actualizate.
+- **Etapa nouă `eroare`** a rulatorului FLoRa Citoni, pregătită și nerulată:
+  - reia `xflora` repetiția 2 până la 8767 s cu jurnalul ED 9 (evenimentul, timpul și modulul pe fiecare linie);
+  - ini-ul etapei complete e inclus neschimbat (`gen_citoni.py`, `INI_EROARE`);
+  - rulatorul primește și filtrul `REPS=...`. Rulările uscate sunt verificate.
+
+## 2026-10-18 (13:00) — Citoni: etapa FLoRa completă (15 rulări, 15 min 24 s); cu coada de un pachet, FLoRa = ns-3 în 0,8 pp pe ED; reintrarea FSM-ului MAC (D11)
+
+- **FLoRa, 5 repetiții, toată durata.** Concluzii:
+  - `xflorac1` (coada de un pachet) față de ns-3 `xflora`: 0,8 pp diferență medie pe ED, maximum 5,8 pp (ED 16).
+    Față de real: FLoRa 19,1 ± 3,0 pp, ns-3 19,9 ± 1,7 pp.
+  - Coada nelimitată a furcii: `xflora` 20,8 pp (4 repetiții) și 3,1 pp față de ns-3 (ED 2: 75,7 % față de 98,3 %).
+  - `xfaraadr` (fără ADR): 42,3 % față de 32,8 % în ns-3. FLoRa trimite coada adunată și după ce ED-ul real s-a
+    oprit: ED 2 până la 158 h, față de 42 h în ns-3.
+  - Tabelul complet e în `CITONI_RECONSTRUCTIE.md`, secțiunea „Rezultate”.
+- **Rularea `xflora` 2 s-a oprit** la t = 8766,2 s, ED 9, cu „Received frame from upper layer while already
+  transmitting”.
+  - Cauza e în codul FLoRa 1.1.0–1.3.1, pe care e construită furca: la intrarea în IDLE, schimbarea modului
+    radioului emite semnale sincrone, iar `receiveSignal` reapelează FSM-ul din interiorul lui.
+  - Cu pauza de ciclu încă în curs, apelul interior șterge un pachet din coadă (`numDroppedDC`). După pauză,
+    același cadru pleacă de două ori.
+  - FLoRa 1.3.2 a reparat-o (commit 573ad43, `FSMA_Delay_Action`). Dintre arborii noștri, o are doar `flora132`.
+  - Documentat ca D11 în `DIFERENTE_DE_MODEL_DOWNLINK.md`. Codul nu se schimbă.
+  - Ce a șters MAC-ul în Citoni: `xfaraadr` 39,5 % din pachete, `xflora` 3,6 % (ED 2 23,8 %), `xflorac1` 0,0 %.
+  - Campaniile vechi (eșantion de `.sca`): 0 fără ciclu; cu ciclu, `holdout` 0,01–0,9 % și
+    `redus/snr_prag_adrttn_ue` 2,6 %. Eroarea de radio apare doar în această rulare, în toate jurnalele FLoRa.
+- **D10 corectat:** „FLoRa = ns-3 fără ADR” era adevărat doar în prima zi (proba `diag`). Pe toată durata, coada
+  FLoRa continuă să trimită după oprirea ED-ului real.
+- **Analizorul `citoni`:**
+  - numele de braț pot avea cifre (`xflorac1` era sărit);
+  - etapa completă are în plus repetițiile lipsă (cu eroarea din jurnalul FLoRa), soarta pachetelor în ED-urile FLoRa
+    (trimise, șterse de MAC, coadă plină, rămase) și perechile ns-3 / FLoRa pe ED.
+- **Braț nou `xfaraadrc1`** (fără ADR, coadă de un pachet; perechea ns-3 `xfaraadr`), pregătit și nerulat:
+  `gen_citoni.py`, `ruleaza_citoni.sh` (antet), analizorul (`COADA_1`). Rulare uscată verificată; ini-ul diferă de
+  `xfaraadr` doar prin nume și prin linia cozii.
+
+## 2026-10-18 (12:00) — Citoni: etapa ns-3 completă (40 de rulări, 4 min 45 s); cauza pierderilor FLoRa găsită (D10)
+
+- **ns-3, 5 repetiții, ~25 de zile.** Raportul: `rezultate/analize/citoni/complet/raport.txt`. Diferența medie pe ED față de real:
+
+  | braț | ns-3 (noi) | autori (Tabelul III) |
+  |---|---|---|
+  | `zero` | 24,7 pp | 25,14 pp |
+  | `citoni` | 24,2 pp | 21,3 pp |
+  | `regfara` | 25,0 pp | 37,13 pp |
+  | `xflora` | 19,9 pp, cea mai mică | – |
+  | `faraadr` | 39,4 pp | – |
+
+  - `citoni` se abate de la Fig. 5 cu 9,0 pp. Simularea noastră dă ~99 % aproape fiecărui ED; la autori, ED 4 și 15 aveau 57 %, iar 7, 9, 14, 16, 18 și 19 aveau 78–84 %.
+  - Probabil cauza e reconstrucția: GW 1 și 2 (interior) aud în simulare toate ED-urile campusului. Dețin ~29 % din recepții fiecare, față de 8 % și 37 % în realitate, deci diversitate triplă.
+  - În `xflora` (sensibilitatea FLoRa, marja 15 dB), ED-urile depărtate scad la 65–82 %.
+  - Pe grupuri, simularea dă 98–99 %, iar realitatea 68–80 %: camerele, bateriile și vecinii necunoscuți nu sunt modelați.
+  - Toate cele 91 de perechi GW-ED reale apar în simulare, plus ~209 inexistente în realitate.
+  - Traficul literal (`citoni`) generează 803 000 de pachete față de 234 889 în realitate: G2 ×2, G4 ×10–14. Brațele cu traficul Tabelului I generează exact 234 889.
+- **FLoRa `diag`:** pachetele ED-urilor rapide se adună în coada nelimitată a plăcii, cu SF-ul de la generare, iar revenirea din ED urcă SF-ul.
+  - ED 7: 3139 de pachete în coadă la sfârșitul zilei; cele scoase au așteptat în medie 9,8 h.
+  - Detaliile sunt în `DIFERENTE_DE_MODEL_DOWNLINK.md`, D10.
+  - Brațul nou `xflorac1` (`LoRaNic.queue.packetCapacity = 1`), cu perechea ns-3 `xflora`. Analizorul verifică acum capacitatea cozii pe fiecare braț FLoRa.
+
+## 2026-10-18 (11:45) — probele Citoni trec în ambele simulatoare; FLoRa pierde pachetele ED-urilor rapide când ADR e pornit
+
+- **Verificări:**
+  - `adropt` după recompilarea de la 11:14: 9 / 9 rulări identice;
+  - proba ns-3 Citoni cu istoricul limitat: aceleași fișiere, octet cu octet, ca binarul vechi (24 / 24), în 8,9 s în loc de 40 min;
+  - FLoRa: două linii lipseau din ini-urile Citoni (`ipv4Delayer.config`, `separateReceptionParts`). Adăugate; rulările merg în ~15 s.
+  - Analizorul citea adresele FLoRa ca 1–20; acum scade 0x0AAA00000000 (adresele automate INET).
+  - Toate verificările probei trec.
+- **Proba** (prima zi; cifrele nu se compară încă cu articolul):
+  - **ns-3, cu ADR:** 95–99 %.
+  - **ns-3, fără ADR (SF12):** 23,5 %. ED 2, 7, 9, 17 nu-și pot ține ritmul din Tabelul I la SF12 cu 1 %.
+  - **Fără ADR, FLoRa = ns-3:** diferența pe ED e 1,1 pp în medie (maximum 8,7). Perechile GW-ED și partea fiecărui GW coincid.
+  - **Cu ADR (`xflora`), FLoRa livrează 65,9 % față de 94,9 % în ns-3:**
+
+    | ED | FLoRa | ns-3 | real |
+    |---|---|---|---|
+    | 7 | 15,5 % | 97,8 % | 99,58 % |
+    | 17 | 67,7 % | 97,8 % | |
+    | 2 | 88,1 % | 96,7 % | |
+    | 9 | 87,1 % | 95,0 % | |
+
+    - Fiecare cadru transmis ajunge la server, deci pierderea e în ED, înainte de transmisie: MAC-ul FLoRa aruncă pachetul aplicației cât e ocupat (`numDroppedDC`).
+    - ED 7: a generat 5852, a transmis 906, `numDroppedDC` 1807, iar ~3100 nu apar în niciun contor.
+    - Fără ADR, la SF12, lipsesc 900–5000 de pachete pe ED-urile rapide.
+  - **De explicat** (documentăm, nu reparăm): etapa FLoRa `diag` (`ruleaza_citoni.sh ETAPA=diag`) e proba `xflora` cu toți vectorii ED 7 și 17 (SF, TP, stările radio și MAC). Candidați:
+    - revenirea ADR a ED-ului (contorul crește la fiecare pachet al aplicației, și la cele aruncate);
+    - receptorul ED-ului luat de alte semnale în ferestrele RX (D9).
+
+## 2026-10-18 (11:15) — istoricul serverului ns-3 limitat opțional (Citoni); `adropt` verificat bit cu bit
+
+- **Verificarea `adropt`** după schimbarea din 2026-10-17 (`GatewayLoraPhy::sensitivity` fără `const`), rulată de
+  utilizator cu `verifica_neschimbat.sh`: 18 / 18 fișiere identice cu proba de referință.
+- **Proba ns-3 Citoni** (o zi simulată pe braț):
+  - brațele cu traficul Tabelului I: 1,2–159 s;
+  - `citoni` și `regfara` (grupurile literal: G2 / G4 la 100 × ToA, 67 000 de pachete pe zi): 13 min;
+  - `zero` (toate cele 15 GW primesc tot): peste 30 min.
+- **Cauza:** `EndDeviceStatus` (serverul) păstrează toate pachetele primite de la un ED. La fiecare pachet nou
+  parcurge toată lista și copiază fiecare pachet ca să-i citească contorul de cadre. ADR-ul copiază lista întreagă
+  la fiecare uplink (`GetReceivedPacketList` întorcea prin valoare). Costul e O(n²) pe ED; pe ~25 de zile ar fi
+  însemnat zeci de ore pe rulare.
+  - Tot așa, contorul de 16 biți ar lipi un pachet nou de unul de acum 65 536 de uplink-uri. ED 17 trimite
+    97 754 în Tabelul I.
+- **Schimbarea:**
+  - `GetReceivedPacketList` întoarce acum `const&`; `AdrComponent`, `FloraAdrComponent` și `AdrOptComponent`
+    citesc lista fără copie. Nu schimbă niciun rezultat.
+  - Limitele sunt opționale: `EndDeviceStatus::SetHistoryLimits(maxHistory, searchDepth)`, implicit 0 / 0, adică
+    lista întreagă, ca până acum.
+  - `scratch/reale` le pornește: `--istoricNs=1000` (ADR-urile folosesc ultimele 20) și `--cautareDuplicate=16`
+    (copiile de la alte GW și repetițiile sunt mereu ultimele intrări). Parametrii apar în `_parametri.csv`.
+- Biblioteca, `adropt` și `reale` recompilate la 11:14. Verificarea bit cu bit trebuie rulată din nou, iar proba
+  ns-3 Citoni repetată cu binarul nou.
+
+## 2026-10-18 (10:40) — scenariul articolului Yascaribay (450 + 450 rulări) și exemplele FLoRa 1.0.0 (90 + 90): ns-3 = FLoRa, câștigul ADR al articolului rămâne nereprodus
+
+- **Lanțul** `agricol_continua.sh` a rulat fără nicio rulare eșuată, apoi a oprit laptopul la 06:55:
+  - FLoRa `exemple`: 90 de rulări în 4 h 00 m;
+  - FLoRa `articol`: 450 de rulări. Pentru N > 500 a mers cu 6 joburi până la 00:17. Atunci l-am oprit curat (`scripturi/tools/agricol_reporneste.sh`: HUP la GNU parallel, TERM amânat la lanț) și l-am repornit cu `JOBS_MARI=11`; ultimele 148 de rulări au durat 4 h 10 m;
+  - ns-3 `exemple`: 31 m; ns-3 `articol`: 1 h 23 m.
+  - Durata unei rulări FLoRa `articol` (6 joburi): 66 s la N = 200, 419 s la 500, 1900–2300 s la 1000.
+- **`articol`** (grila din Fig. 9 la N = 100, uniform la 200…1000, 5 repetiții, medii simple ca în articol). Rapoartele: `rezultate/analize/agricol/articol/raport_{flora,ns3}.txt`.
+  - **Fără ADR, ns-3 = FLoRa:** diferența absolută medie e 0,3 pp la ideal, 0,4 la rural și 0,5 la rural cu 2 GW; maximum 0,8.
+  - **FLoRa față de articol, fără ADR:** rural −2,7 pp (maximum 3,4), rural cu 2 GW −1,8 (maximum 2,7), deci reprodus. Ideal −7,9 pp (maximum 10,8): golul Oulu σ0 cunoscut.
+  - **ADR FLoRa avg, ns-3 = FLoRa:** livrarea diferă cu 1,0–1,3 pp (maximum 2,4), câștigul cu 0,7–1,1 pp.
+  - **Câștigul ADR avg** (FLoRa):
+    - la N = 100: −12,1 (ideal), −16,4 (rural), −15,4 pp (2 GW);
+    - la N = 300–400: aproape 0;
+    - la N ≥ 500: +0,8…+1,9 pp.
+    - Articolul: +10…+17 (ideal), +10 (rural), +28…+30 (2 GW).
+  - **ADR FLoRa max:** câștig −23…−8 pp în FLoRa. ns-3 e cu 3,7–5,0 pp mai jos în medie (maximum 8,3, la ideal N = 1000).
+    - La N ≤ 200, ambele simulatoare scot din acoperire exact aceleași ED-uri.
+    - Peste N = 200, 96–97 % din ED-urile scoase doar de ns-3 n-au primit nicio comandă în FLoRa (comenzile pierdute D2 / D9).
+  - **Concluzie:** cele două simulatoare dau același rezultat pe scenariul articolului, iar câștigul ADR din articol nu se obține în niciunul.
+- **`exemple`** (ini-urile FLoRa 1.0.0; ED-urile sunt la cel mult 365 m de GW, deci geometria nu e a articolului). Rapoartele: `rezultate/analize/agricol/exemple/`.
+  - La N = 100, ns-3 = FLoRa în ≤ 1 pp, cu ADR sau fără.
+  - La N = 1000, fără ADR, σ 3,57: −1,1 pp. Cu σ 0: ns-3 +5,4 pp, cauză neverificată; candidatul e diferența de captură / interferență într-o celulă densă și deterministă (ns-3 6 dB, FLoRa ~1 dB).
+  - ADR max la N = 1000: ns-3 cu 13–17 pp sub FLoRa; 88–99 % din ED-urile scoase doar de ns-3 n-au primit nicio comandă în FLoRa.
+  - Niciun braț nu atinge curbele articolului; geometria e alta.
+- **Nerulate încă:** probele Citoni (`run_citoni.sh` / `ruleaza_citoni.sh ETAPA=proba`) și verificarea bit cu bit a lui `adropt` (`scratch/adropt/verifica_neschimbat.sh`).
+
+## 2026-10-17 (13:45) — desfășurarea reală Citoni 2022 (Glasgow) pregătită în ns-3 și FLoRa; nerulată
+
+- **De ce:** Yascaribay 2022 e doar simulare. Citoni et al. (IEEE Sensors J. 2022) au măsurat o rețea reală: 20 ED,
+  15 GW, ~3,5 săptămâni. Publică PDR-ul pe ED (Tabelul I), recepțiile pe perechi GW-ED (Tabelul II) și propria lor
+  simulare ns-3 (Fig. 5, 21,3 pp diferență medie pe ED).
+- **Harta autorilor a fost ștearsă** (404, fără copie în Wayback), deci pozițiile sunt reconstruite din figuri.
+  Detaliile sunt în `documente/CITONI_RECONSTRUCTIE.md`:
+  - GW-urile vin din Fig. 2 georeferențiată pe 23 de etichete de cartier (reziduu median 275 m);
+  - distanțele ED – GW 11 vin din Fig. 4: 13 distanțe pentru 20 ED;
+  - atribuirea ED-urilor pe distanțe și direcții e presupusă, din text și din Tabelul II;
+  - Fig. 5 digitizată redă 21,27 pp (articolul: 21,3). Comparația cu ea măsoară și eroarea reconstrucției.
+- **ns-3:** program nou `scratch/reale/reale.cc` (+ `run_citoni.sh`, 8 brațe, etape `proba` / `complet`). Conține:
+  - traficul pe grupuri (fix / uniform / rapid / rapid3 / zi-noapte, oprire după ore sau după numărul de pachete);
+  - 3 sau 8 canale; ciclul pe subbandă, pe canal (0,125 %) sau oprit;
+  - opțiunea ca serverul să păstreze canalele după LinkAdrReq;
+  - ieșiri pe ED, pe pereche GW-ED și pe GW, plus parametrii rulării.
+- **Singura schimbare în biblioteca lorawan:** `GatewayLoraPhy::sensitivity` nu mai e `const`, ca brațele Citoni să
+  poată folosi valorile SX1301 ale ns-3 original (−130 … −142,5 dBm). Furca rămâne implicit pe tabelul FLoRa.
+  - `adropt` a fost recompilat la 13:16. `./ns3 build adropt` din lanț e acum fără lucru.
+  - Verificarea bit cu bit (utilizatorul): `bash ~/dev/ns3/ns-3-dev/scratch/adropt/verifica_neschimbat.sh`. Rerulează
+    cele 9 rulări ale probei agricole și le compară cu cele de la 10:20.
+- **FLoRa:** copie nouă `omnet/flora_reala`; `flora_fec128` rămâne neatinsă, cu lanțul de noapte. Adaugă:
+  - în `SimpleLoRaApp`: `trafficMode` / `trafficP1` / `trafficP2` / `trafficStart` / `stopTime`; cu `""` codul
+    original rămâne neschimbat;
+  - în `LoRaLogNormalShadowing`: `correlatedSigma` / `correlationDistance` / `shadowingSeed`.
+  - Ini-urile `citoni_<etapa>_{xflora,xfaraadr}.ini`, runner-ul `ruleaza_citoni.sh`.
+- **Umbrirea corelată e identică în cele două simulatoare.** Algoritmul e cel al modulului lorawan, cu vârfurile
+  trase determinist (SplitMix64 + Box-Muller), și există și ca geamăn Python (`lora_analysis/umbrire.py`). Cele trei
+  implementări dau aceleași valori la 12 zecimale.
+- **Generator și analizor:**
+  - generatorul: `scripturi/ned_topology/gen_citoni.py` (+ `citoni_digitizare/`);
+  - analizorul: `python3 -m lora_analysis citoni --etapa proba|complet`. Calculează PDR pe ED față de Tabelul I și
+    Fig. 5, metrica Tabelului III, grupurile față de Fig. 3 și perechile față de Tabelul II. La probă dă verificări
+    OK / ATENȚIE. Testat pe ieșiri sintetice.
+- **Dry run-urile trec:** 8 rulări ns-3 la probă și 2 FLoRa (10 la etapa completă).
+
+## 2026-10-17 (12:10) — probele etapelor `exemple` și `articol`, ambele simulatoare: verificările trec, ns-3 = FLoRa
+
+- **Probele** (utilizatorul, N = 100, 5 repetiții, fără eșecuri):
+  - FLoRa `exemple`: 30 de rulări în 1 min 36 s;
+  - FLoRa `articol`: 45 de rulări în 1 min 18 s;
+  - ns-3 `exemple`: 30 de rulări în 21 s. A sărit cele 30 cu 2 GW la N = 100, care nu există în exemple;
+  - ns-3 `articol`: 45 de rulări în 30 s.
+- **Verificările probei** trec la toate brațele:
+  - același câmp în fiecare pereche;
+  - `adrMethod flora` cu varianta brațului;
+  - la exemple, PL(d0) 127,41 dB și σ-ul brațului, citite din `.sca`.
+  - Atenționările sunt cele așteptate: ADR scoate ED-uri din acoperire și scade livrarea.
+- **Livrarea** (%, medii pe 5 repetiții, fără corecție):
+
+  | etapa, caz | fără ADR: ns-3 / FLoRa / articol | câștig max: ns-3 / FLoRa | câștig avg: ns-3 / FLoRa |
+  |---|---|---|---|
+  | exemple, σ 0 (față de ideal) | 99,5 / 99,3 / 84 | −10,9 / −10,4 | −5,2 / −4,2 |
+  | exemple, σ 3,57 (față de rural) | 91,9 / 92,2 / 59 | −37,0 / −37,6 | −5,3 / −4,7 |
+  | grilă, ideal | 74,6 / 74,8 / 84 | −24,6 / −23,3 | −14,3 / −12,1 |
+  | grilă, rural 1 GW | 57,2 / 57,1 / 59 | −21,3 / −19,8 | −17,8 / −16,4 |
+  | grilă, rural 2 GW | 57,3 / 57,3 / 58 | −21,8 / −20,4 | −17,3 / −15,4 |
+
+  - **Grila:** ns-3 și FLoRa scot exact aceleași ED-uri cu max (151 / 151, 154 / 154, 173 / 172 pe cele 5
+    repetiții). Fără ADR, grila reproduce articolul la rural (−1,9 / −0,7 pp în FLoRa). La ideal rămâne cu ~9 pp
+    sub el;
+  - **Exemplele:** ED-urile stau la cel mult 79 m de GW, deci aproape toate sunt acoperite fără ADR. Livrarea e
+    mult peste articol: 99 / 92 %, față de 84 / 59 %. ADR o scade și aici;
+    - cu umbrire, maximul celor 19 SNR e optimist, iar max scoate 63 de ED din acoperire (−37 pp);
+    - chiar și cu umbrire trasă separat în fiecare simulator, ns-3 și FLoRa diferă cu sub 1 pp.
+- **`scripturi/tools/agricol_continua.sh` generalizat:**
+  - `ETAPE_FLORA` (implicit `validare,pristin`, ca înainte) și `ETAPE_NS3` (implicit niciuna) rulează pe rând, cu
+    `REIA=1`; ns-3 merge după FLoRa;
+  - analizele se fac pentru fiecare etapă: `agricol`, plus `agricol_ns3` unde există rulări ns-3;
+  - DRY_RUN pe lanțul `exemple,articol` / `exemple,articol` e în regulă.
+- **Rămân campaniile:**
+  - FLoRa: cele 60 de rulări din exemple cu N = 1000 și cele 405 de pe grilă cu N = 200…1000, ~8–9 h;
+  - ns-3: ~2 h.
+
+## 2026-10-17 (după-amiaza, mai târziu) — scenariul articolului „identic”: grila din Fig. 9 și exemplele FLoRa 1.0.0, în ambele simulatoare
+
+Cerința utilizatorului: „să rulăm și noi identic scenariul din articol, în ns-3 și în FLoRa”. În timpul lucrului
+a adăugat: „folosește cele 3 ini-uri care vin cu FLoRa, care au deja pozițiile ED-urilor”. Deciziile lui (întrebare
+cu opțiuni):
+- pe exemple rulăm ambele propagări, cea a exemplelor (σ 3,57) și aceeași cu σ 0;
+- numai N = 100 și 1000, cât au exemplele;
+- etapa pe grila din Fig. 9 rulează separat.
+
+- **Exemplele FLoRa** (v1.0.0, versiunea articolului) sunt 4 ini-uri, adică 3 scenarii:
+  - `n100-gw1` (100 ED, 1 GW);
+  - `n1000-gw1-ADR` / `-noADR` (1000 ED, 1 GW; aceeași așezare, diferă doar ADR-ul);
+  - `n1000-gw2` (1000 ED, 2 GW, altă așezare).
+  - Fixează pe fiecare ED poziția, SF-ul și puterea, într-o arie de 2376 × 1090 m.
+  - GW-ul e la (544, 544) m; al doilea, la (1300, 544) m.
+  - ED-urile stau la 54 m de GW (mediana; maximum 79 m) în `n100-gw1` și la 257 m (maximum 365 m) în cele cu 1000.
+  - Seamănă puțin cu câmpul de 5 × 5 km din articol.
+  - Cu propagarea lor (`LoRaLogNormalShadowing`, 127,41 dB la 40 m, γ 2,08, σ 3,57 trasă la fiecare recepție),
+    acoperirea e de 90–92 %; fără umbrire, de 100 %.
+- **Etapa `exemple`:**
+  - **Fișierele incluse:** `gen_agricol_inis.py` copiază neschimbat cele 4 ini-uri din eticheta git v1.0.0 în
+    `omnet/flora/simulations/exemple_flora_1.0.0/`. Fiecare ini al nostru le include la sfârșit.
+  - **Suprascrierile, deasupra** (în OMNeT++ câștigă prima potrivire):
+    - ieșirile, 5 repetiții, `seed-set = ${repetition}`, `numberOfNodes = ${N=…}` (aceeași valoare, ca variabilă
+      pentru rulator);
+    - ADR-ul brațului;
+    - σ 0 pentru `lns0`;
+    - compatibilitatea cu fork-ul: `numApps`, calea relativă `energySourceModule`, un canal, fără ciclu la ED și
+      **`PL_d0_db = 127,41 dB`**. Fork-ul are implicit 103,139 dB, deci fără suprascriere exemplul ar fi avut cu
+      24 dB mai puțină pierdere.
+  - **Brațe:** {`lns357`, `lns0`} × {`gw1e` la N = 100 și 1000, `gw2e` la 1000} × {fără ADR, ADR FLoRa max / avg}
+    × 5 repetiții = 90 de rulări FLoRa.
+  - **Verificat fără simulări:** `opp_run -q runs` acceptă al doilea `[General]` din fișierul inclus și dă 5 rulări
+    pe ini, chiar și pentru exemplele cu `repeat = 1`. `-q rundetails` arată suprascrierile înaintea liniilor
+    exemplului.
+- **Etapa `articol`** (grila din Fig. 9 la N = 100, uniform peste, 5 repetiții, aceleași 3 cazuri și 3 brațe):
+  - 450 de rulări FLoRa, ~7 h;
+  - ini-urile `<braț>_grila.ini` (N = 100) și `<braț>.ini` (N = 200…1000).
+- **ns-3** (`scratch/adropt/run_agricol.sh`):
+  - etapele `articol` și `exemple`, cu `REPS` (repetiția k = câmpul FLoRa rep k, `rngRun` = k + 1; repetiția 0
+    dă exact rulările de până acum);
+  - cazurile `ex357`, `ex0`, `ex357gw2`, `ex0gw2`;
+  - rulările fără câmp FLoRa se sar și se numără;
+  - propagarea exemplelor ca log-distance cu d0 = 1 m (94,087 dB, n 2,08), plus umbrirea pe cadru și pe legătură cu
+    σ 3,57 sau 0, ca în FLoRa;
+  - DRY_RUN pe validare dă aceleași 30 de rulări.
+- **Analizoarele:**
+  - **Etape:** `articol` și `exemple`, cu medii simple pe repetiții și fără corecția de câmp, ca în articol.
+  - **Comparația cu articolul:** `lns357` se compară cu cazul rural, `lns0` cu cel ideal. Exemplele au și ideal cu
+    2 GW, care n-are curbă în articol.
+  - **Repetițiile:** detaliile ADR se mediază, numărătorile ED cu ED se adună. Analiza FLoRa ia ED-urile scoase din
+    acoperire ca medie pe repetiții.
+  - **Verificările probei** citesc din `.sca` ADR-ul și propagarea fiecărui braț (`adrMethod`,
+    `adrFloraCombining`, PL(d0), σ), ca suprascrierile să fie dovedite în rezultate.
+  - **Regresie:** rapoartele validare / pristin (FLoRa) și validare (ns-3) ies identice octet cu octet.
+  - **Repetiții testate** pe copii false (rep1 = rep0): mediile egale cu valorile unice, numărătorile dublate.
+- **De rulat de utilizator:** întâi probele FLoRa (`NS=100`), apoi probele ns-3, analizele, apoi campaniile.
+
+## 2026-10-17 (după-amiaza) — articolul agricol recitit: ce se mai poate extrage (versiunea FLoRa, grila ED, ini-ul de plecare)
+
+Întrebarea utilizatorului: ce mai spune articolul, ce configurări am mai putea face, putem afla pozițiile ED-urilor
+sau seed-ul? Am recitit tot textul (22 de pagini) și am analizat Fig. 7–9. Fără simulări.
+
+- **Versiunea FLoRa: 1.0.0.**
+  - Fig. 8 (rețeaua în Qtenv) are exact așezarea din `simulations/package.ned` de la eticheta v1.0.0, toate modulele
+    la 1,27 px / unitate: `gwRouter` (24, 27), `internetCloud` (84, 27), `nsRouter` (138, 27), `networkServer`
+    (208, 27), `LoRaMedium` (167, 89), `configurator` (208, 89).
+  - FLoRa 1.3.2 le așază altfel. Data e compatibilă: v1.0.0 a apărut pe 10.04.2021, iar articolul a fost primit pe
+    08.02.2022.
+- **Ini-ul de plecare, foarte probabil `simulations/examples/n100-gw1.ini` din FLoRa 1.0.0:**
+  - `repeat = 5` (articolul: „am rulat simularea de cinci ori”), `sim-time-limit = 1d`;
+  - trafic exponențial(1000 s), CR 4/8, 125 kHz;
+  - `adrMethod = ${"avg"}`, deci ADR-ul articolului e cel mai probabil varianta **avg**.
+  - Seed-ul nu e fixat, deci sunt cele implicite OMNeT++ (după numărul rulării).
+- **Pozițiile ED la N = 100 (Fig. 9, captură Qtenv la zoom 0,09):**
+  - grilă de 10 × 10 cu pas de 500 m, indexată pe coloane: coloana = i / 10, rândul = i mod 10;
+  - măsurat pe pixeli: 10 coloane la 45,4 px (500 m la 0,0909 px / m), primul ED la ~(570 ± 45, 530 ± 45) m;
+  - grila trebuie să încapă în 0–5000 m, deci e aproape sigur 500, 1000, …, 5000 m;
+  - GW-ul nu se vede în figură. Legătura lui din Fig. 8 pleacă la ~45°, ceea ce se potrivește și cu (2500, 2500), și
+    cu (544, 544) din ini-ul de exemplu;
+  - pentru N > 100 articolul nu dă nimic.
+- **Ipoteze testate pe acoperire** (N = 100, propagarea deterministă a analizorului; articolul: rural 58–59 %, ideal
+  84–85 % fără ADR):
+  - **SF / TP inițiale din `n100-gw1.ini` (după index):** majoritatea pe SF 7–8, TP ≤ 11 dBm. Pe grilă, cu GW-ul în
+    centru, dau acoperirea 33 % rural și 62 % ideal. Respinse;
+  - **GW-ul la (544, 544):** acoperirea 10–35 % rural. Respins;
+  - **grila față de pozițiile uniforme, cu SF / TP aleatoare și GW-ul în centru:**
+    - rural (Hata): 58,7 % pe grilă, 59,4 % uniform, deci tot ca articolul;
+    - ideal (Oulu σ 0): 79,0 % pe grilă, 78,9 % uniform. Grila nu explică cei ~6 pp lipsă la cazul ideal.
+- **Seed-ul nu se poate afla.**
+  - Articolul nu-l dă, iar ini-ul de plecare folosește seed-urile implicite.
+  - Chiar cu seed-urile, valorile trase (SF / TP, momentele) depind de ini-ul exact și de versiunile
+    OMNeT++ / INET / FLoRa.
+  - Se poate potrivi doar metoda: 5 rulări, mediate.
+- **Ce mai dă textul:** valori la 3000 de ED, pe lângă 100–1000:
+  - ideal: 51 % fără ADR, 84 % cu ADR;
+  - rural: 44 % față de 57 %;
+  - cu 2 GW: 45 % față de 80 %.
+  - Articolul pomenește trei „scenarii” de pierderi ale instrumentului (ideal, moderat, foarte mare). FLoRa nu le are
+    ca preseturi. Propagarea implicită FLoRa 1.0.0 (`LoRaLogNormalShadowing`, 40 m, γ 2,08, σ 3,57) nu ajunge la
+    5 km, deci autorii i-au schimbat coeficienții, fără să le dea valorile.
+
+## 2026-10-17 (ziua, mai târziu) — validarea ns-3 pe cazurile rurale: același tablou ca în cazul ideal; ns-3 se repetă exact
+
+- **Rulările** (utilizatorul): proba rurală la 10:19 (5,8 s), apoi `run_agricol.sh ETAPA=validare
+  CAZURI=rural,rural2`. Au fost 60 de rulări, rulate de două ori: întâi până la ~10:34, apoi din nou cu `REIA=0`,
+  10:35–10:47, în 12 min 28 s. Niciuna n-a eșuat.
+  - **Repetabilitatea ns-3:** raportul `rezultate/analize/agricol/validare/raport_ns3.txt` a fost scris din prima
+    serie. Analiza refăcută pe a doua serie e identică linie cu linie, inclusiv tabelele ED cu ED. ns-3 se repetă
+    exact, spre deosebire de FLoRa sub încărcare (controlul din 2026-10-12).
+- **ns-3 față de FLoRa pe același câmp, toate cele trei cazuri** (N = 100…1000):
+
+  | Caz | fără ADR: ns-3 − FLoRa (abs. medie / max) | câștig max: abaterea abs. medie | câștig avg: abaterea abs. medie | max, ED cu ED: identic până la | scoase doar de ns-3, fără comandă în FLoRa |
+  |---|---|---|---|---|---|
+  | ideal, 1 GW | 0,2 / 0,5 pp | 5,3 pp | 1,3 pp | N = 200 | 345 din 359 (96 %) |
+  | rural, 1 GW | 0,5 / 1,1 pp | 4,4 pp | 1,3 pp | N = 200 | 222 din 231 (96 %) |
+  | rural, 2 GW | 0,5 / 1,1 pp | 3,9 pp | 1,3 pp | N = 200 | 216 din 219 (99 %) |
+
+  - **Fără ADR:** ns-3 reproduce FLoRa în toate cazurile.
+    - Rural, ns-3 reproduce și articolul: −0,8 pp în medie cu 1 GW (cel mult 1,7) și +0,2 pp cu 2 GW (cel mult
+      1,8).
+  - **ADR FLoRa max:** la N = 100 și 200, ambele simulatoare scot exact aceleași ED-uri în fiecare caz. Peste, ns-3
+    scoate mai multe, iar 96–99 % din ED-urile scoase doar de ns-3 n-au primit nicio comandă în FLoRa (D2 / D9).
+    Câștigul la 1000 de ED:
+    - rural cu 1 GW: −15,0 în ns-3, −8,1 în FLoRa;
+    - rural cu 2 GW: −15,4 în ns-3, −7,9 în FLoRa.
+  - **ADR FLoRa avg:** abaterea medie absolută a câștigului e de 1,3 pp în fiecare caz. Cea mai mare e de 2,8 pp
+    (rural, N = 100 / 200) și 3,0 pp (2 GW, N = 100). Doar 2–6 % din ED-urile scoase doar de ns-3 n-au primit
+    comandă, deci aici nu e vorba de comenzi pierdute.
+- **Față de articol:** câștigul ADR nu se obține nici în ns-3:
+  - cel mai bun câștig avg e +2,4 pp rural cu 1 GW și +2,8 pp cu 2 GW, față de +10 și +28…+30 în articol;
+  - în cazul ideal: +2,5 pp față de +10…+17.
+
+## 2026-10-17 (ziua) — ED cu ED: diferența ADR FLoRa max la N mare vine din comenzile pierdute în FLoRa
+
+- **Analizoarele** (fără rulări noi):
+  - `lora_analysis agricol` (validare / pristin) arată, pe brațul cu ADR și N (repetiția 0, față de perechea fără
+    ADR pe același câmp):
+    - ED-urile scoase din acoperire și cele aduse;
+    - ED-urile acoperite la pornire care n-au primit nicio comandă;
+    - funcția comună e `agricol.acoperire_ed`, folosită acum și de verificările probei; ieșirea lor e aceeași;
+  - `lora_analysis agricol_ns3` compară ED cu ED, pe același câmp:
+    - ce ED-uri acoperite scoate fiecare simulator;
+    - câte dintre cele scoase doar de ns-3 n-au primit nicio comandă în FLoRa.
+  - Rapoartele FLoRa din `rezultate/analize/agricol/{validare,pristin}/raport_flora.txt` sunt refăcute. Raportul
+    ns-3 se reface după rulările rurale ns-3, pornite de utilizator la 10:20.
+- **Cazul ideal, ADR FLoRa max, ED cu ED** (ns-3 față de fork-ul FLoRa):
+  - la N = 100 și 200, ambele simulatoare scot exact aceleași ED-uri (28 din 64, 67 din 142);
+  - de la 300 de ED în sus, ns-3 scoate mai multe. Pe toate N, 359 de ED sunt scoase doar de ns-3, iar 345 dintre
+    ele (96 %) n-au primit nicio comandă în FLoRa. Invers, FLoRa scoate doar 1–7 ED pe care ns-3 nu le scoate;
+  - **ED-uri acoperite fără nicio comandă:**
+    - ns-3: 0 la orice N;
+    - fork-ul FLoRa: 0 până la 200 de ED, 13 la 500, 115 (15 %) la 1000;
+    - FLoRa 1.3.2: 2 la 500, 34 la 1000.
+  - La 1000 de ED scot din acoperire: ns-3 361, FLoRa 1.3.2 334, fork-ul 255. Câștigurile sunt −18,0 / −13,7 /
+    −9,6 pp.
+  - **Concluzia:** diferența de la N mare vine din comenzile pierdute în FLoRa. Le pierde GW-ul, din cauza ciclului
+    de funcționare (D2), și le pierde ED-ul, când alt semnal îi preia receptorul (D9). Acum e verificat ED cu ED,
+    nu doar probabil.
+  - Fork-ul pierde mai multe comenzi decât 1.3.2 (115 față de 34 de ED fără comandă). Totuși, aruncările la GW
+    (217 față de 192) și downlink-urile emise (1942 față de 1861) sunt apropiate. Pierderea în plus pare deci să
+    fie la ED; cauza din cod nu e încă găsită.
+- **ADR FLoRa avg, ED cu ED:** 46 de ED sunt scoase doar de ns-3, pe toate N, mai ales la N ≤ 300. Doar unul n-a
+  primit comandă în FLoRa, deci aici nu e vorba de comenzi pierdute:
+  - media SNIR e aproape de pragul unui pas, iar mici diferențe între simulatoare schimbă pasul;
+  - diferențele vin probabil din interferența măsurată și din cadrele recepționate, pentru că regulile de captură
+    diferă (articolul 1); nu e verificat;
+  - de aici, probabil, abaterea de 4,6 pp de la N = 200.
+
+## 2026-10-17 (dimineața) — noaptea: ADR-ul articolului în validarea FLoRa și pe FLoRa 1.3.2 nemodificat; ns-3 față de FLoRa pe toate N
+
+- **Rulările** au mers prin `agricol_continua.sh OPRESTE=1`, pornit de utilizator, fără nicio rulare eșuată:
+  - ultimele rulări `pristin` s-au terminat la 01:22; etapa a durat 43 min 34 s;
+  - validarea, `REIA=1`: 60 de rulări în 1 h 25 min 51 s; reluarea `pristin` n-a mai avut ce rula;
+  - analizele sunt în `rezultate/analize/agricol/{validare,pristin}/raport_*.txt`;
+  - oprirea a fost programată la 02:52.
+  - Am șters din tabelele de durate cele două rânduri de 0 s lăsate de testul meu de argument (`OPRESTE=da`).
+- **Cazul ideal, câștigul ADR față de brațul fără ADR** (pp, cu corecția de câmp), ns-3 față de FLoRa (fork-ul,
+  metoda `flora`):
+
+  | N | max: ns-3 / FLoRa | avg: ns-3 / FLoRa |
+  |---|---|---|
+  | 100 | −19,8 / −19,2 | −15,7 / −15,4 |
+  | 200 | −22,8 / −20,4 | −7,9 / −3,3 |
+  | 300 | −22,1 / −19,4 | −1,3 / −0,2 |
+  | 400 | −21,2 / −18,1 | +1,3 / +1,7 |
+  | 500 | −21,2 / −15,7 | +1,5 / +1,9 |
+  | 600 | −21,6 / −15,4 | +2,4 / +1,8 |
+  | 700 | −21,1 / −13,8 | +2,4 / +1,5 |
+  | 800 | −20,0 / −11,6 | +2,5 / +1,5 |
+  | 900 | −18,5 / −10,1 | +2,5 / +0,8 |
+  | 1000 | −18,0 / −9,6 | +2,3 / +0,9 |
+
+  - **fără ADR:** ns-3 − FLoRa = +0,1 pp în medie, 0,2 pp medie absolută, 0,5 pp maxim;
+  - **avg:** abaterea câștigului e de 1,3 pp medie absolută. Cea mai mare e la N = 200: 4,6 pp;
+  - **max:** la fel până la N = 300 (≤ 2,7 pp), apoi FLoRa pierde tot mai puțin (−9,6 pp la 1000 de ED), iar ns-3
+    rămâne la −18…−23 pp. Abaterea medie absolută e de 5,3 pp.
+- **Trei variante la N = 100 / 500 / 1000** (cazul ideal), câștigul max / avg și comenzile primite pe ED cu max:
+
+  | | ns-3 | FLoRa (fork, `flora`) | FLoRa 1.3.2 nemodificat |
+  |---|---|---|---|
+  | N = 100 | −19,8 / −15,7; 1,64 | −19,2 / −15,4; 1,59 | −20,5 / −16,5; 1,63 |
+  | N = 500 | −21,2 / +1,5; 1,76 | −15,7 / +1,9; 1,60 | −19,9 / +1,9; 1,70 |
+  | N = 1000 | −18,0 / +2,3; 1,72 | −9,6 / +0,9; 1,36 | −13,7 / +2,3; 1,56 |
+
+  - **Pierderea cu max urmează numărul de comenzi primite:** cu cât ED-urile primesc mai multe comenzi, cu atât mai
+    multe ies din acoperire. SF-ul final cu max la 1000 de ED: ns-3 7,68, FLoRa 1.3.2 7,82, fork 8,15.
+  - **Explicația probabilă** (nedovedită pe ED): în FLoRa comenzile se pierd sub încărcare, iar în ns-3 nu;
+    - GW-ul le aruncă din cauza ciclului de funcționare (D2): 217 din 1942 la 1000 de ED în fork, 192 din 1861 în
+      1.3.2;
+    - ED-ul le pierde când alt semnal îi preia receptorul (D9);
+    - ns-3 are fereastra RX2 și nu are preluare.
+  - **Fork-ul față de FLoRa 1.3.2:** cu max, la 500 și 1000 de ED, diferă cu ~4 pp. ED-urile din fork primesc mai
+    puține comenzi (1,36 față de 1,56 la 1000). Avg diferă cu cel mult 1,4 pp. Cauza nu e încă găsită. Candidați:
+    - diferențele de downlink dintre fork (bază 1.1.0 + modificările noastre, INET 4.4) și 1.3.2 (INET 4.6);
+    - nerepetabilitatea FLoRa sub încărcare.
+- **Față de articol:** nicio variantă, în niciun simulator, nu se apropie de câștigul ADR al articolului:
+  - cazul ideal: cel mai bun e +2,5 pp (ns-3, avg), față de +10…+17;
+  - FLoRa rural cu 1 GW: +1,6 față de +10;
+  - FLoRa rural cu 2 GW: +1,5 față de +28…+30.
+  - Asta confirmă limita canalului determinist. Fără ADR, FLoRa rural reproduce articolul (−1,3 pp în medie cu
+    1 GW, −0,2 pp cu 2 GW).
+- **Urmează:**
+  1. ns-3 pe cazurile rurale (`CAZURI=rural,rural2`, 60 de rulări);
+  2. numărul de ED-uri scoase din acoperire și în analiza FLoRa, ca explicația D2 / D9 să se verifice pe fiecare N;
+  3. de ce fork-ul pierde mai multe comenzi decât 1.3.2 la N mare.
+
+## 2026-10-17 (după miezul nopții) — validarea ns-3, cazul ideal: fără ADR ca în FLoRa; ADR FLoRa avg devine prudent la N mare
+
+- **Rularea** (utilizatorul): `run_agricol.sh ETAPA=validare`, 30 de rulări (fără ADR, ADR FLoRa max, ADR FLoRa
+  avg × N = 100…1000) în 5 min 44 s. Brațele ADR din FLoRa nu sunt încă rulate în validare.
+- **Livrarea cu corecția de câmp** (%) și câștigul ADR față de brațul fără ADR (pp):
+
+  | N | fără ADR: ns-3 / FLoRa / articol | ADR FLoRa max, ns-3 | ADR FLoRa avg, ns-3 | ADR articol | câștig max / avg | câștig articol |
+  |---|---|---|---|---|---|---|
+  | 100 | 77,7 / 78,0 / 84 | 57,9 | 61,9 | 94 | −19,8 / −15,7 | +10 |
+  | 200 | 76,6 / 76,7 / 84 | 53,8 | 68,8 | 94 | −22,8 / −7,9 | +10 |
+  | 300 | 76,0 / 75,8 / 83 | 53,9 | 74,7 | 93 | −22,1 / −1,3 | +10 |
+  | 400 | 74,6 / 74,7 / 83 | 53,4 | 75,9 | 93 | −21,2 / +1,3 | +10 |
+  | 500 | 74,0 / 73,7 / 82 | 52,8 | 75,5 | 92 | −21,2 / +1,5 | +10 |
+  | 600 | 72,8 / 72,7 / 77 | 51,1 | 75,2 | 91 | −21,6 / +2,4 | +14 |
+  | 700 | 71,9 / 71,5 / 76 | 50,8 | 74,4 | 90 | −21,1 / +2,4 | +14 |
+  | 800 | 70,9 / 70,8 / 76 | 50,9 | 73,5 | 90 | −20,0 / +2,5 | +14 |
+  | 900 | 70,0 / 69,8 / 75 | 51,5 | 72,6 | 89 | −18,5 / +2,5 | +14 |
+  | 1000 | 69,5 / 69,0 / 71 | 51,6 | 71,8 | 88 | −18,0 / +2,3 | +17 |
+
+- **Fără ADR, ns-3 reproduce FLoRa** pe toate cele 10 valori ale lui N: abaterea medie e +0,1 pp, cea absolută
+  medie 0,2 pp, cea maximă 0,5 pp. Față de articol, ambele rămân sub curba lui cu 1,5–8,4 pp (cazul ideal cu
+  Oulu σ 0, diferență știută și nerezolvată).
+- **ADR FLoRa max** pierde 18–23 pp la orice N: scoate din acoperire cam jumătate din ED-urile acoperite
+  (acoperirea scade de la 64–77 % la 38–42 %).
+- **ADR FLoRa avg** se schimbă cu N:
+  - −15,7 pp la 100 de ED și −7,9 la 200, apoi +1,3…+2,5 pp de la 400 de ED în sus;
+  - ED-urile scoase din acoperire scad de la 23–29 (N ≤ 200) la 0–1 (N ≥ 600). Cu mai multe ED, mai multe cadre
+    au interferență, media SNIR scade și ADR-ul face mai puțini pași;
+  - câștigul rămâne sub +2,5 pp, în limita canalului determinist. Articolul are +10…+17 pp.
+- **Analizorul `agricol_ns3`:** corecția de câmp a brațelor ADR se ia acum din brațul FLoRa fără ADR (același câmp,
+  aceeași corecție, ca în `agricol.rezumat`). Înainte se lua din brațul FLoRa cu același ADR, deci lipsea cât
+  timp acele rulări FLoRa nu existau.
+- **Urmează:** brațele ADR FLoRa ale validării (`ruleaza_agricol.sh ETAPA=validare REIA=1`, 60 de rulări) și
+  `pristin` cu N = 500 și 1000, apoi comparația ns-3 / FLoRa pe toate N.
+- **`scripturi/tools/agricol_continua.sh`** (nou, cerut de utilizator pentru noapte):
+  - așteaptă să nu mai meargă nicio simulare; verifică la 60 s și pornește după două verificări goale la rând;
+  - rulează validarea FLoRa și `pristin`, ambele cu `REIA=1`;
+  - scrie cele trei analize și în fișiere: `rezultate/analize/agricol/{validare,pristin}/raport_*.txt`;
+  - cu `OPRESTE=1`, oprește Windows după 300 s; oprirea se anulează cu `shutdown /a`.
+  - Are cronometru și jurnalul `rezultate/flora/agricol/continua.log`. Verificat cu `DRY_RUN=1`.
+- **`flora_fec128` recompilat** (01:11), după ce am corectat comentariul din `NetworkServerApp.cc`; codul e același.
+  `ruleaza_agricol.sh` refuză să pornească dacă o sursă e mai nouă decât `libflora.so`. `DRY_RUN` a prins asta;
+  altfel validarea de noapte n-ar fi pornit.
+
+## 2026-10-16 (aproape de miezul nopții) — proba ns-3: avg = max; SNIR-ul ADR-ului FLoRa, acum cu interferență și în ns-3
+
+- **Proba ns-3** (N = 100, cazul ideal, rulată de utilizator), cu corecția de câmp, față de FLoRa pe același câmp:
+  - fără ADR: 77,7 % față de 78,0 %;
+  - ADR FLoRa max: 57,9 % față de 58,7 %; câștig −19,8 pp față de −19,2 pp;
+  - ADR FLoRa avg: identic cu max în toate mărimile (1,64 comenzi / ED, SF final 7,82, TP final 6,05 dBm, aceleași
+    contoare la GW). În FLoRa avg dă −15,4 pp.
+- **Cauza:** componenta ns-3 calcula SNIR = RSSI − sensibilitatea SF-ului, fără interferență. Cu canal determinist,
+  cele 19 valori ale unui ED sunt egale între două comenzi, deci media = maximul.
+- **Ce face FLoRa** (citit în `flora_fec128/src/LoRaPhy/LoRaAnalogModel.cc` și INET 4.4):
+  - ADR-ul primește SNIR-ul minim al recepției (`ScalarSnir::computeMin` = puterea / zgomotul maxim pe durata cadrului);
+  - zgomotul = sensibilitatea SF-ului cadrului + suma puterilor tuturor celorlalte semnale de pe același canal și
+    lățime de bandă, de orice SF (`LoRaAnalogModel::computeNoise`), luată în clipa cea mai rea
+    (`ScalarNoise::computeMaxPower`);
+  - contează orice semnal, oricât de slab: nu există limită de distanță (`minInterferencePower` e NaN, deci raza de
+    interferență e NaN).
+  - Un cadru recepționat peste un semnal puternic de alt SF are SNIR mic. Media simte asta, maximul nu.
+- **Modificarea în ns-3 (`src/lorawan`), aceeași regulă:**
+  - `LoraInterferenceHelper::GetMaxInterferencePower` dă puterea maximă a celorlalte evenimente de pe aceeași
+    frecvență, de orice SF, pe durata cadrului:
+    - un semnal contează dacă se termină după începutul cadrului și începe înainte de sfârșitul lui;
+    - nivelul se verifică la început și după fiecare schimbare dinaintea sfârșitului; schimbările simultane se
+      aplică împreună;
+    - nu schimbă decizia de recepție;
+  - GW-ul (`SimpleGatewayLoraPhy::EndReceive`) pune valoarea în `LoraTag` (câmp nou, NaN = nemăsurat). Serverul o
+    păstrează pentru fiecare GW, în `EndDeviceStatus::PacketInfoPerGw::maxInterferenceW`;
+  - `FloraAdrComponent` calculează SNIR = RSSI − 10 log10(sensibilitate + interferența maximă), la cel mai bun GW.
+  - Compilat cu `./ns3 build adropt` (56 s, fără erori).
+- **Ce rămâne diferit la acest SNIR:** GW-ul ns-3 nu înregistrează semnalele care sosesc cât emite (`StartReceive`
+  iese înainte de `Add`), deci ele lipsesc și din interferență; în FLoRa contează. Efectul e mic: GW-ul emite rar
+  (numai comenzile).
+- **Proba ns-3 după modificare** (23:44, 3 rulări în 4,3 s), livrarea cu corecția de câmp, ns-3 / FLoRa:
+  - fără ADR: 77,7 / 78,0 %;
+  - ADR FLoRa max: 57,9 / 58,7 %; câștig −19,8 / −19,2 pp. Neschimbat față de proba de dinainte, în toate
+    mărimile: la 100 de ED, fiecare listă de 19 are cel puțin un cadru curat, deci maximul nu simte interferența;
+  - ADR FLoRa avg: 61,9 / 62,6 %; câștig −15,7 / −15,4 pp. Comenzi 1,78 / ED, SF final 7,86, TP final 6,41 dBm;
+    23 de ED scoase din acoperire (cu max: 28), acoperirea 64 % → 43 % (cu max: 38 %).
+  - **ADR-ul articolului e reprodus de ns-3 la N = 100: abaterea câștigului e de 0,5 pp (max) și 0,3 pp (avg).**
+    Ambele simulatoare rămân departe de articol (ADR 94 %), din cauza limitei canalului determinist.
+- **Corectat în descrieri:** SNIR-ul ADR-ului FLoRa nu e „RSSI − sensibilitate”, ci SNIR-ul minim, cu
+  interferență. Am corectat docstring-ul din `gen_agricol_inis.py` și comentariile din
+  `flora_fec128/src/LoRa/NetworkServerApp.{ned,cc}` (numai comentarii, biblioteca nu se schimbă). În NED am trecut
+  și rotunjirea puterii comandate.
+- **De rulat de utilizator:** validarea ns-3 (cazul ideal, 30 de rulări); în FLoRa, brațele noi ale validării
+  (60 de rulări, `REIA=1`) și `pristin` cu N = 500 și 1000 (18 rulări).
+
+## 2026-10-16 (noaptea, târziu) — scenariul agricol și ADR-ul din articol în ns-3; canalul rămâne determinist
+
+Deciziile utilizatorului:
+- „fă-l determinist. nu folosi propagare de canal sau efecte de canal (cum ar fi fading)”: fără umbrire și fără
+  fading. Explorarea cu umbrire propusă înainte nu se face;
+- întâi „cazul ideal din articol” (Oulu σ 0, calibrat pe Fig. 10), în ambele simulatoare.
+
+- **Ce spune articolul despre canal** (răspunsul la întrebarea utilizatorului):
+  - numai calitativ: „condiții ideale (aproape fără pierderi)” și „pierderi moderate, puține obstacole”;
+  - coeficienții de pierdere ai LoRaMedium se pot schimba;
+  - „SNR-ul primit de GW e direct corelat cu distanța”;
+  - nu numește niciun model, nu dă parametri, nu pomenește umbrirea sau fadingul.
+- **Consecința:** cu canal determinist, câștigul ADR al articolului nu se poate obține (limita de ~2 pp la 100 de
+  ED). Obiectivul devine:
+  - curbele fără ADR, în ambele simulatoare;
+  - ADR-ul articolului implementat în ambele și comparat;
+  - limita, documentată.
+- **ns-3, modificări în `src/lorawan`** (opționale; implicitele lasă rulările de până acum neschimbate):
+  - `model/flora-adr-component.{h,cc}` (`ns3::FloraAdrComponent`): ADR-ul serverului FLoRa 1.0.0, cu atributele
+    `Average` (max / avg) și `DeviceMargin`, plus `HistorySize` 19, `Period` 20, `StepDb` 3, puteri 2…14 dBm;
+    - SNIR = RSSI − sensibilitatea SF-ului la cel mai bun GW, ca în FLoRa, dar fără interferență (FLoRa folosește
+      SNIR-ul minim, cu interferență);
+    - comanda pleacă la fiecare evaluare, cu NbTrans și canalele neschimbate;
+    - indicele puterii se ia din tabela ED-ului, deci ED-ul trebuie să aibă grila FLoRa;
+  - `EndDeviceLorawanMac`:
+    - `FloraAdrBackoff`: ADRACKReq pe un singur uplink, după 64 fără downlink, iar după 96, SF + 1, fără putere sau
+      canale. Cea din ns-3 urcă întâi puterea și la capăt reactivează canalele 1–2;
+    - `CodingRate` (1…4);
+    - `AutoLowDataRateOptimization`, care cu false nu folosește niciodată LDRO, ca formula FLoRa;
+  - `SubBand::SetDutyCycle` și `LogicalLoraChannelHelper::SetSubBandDutyCycle`, pentru „fără ciclu de funcționare”.
+- **`scratch/adropt/adropt.cc`, opțiuni noi:**
+  - `--traffic=flora`: aplicația `FloraTrafficApp`, cu primul pachet după exponențial(medie) retras sub 5 s și
+    următoarele retrase sub tabela FLoRa 7,808 … 171,2128 s;
+  - `--singleChannel`, `--noDutyCycle`, `--gwHeight`, `--floraTxPowerTable` ({14, 11, 8, 5, 2} dBm);
+  - `--floraAdrBackoff`, `--floraAdrAverage`, `--codingRate`, `--autoLdro`;
+  - topologia acceptă coloanele opționale `sf,tp_dBm` pe ED.
+  - Compilat cu `./ns3 build adropt` (43 s, fără erori sau avertismente).
+- **Alinierea cu FLoRa:**
+  - **câmpul:** pozițiile, SF-ul și puterea inițiale ale fiecărui ED vin din `.sca`-ul FLoRa fără ADR, prin
+    `python3 -m lora_analysis agricol_ns3 --camp`. Verificat pe ED 0 și 1;
+  - **propagarea:** e scrisă ca log-distance cu d0 = 1 m, pentru că ns-3 nu mai atenuează sub d0. Oulu σ 0 are
+    57,35 dB la 1 m și n 2,32; Hata are 21,9 dB și n 3,52. GW-ul e la sol;
+  - **durata cadrului e identică pe toate SF-urile:** 14 B de aplicație + 13 B LoRaWAN = 27 B = 17 B de antet FLoRa +
+    10 B, cu CR 4/8 și fără LDRO. De exemplu, la SF12 1,974 s în ambele. Formula FLoRa împarte întreg și numără de
+    două ori 8 simboluri, ceea ce ajunge la același rezultat cu ceil-ul din ns-3 când împărțirea nu e exactă (aici
+    nu e, la niciun SF);
+  - **sensibilitățile GW / ED** erau deja aceleași (−124 … −137 dBm).
+- **Ce rămâne diferit** (de documentat cu cifre după rulări):
+  - captura și interferența (articolul 1);
+  - calea comenzii, RX1 / RX2 și ferestrele (D1–D4);
+  - GW-ul cât emite (D5) și preluarea receptorului ED (D6 / D9);
+  - SNIR-ul ADR fără interferență;
+  - răspunsul LinkAdrAns, care adaugă 2 B uplink-ului de după fiecare comandă;
+  - modelul de energie.
+- **Rulatorul:** `ns3/ns-3-dev/scratch/adropt/run_agricol.sh`.
+  - Opțiuni: `ETAPA=proba|validare`, `CAZURI=ideal|rural|rural2`, `JOBS`, `NS`, `REIA`, `DRY_RUN`, `SKIP_BUILD`.
+  - Brațe: fără ADR, ADR FLoRa max și ADR FLoRa avg.
+  - Ieșiri: `rezultate/ns3/agricol/<etapa>/`.
+  - `DRY_RUN` a exportat 3 câmpuri pentru probă și 30 pentru validare și a arătat comenzile.
+- **Analizorul:** `python3 -m lora_analysis agricol_ns3 --etapa proba|validare` compară livrarea ns-3 cu FLoRa pe
+  același câmp și cu articolul. Folosește corecția de câmp a FLoRa și arată câștigurile, comenzile, SF / TP finale
+  și ED-urile scoase din acoperire. Testat pe rulări fabricate.
+- **De rulat de utilizator:** proba ns-3 (`ETAPA=proba`, 3 rulări), apoi `ETAPA=validare`.
+
+## 2026-10-16 (noaptea) — ADR-ul din articolul agricol, implementat în FLoRa; partea ns-3 urmează
+
+Cerința utilizatorului: „avem nevoie de implementarea algoritmului ADR din articol în ambele simulatoare. Trebuie să
+dovedim că putem reproduce valorile.”
+
+- **Ce ADR are articolul** (Yascaribay et al. 2022; textul nu numește algoritmul, doar „activează ADR în ED și în
+  server” în FLoRa):
+  - trimis pe 8 februarie 2022, publicat pe 30 mai 2022, înainte de FLoRa 1.1.0 (9 iunie 2022), deci FLoRa 1.0.0 sau
+    mai vechi;
+  - ADR-ul serverului FLoRa 1.0.0, neschimbat până în 1.3.2 (`NetworkServerApp::evaluateADR`):
+    - la fiecare 20 de cadre sau la ADRACKReq, SNR-ul de lucru e maximul (sau media) din ultimele 19 SNIR;
+    - SNIR-ul e al FLoRa: zgomotul e tabela de sensibilitate, deci SNIR = RSSI − sensibilitatea (D7);
+    - marja = SNR − pragul SF-ului − 15 dB, pași = round(marja / 3);
+    - SF până la 7, apoi puterea −3 dB pe pas până la 2 dBm; pașii negativi urcă puterea cu 3 dB până la 14;
+    - nu urcă niciodată SF-ul, nu atinge NbTrans și trimite comanda la fiecare evaluare;
+  - în ED: comanda se aplică doar cu `evaluateADRinNode`; ADRACKReq o singură dată, la al 64-lea uplink fără
+    downlink; la al 96-lea, SF + 1;
+  - traficul FLoRa 1.0.0: intervalul exponențial se retrage până trece de 100 × durata cadrului pe SF-ul curent
+    (7,8 s la SF7 … 171 s la SF12). Fork-ul nostru îl păstrează identic;
+  - **„max” sau „avg”:** implicitul din NED e „max”, dar toate ini-urile FLoRa (exemplele și `omnetpp.ini`) pun
+    `adrMethod = ${"avg"}`. Articolul nu spune. Rulăm amândouă.
+- **Corectură:** pornirea aleatoare (SF 7–12, puteri {2, 5, 8, 11, 14} dBm) NU vine din ini-urile FLoRa, cum scria
+  generatorul. Acolo SF / TP sunt fixe pe ED (`n1000-gw1-ADR.ini`: 97 % la 14 dBm, majoritar SF 10–12) sau SF12 /
+  14 dBm. O susține calibrarea fără ADR: livrarea rurală de 58–59 % cere ~60 % acoperire, cât dă pornirea aleatoare.
+  Docstring-ul generatorului e corectat.
+- **Fork-ul nostru:** metoda `max` nu mai e ADR-ul FLoRa. A fost schimbată: fereastra de 20, cadența la fiecare cadru,
+  rotunjirea în jos, pas de 2 dB, NbTrans adaptat. Am adăugat metoda opțională `adrMethod = "flora"`
+  (`omnet/flora_fec128/src/LoRa/NetworkServerApp.cc`, `.ned`, `.h`), cu `adrFloraCombining = "max" | "avg"`:
+  - exact logica 1.0.0 de mai sus, cu SNIR-ul FLoRa necalibrat (`adrOptTrueSnr` nu se aplică);
+  - puterea comandată e rotunjită la întreg. FLoRa 1.0.0 o ținea `double`. Din 1.1.0, ED-ul o aplică prin
+    `setTP(int)`, care trunchiază. Pe grila de 3 dB valorile sunt întregi, deci rotunjirea păstrează comportamentul
+    1.0.0;
+  - celelalte metode sunt neschimbate; biblioteca e recompilată (5 s, fără avertismente noi).
+- **Scenariul agricol:**
+  - brațele noi `adrflora` (max) și `adrfloraavg` (avg), în etapele `proba` și `validare`;
+  - etapa nouă `pristin`, rulată pe FLoRa 1.3.2 neschimbat (`omnet/flora132_validare/baza`, INET 4.6): fără ADR,
+    ADR FLoRa max, ADR FLoRa avg, la N = 100, 500 și 1000. E referința: ADR-ul implicit FLoRa, rulat cu codul FLoRa;
+  - rulatorul are `ETAPA=pristin` (altă bibliotecă, alt INET, rulează din `simulations` al 1.3.2);
+  - analizorul compară toate brațele cu ADR cu curba „cu ADR” a articolului. Ținta reproducerii sunt brațele FLoRa;
+    ADR-TTN rămâne pentru comparație;
+  - analizorul aplică brațelor cu ADR aceeași corecție de câmp ca perechii fără ADR. Afișează abaterea medie,
+    absolută și maximă față de articol, pe livrare și pe câștigul ADR.
+- **De rulat de utilizator:** proba (`ETAPA=proba REIA=1`, numai brațele noi) și proba pe FLoRa 1.3.2
+  (`ETAPA=pristin NS=100`). Apoi validarea (`ETAPA=validare REIA=1`, 60 de rulări noi) și `ETAPA=pristin`.
+- **Urmează ns-3:** componenta ADR FLoRa, pornirea, traficul și canalul ca în FLoRa, același câmp exportat din FLoRa.
+- **Probele** (rulate de utilizator, 22:04, 18,6 s și 20,9 s): fork-ul (`adrMethod "flora"`) și FLoRa 1.3.2 neschimbat
+  dau același câștig ADR la 100 de ED, cu diferențe de cel mult 1,3 pp pe toate cele șase perechi:
+
+  | Caz | Fork, max / avg | FLoRa 1.3.2, max / avg | Articol |
+  |---|---|---|---|
+  | rural, 1 GW | −14,8 / −12,3 pp | −15,3 / −11,9 pp | +10 pp |
+  | rural, 2 GW alăturate | −16,1 / −14,3 pp | −16,4 / −14,1 pp | +29 pp |
+  | ideal, 1 GW | −19,2 / −15,4 pp | −20,5 / −16,5 pp | +10 pp |
+
+  - Implementarea e deci ADR-ul FLoRa. Dar ADR-ul FLoRa face opusul articolului: scoate din acoperire aproape jumătate
+    din ED-urile auzite (rural: acoperirea 49 % → 27 %), pentru că SNIR-ul FLoRa (RSSI − sensibilitatea) e cu 7–20 dB
+    prea optimist (D7). ADR-TTN, cu SNR calibrat, nu scoate niciunul (+0,4…+0,8 pp).
+  - **Limita:** cu propagare deterministă (Hata, Oulu σ 0), un ED e auzit mereu sau niciodată. Serverul nu poate
+    comanda ED-urile neauzite, iar revenirea din ED cere 96 de uplink-uri, peste cele ~86 pe zi. La 100 de ED niciun
+    ADR nu poate câștiga mai mult de ~2 pp (coliziunile). Câștigurile articolului (+10, +29 pp) cer deci o propagare
+    aleatoare sau altă diferență nespusă (trafic, durată, pornire).
+  - Modelul implicit din FLoRa (`LoRaLogNormalShadowing`, 127,41 dB la 40 m, σ 3,57) e exclus: pe 5 × 5 km ar acoperi
+    doar ED-urile la sub ~0,5 km de GW.
+  - Perechea cu 2 GW din articol e greu de împăcat cu orice model FLoRa: fără ADR 2 GW = 1 GW, deci GW-urile n-au
+    recepții independente; cu ADR însă +29 față de +10 pp.
+  - FLoRa 0.8 are același zgomot pe tabela de sensibilitate, dar ascultarea GW-ului vine din parametrul GW-ului (INET 3),
+    de unde SNR = RSSI + 126,5 dB constant (AFLoRa original): un ADR mai blând, fără ED scoase din acoperire. Nici el
+    nu trece de limita de mai sus.
+
+## 2026-10-16 (seara) — `diag` cu 1000 de ED: ce ia locul comenzii, costul D5, ED-ul FLoRa decodează orice SF, repetabilitatea
+
+Etapa completă `ETAPA=diag`, rulată de utilizator: 6 rulări, 41 min 19 s. Cele de 1000 de ED au durat ~35 min
+fiecare; estimarea mea fusese ~25 min pentru toată etapa. Toate treptele se închid, fără `ATENTIE`. Totul e trecut în
+`DIFERENTE_DE_MODEL_DOWNLINK.md` (D5, D6, D9 și ghidul de citire).
+
+- **Ce ia locul comenzii (D9), măsurat:**
+  - 96–97 % din preluări sunt semnale pe alt SF. 67–74 % sunt mai slabe decât comanda, 11–34 % sub sensibilitatea
+    ED-ului. Doar 1–2 % ar avea un sens fizic: același SF, cu cel puțin 6 dB mai puternic;
+  - regula de captură oprește o parte: pe alt SF iau receptorul 65–79 % din semnale, pe același SF 17–19 %;
+  - λ măsurat = ritmul cadrelor din rețea (cu 0–11 % mai mic);
+  - 1 − e^(−λT) cu T mediu e o limită de sus: 30,6 / 34,2 % prezis față de 28,7 / 31,4 % măsurat la 500 de ED;
+    57,6 / 64,6 % față de 51,8 / 58,2 % la 1000. Pierderea e concavă în T, iar comenzile durează de la ~0,05 s la
+    ~1,5 s. La 100 de ED se potrivește exact.
+- **Corectură la D6, din cod, după ce contoarele au arătat semnale pe alt SF trimise la MAC:**
+  - în FLoRa 1.x, ED-ul nu verifică niciodată SF-ul sau canalul. `LoRaMedium::addTransmission`
+    (`LoRaPhy/LoRaMedium.cc:108,114`) construiește ascultarea fiecărui radio din canalul și SF-ul emisiei. INET o
+    întoarce neschimbată (`RadioMedium.cc:320-323`), iar FLoRa nu emite niciodată `listeningChangedSignal`;
+  - deci comparația din `LoRaReceiver::computeIsReceptionPossible` (`:87`) iese mereu egală. ED-ul decodează orice
+    cadru peste sensibilitate, pe orice SF și canal, și îl trimite la MAC, care îl șterge dacă nu e pentru el;
+  - la fel în FLoRa 1.3.2. AFLoRa original (INET 3.6) ia ascultarea din MAC-ul ED-ului (`LoRaReceiver.cc:248`),
+    deci acolo intrusul pe alt SF e aruncat la sfârșit. Preluarea de la început e aceeași;
+  - în raport scria greșit că „SF-ul, canalul și sensibilitatea se verifică abia la sfârșit”. Corectat;
+  - încă un detaliu al regulii de captură: un semnal suprapus care se termină în primele 2 simboluri ale celui nou
+    nu contează (`csBegin`, `LoRaReceiver.cc:237-238`).
+- **D5, măsurat:**
+  - uplink-urile începute cât GW-ul emite sunt exact fracția de timp în care emite (0,84–5,16 % față de 0,82–5,34 %);
+  - pierderea totală e 1,25–1,35 × acea fracție, nu 2 × cum estimasem: comenzile, mai ales SF12, sunt mai lungi
+    decât majoritatea uplink-urilor. Estimarea din analizor e înlocuită cu verificarea „începute ≈ fracția de timp”;
+  - pierdute peste sensibilitate: 0,67 / 1,31 % din pachete la 500 de ED, 2,69 / 5,98 % la 1000 (Hata / Oulu);
+  - costul estimat asupra livrării: −0,62 / −1,20 pp la 500 de ED, −2,17 / −4,74 pp la 1000. Fără D5, câștigul ADR
+    din validare (+0,78 / −0,28 și −0,10 / −2,69 pp) ar fi fost ~+1,4 / +0,9 și ~+2 pp. D5 explică tot câștigul
+    negativ de la Oulu cu 1000 de ED;
+  - uplink-uri care cuprind o emisie întreagă și sunt totuși decise: 57–366, din care reușite 45–309.
+- **Repetabilitatea:**
+  - diagnosticul e identic cu validarea la 100 de ED (6164 de scalari);
+  - la 500 de ED diferă doar contoarele receptorului GW: în validare apar 1–2 decizii în plus, nereușite;
+  - la 1000 de ED rulările se despart. Exact acolo apar decizii prin adresa unui temporizator șters: 6 și 17 la
+    diagnostic, 3 reușite;
+  - e cel mai bun candidat pentru nerepetabilitatea FLoRa, nedemonstrat încă. Testul ar fi două rulări cu aceeași
+    bibliotecă, care diferă doar prin lungimea căii de ieșire.
+- **Analizorul:** pierderea prezisă e marcată ca limită de sus; D5 arată „începute ≈ fracția de timp” și pierderea
+  față de pachetele trimise.
+
+## 2026-10-16 (după-amiaza) — contoare pentru ce ia locul comenzii (D9) și pentru GW-ul cât emite (D5); `diag` cu 1000 de ED
+
+Cerut de utilizator după întrebarea „putem explica concret și corect de ce lipsesc pachete?”. Răspunsul de atunci:
+comenzile pierdute sunt explicate prin mecanism și numărate la 100 și 500 de ED. Rămâneau deduse sau nemăsurate trei
+lucruri: ce fel de semnal ia receptorul, pierderea de uplink-uri cât GW-ul emite și cifrele la 1000 de ED.
+
+- **Contoare noi în `omnet/flora_diag`** (tot numai măsoară; codul FLoRa / AFLoRa rămâne neatins):
+  - radioul ED-ului: fiecare semnal care începe cât o comandă e recepția curentă. Se numără dacă e refuzat de regula
+    de captură sau ia receptorul, pe clase (același SF, alt SF, alt canal). Pentru cele care îl iau: sub sau peste
+    sensibilitatea ED-ului, puterea față de comandă și ce se întâmplă la sfârșitul lor. Plus timpul în care
+    comenzile au fost recepția curentă, ca λ să fie măsurat, nu estimat;
+  - radioul GW-ului (D5): uplink-urile începute sau terminate cât GW-ul emite, cele care cuprind o emisie întreagă
+    și comenzile predate radioului cât emitea deja.
+- **D5, citit exact în cod** (la fel în FLoRa 1.3.2, AFLoRa original și fork-ul nostru):
+  - FLoRa verifică emisia GW-ului doar la începutul uplink-ului (`LoRaGWRadio.cc:181`) și la sfârșitul lui
+    (`:254`). Un uplink care cuprinde o emisie întreagă e decis ca și cum GW-ul n-ar fi emis;
+  - ns-3 întrerupe la începutul emisiei toate recepțiile în curs (`simple-gateway-lora-phy.cc:63-90`) și le numără;
+  - la un sfârșit ignorat, FLoRa șterge temporizatorul, dar adresa lui rămâne în `concurrentReceptions` și în
+    `receptionTimer`. Un temporizator de mai târziu cu aceeași adresă e decis ca și cum ar fi fost încercat. Numărat
+    separat (`diag_gw_stale`). Dacă iese nenul, e un candidat pentru nerepetabilitatea rulărilor FLoRa cu downlink.
+- **Etapa `diag`:** N = 100, 500 și 1000, deci 6 rulări, ~25 min. Rulatorul are acum `NS=` (de ex. `NS=100`, proba de
+  ~15 s) și verifică și `LoRaGWRadio.cc` față de bibliotecă.
+- **Analizorul** `lora_analysis downlink_diag` are două secțiuni noi, D9 și D5, fiecare cu verificări de închidere.
+  Testat pe scalari fabricați; pe rulările vechi spune că lipsesc scalarii noi.
+- **Documentația:** `DIFERENTE_DE_MODEL_DOWNLINK.md` (D5 rescris, D9 „Instrumentarea”, „Ce măsurăm”) și
+  `omnet/flora_diag/README.txt`.
+- **Proba** (`ETAPA=diag NS=100`, rulată de utilizator, 12,8 s): curată.
+  - Toate treptele se închid. Uplink-urile ajunse la GW sunt exact cele trimise de ED (8259 și 8254).
+  - Comenzile dau aceleași cifre ca diagnosticul de dimineață (Hata 85 emise / 81 primite, Oulu 102 / 98), deci
+    contoarele noi n-au schimbat rularea.
+  - D9: toate cele 7 preluări sunt de semnale pe alt SF, 3 din 7 cu peste 10 dB sub comandă. Pierderea prezisă
+    1 − e^(−λT) cu λ măsurat dă 3,6 și 4,0 %, iar măsurat e 3,6 și 3,9 %.
+  - D5: GW-ul emite 0,09–0,11 % din timp și pierde 8–15 uplink-uri (0,10–0,18 %). 1–3 uplink-uri cuprind o emisie
+    întreagă și sunt totuși decise. Nicio decizie prin adresa unui temporizator șters.
+  - Rulatorul afișa la final comanda de analiză `agricol --etapa diag`, pe care `agricol` nu o accepta. Acum afișează
+    `downlink_diag`, iar `agricol --etapa diag` trece și el la `downlink_diag`.
+- **De rulat de utilizator:** etapa completă, `ETAPA=diag`.
+
+## 2026-10-16 — scenariul agricol, validarea; în FLoRa, la 500–1000 de ED, comenzile ADR emise se pierd fără urmă
+
+Validarea a rulat de utilizator: 60 de rulări, 1 h 25 min. Înainte ei, proba a trecut toate verificările.
+
+- **Fără ADR, scenariul e reprodus.** Corectat pe câmp:
+  - rural cu 1 GW: 58,6 → 51,8 % pentru N = 100 … 1000, față de 59 → 53 % în articol. Diferențele sunt de −0,4 … −1,8 pp, iar panta pe N e aceeași, deci traficul și coliziunile sunt la nivelul articolului;
+  - rural cu 2 GW alăturate: diferențe de −0,8 … +1,2 pp;
+  - ideal (Oulu σ 0): cu 2–8 pp sub articol. Articolul are un salt între 500 și 600 de ED pe care noi nu-l avem.
+- **ADR standard (ADR-TTN): câștigul e ~0**, între −2,7 și +1,1 pp. Articolul are +10 pp la 1 GW, +29 la 2 GW și
+  +10 … +17 în cazul ideal. Ce explicăm:
+  - ~45 % din ED nu ajung la GW cu SF / TP inițiale. Serverul nu le aude, iar revenirea din ED (64 + 32 de uplink-uri)
+    ar dura ~1,1 zile. Nicio comandă nu ajunge vreodată la un ED neacoperit (0 din toate);
+  - la ED-urile acoperite, marja de 15 dB face ca ADR-TTN să urce TP-ul (din ~8 în ~10–11 dBm), nu să scadă SF-ul.
+    Energia pe ED crește cu 2–3 J la 1000 de ED, iar livrarea rămâne aceeași;
+  - ADR-ul articolului e cel din FLoRa original, iar condițiile de pornire ale rulărilor lui cu ADR nu se cunosc.
+  - Energia: la noi 10 → 11,7 J pe ED fără ADR, în articol 6,5 → 16,5 J. Ferestrele RX de câte 1 s dau ~5,5 J pe zi.
+  - Coliziunile la GW sunt de ~2 ori cele din articol fără ADR, dar mult sub ale lui cu 2 GW și ADR (28 de mii față
+    de 66 de mii la 1000 de ED).
+- **Comenzile ADR la 1000 de ED** (răspunde la întrebarea despre downlink):
+
+  | Brațul (N = 1000) | Generate | Aruncate de ciclul GW | Emise | Primite de ED | Primite / emise | Coliziuni la ED |
+  |---|---|---|---|---|---|---|
+  | Oulu σ 0, 1 GW | 4310 | 1417 | 2893 | 1144 | 0,40 | 129 |
+  | Hata, 1 GW | 2233 | 394 | 1839 | 845 | 0,46 | 83 |
+  | Hata, 2 GW alăturate | 2189 | 212 | 1977 | 959 | 0,49 | 90 |
+
+  - Radioul GW-ului emite toate comenzile (`LoRaTransmissionCreated` = `GW_forwardedDown`). La ED, MAC-ul numără
+    exact comenzile primite (`numReceived`). Diferența nu apare ca nicio coliziune la ED: ED-ul numără coliziunea
+    numai pentru cadre adresate lui, iar aici sunt sub 130. Nici sub sensibilitate nu e: comanda pleacă cu 14 dBm,
+    deci e cel puțin la fel de puternică la ED cât a fost uplink-ul la GW;
+  - pierderea crește cu N. Raportul primite / emise e 0,96 la 100 de ED, ~0,7 la 500 și 0,40–0,49 la 1000;
+  - pe ED, 78–94 % din ED-urile acoperite tot primesc cel puțin o comandă. Pierderile sunt mai ales retrimiteri,
+    pentru că serverul retrimite cât timp ED-ul nu se schimbă;
+  - **apare și în campania finală:** celula densă cu 1000 de ED are primite / emise 0,55–0,85 la brațele ADRopt și
+    0,65 la ADR-TTN. Topologia de verificare cu 500 de ED are 0,31–0,65. Celula cu 100 de ED are 0,96–0,98;
+  - mecanismul nu se vede din contoare. Am exclus pe cod: ferestrele RX se deschid și după repetițiile NbTrans
+    (`LoRaMac.cc`, `nbTransRetx` trece prin automatul de stări). Rămân de verificat:
+    - o recepție pe alt SF sau canal e refuzată fără contor (`LoRaReceiver.cc:87`);
+    - `RECEIVING_1` n-are tranziție la închiderea ferestrei;
+    - radioul INET poate porni o recepție nouă peste una în curs (`receptionTimer` nu se verifică).
+- **Urmează:** un diagnostic scurt, fără cod nou. Jurnalele INFO ale câtorva ED (radio + MAC) într-o rulare de
+  ~5 min cu 500 de ED. Fiecare comandă adresată lor se clasifică: radio neascultând („ignoring”), recepție
+  neîncercată („not attempting”) sau primită. Apoi se decide cum continuăm cu ADRopt pe acest scenariu.
+- **Raportul de divergențe deasupra PHY** (cerința utilizatorului: ce diferă, de ce, la ce să ne așteptăm, ca în
+  articolul 1): `documente/DIFERENTE_DE_MODEL_DOWNLINK.md`.
+  - Nouă diferențe între FLoRa și ns-3 (D1–D9), fiecare cu codul ambelor simulatoare și cu cifrele măsurate:
+    calea comenzii, ciclul GW, momentul comenzii și ferestrele, alegerea GW-ului, GW-ul cât emite, ce prinde un ED în
+    fereastră, SNR-ul pentru ADR, revenirea din ED și pierderea comenzilor emise.
+  - D9 e deschisă. ns-3 nu numără comenzile trimise și pe cele la care renunță; de adăugat.
+  - Handoff §7 punctul 6 și explicatorul de canal §7 dau încă vechea explicație parțială (numai D1 + D2).
+- **Contoare pentru D9** (utilizatorul: „adaugă niște log-uri sau contoare să urmărim ce se întâmplă”):
+  - `omnet/flora_diag`, o copie a `flora_fec128` (src + out), construită în 6 s. Biblioteca de producție rămâne
+    neatinsă;
+  - contoarele urmăresc fiecare comandă adresată unui ED, în radioul ED-ului și în MAC (`omnet/flora_diag/README.txt`);
+  - pe drum, în cod:
+    - `LoRaMac::handleLowerPacket` șterge fără contor cadrele care sosesc în afara `RECEIVING_1` / `RECEIVING_2`;
+    - `LoRaMac::receiveSignal` pune radioul în SLEEP la orice ieșire din starea „recepționez”;
+    - în INET o recepție nouă o poate înlocui pe cea în curs, care se termină ignorată.
+  - Etapa `diag` din `ruleaza_agricol.sh`: 4 rulări, ~5 min. Analiza: `python3 -m lora_analysis downlink_diag`.
+    Rulările trebuie să dea aceleași livrări și contoare ca validarea la 100 și 500 de ED.
+- **Cauza D9, găsită** (rularea `diag` a utilizatorului):
+  - toate comenzile emise ajung la radioul ED-ului, în RX1, cu radioul ascultând, pe canalul și SF-ul corecte.
+    MAC-ul nu pierde niciuna;
+  - pierderea vine din preluarea receptorului. În timpul comenzii sosește uplink-ul altui ED, pe același canal și SF,
+    mai puternic la ED decât comanda cu pragul de captură FLoRa. INET îl încearcă peste recepția în curs
+    (`Radio.cc:411`, TODO-ul lor), iar comanda se termină ignorată, fără contor;
+  - măsurat la 500 de ED: 151 din 161 de pierderi (Hata) și 241 din 255 (Oulu σ 0). Restul sunt coliziuni numărate la
+    început. La 100 de ED: 3–4 din ~100 de comenzi;
+  - ns-3 rămâne pe primul cadru, iar uplink-ul ulterior e interferență, numărată. Niciun simulator nu modelează IQ-ul
+    inversat al comenzilor, care în realitate le protejează de uplink-uri;
+  - opțiunile sunt în `DIFERENTE_DE_MODEL_DOWNLINK.md`, D9: numărare, regula ns-3 sau IQ inversat. Decizia e a
+    utilizatorului;
+  - contoarele numărau de două ori o comandă nereușită: `droppedPacket` face MAC-ul să treacă radioul în SLEEP chiar
+    în `endReception`, deci comanda apărea și ca „întreruptă”. Reparat și recompilat.
+  - Rularea de diagnostic reproduce exact validarea la 100 de ED. La 500 diferă cu câteva procente (nerepetabilitatea
+    FLoRa știută), cu aceleași rate.
+- **Corectură și modelul exact** (în aceeași zi; utilizatorul: „nu vreau să reparăm codul sursă flora, aflora. vreau
+  doar să știm exact modelul și motivul”):
+  - punctul de mai sus („uplink pe același canal și SF, mai puternic”) e incomplet;
+  - `LoRaReceiver::computeIsReceptionAttempted` (`LoRaReceiver.cc:125`) suprascrie decizia INET
+    (`ReceiverBase::computeIsReceptionAttempted`) și păstrează doar regula de captură. Pierde cele două verificări
+    INET: recepție posibilă (canal, bandă, SF, sensibilitate) și nicio recepție în curs;
+  - deci orice semnal care începe cât ED-ul ascultă îi preia receptorul: orice SF, orice canal, chiar sub
+    sensibilitate, cu excepția celor „ciocnite” de regula de captură;
+  - `nonOrthDelta`: +1 dB pe același SF; −8 … −25 dB între SF-uri, deci și un semnal mai slab pe alt SF preia
+    receptorul;
+  - posibilitatea se verifică abia la sfârșit. Comanda înlocuită se termină ignorată, fără contor;
+  - probabilitatea de pierdere ≈ 1 − e^(−λ·T), λ = ritmul uplink-urilor din toată rețeaua, T = durata comenzii. La
+    500 de ED: 0,5/s × 0,6 s → ~25 %, măsurat 26–30 %;
+  - aceeași suprascriere e în FLoRa original 1.3.2 și în AFLoRa original, deci e modelul FLoRa;
+  - ns-3 prinde doar un cadru potrivit și rămâne pe el; celelalte sunt interferență, numărată;
+  - decizia: nu modificăm FLoRa sau AFLoRa, documentăm. `DIFERENTE_DE_MODEL_DOWNLINK.md` (D6, D9 și ghidul de
+    citire) e rescris în consecință.
+
+## 2026-10-16 — scenariul agricol, calibrarea: Hata cu GW-ul în centru, două GW alăturate; corecția de câmp
+
+Calibrarea reluată de utilizator (2026-10-15 23:54, 4 min 32 s), de data asta cu modelele cerute (`pathLoss.typename`).
+O rulare pe braț și pe N; aceeași sămânță dă tuturor brațelor același câmp.
+
+- **FLoRa face exact ce prezice geometria:** pe câmpul tras, livrarea fără ADR e acoperirea câmpului (cadre peste
+  sensibilitatea SF-ului la cel puțin un GW) minus coliziunile: 0,7–1 pp sub ea la 100 de ED, 2,5–5 pp la 500.
+- **Câmpurile ieșite sunt slabe** (~2 abateri standard sub medie), fără vreo corelație între trageri:
+  - la 100 de ED, multe ED pe 2 dBm și puține pe 14 dBm: acoperirea cu Hata e 47,6 %, media e 59,3 %;
+  - la 500 de ED, ED-uri mai departe de GW decât de obicei: 55,1 %;
+  - câmpurile sunt incluse unul în altul: cu aceeași sămânță, primele 100 de ED sunt aceleași la orice N. Așa
+    vor fi și în validare.
+- **Corecția de câmp, în `lora_analysis agricol`** (fără rulări în plus):
+  - livrarea corectată = livrarea + (acoperirea medie a modelului − acoperirea câmpului);
+  - acoperirea câmpului se calculează din pozițiile și SF / TP ale ED-urilor din `.sca`; media, din 100 000 de ED
+    trase la fel ca în generator;
+  - se aplică brațelor fără ADR. Diferențele dintre brațe și câștigul ADR rămân cele măsurate, pe același câmp.
+  - Prima alegere automată (`oulu78` pentru rural) era indusă în eroare de câmpurile slabe.
+
+  | Brațul | N = 100: măsurat → corectat | N = 500: măsurat → corectat | Articolul (100 / 500) |
+  |---|---|---|---|
+  | Hata, 1 GW | 46,9 → 58,6 | 51,5 → 55,7 | rural 59 / 57 |
+  | Hata, 2 GW alăturate | 49,1 → 59,2 | 52,5 → 56,2 | rural, 2 GW: 58 / 57 |
+  | Hata, 2 GW simetrice | 69,2 → 74,2 | 68,0 → 72,4 | – |
+  | Oulu σ 0, 1 GW | 62,9 → 78,0 | 67,9 → 73,7 | ideal 84 / 82 |
+  | Oulu σ 7,8, 1 GW | 65,0 → 70,7 | 64,7 → 66,7 | – |
+
+- **Alegerea pentru validare** (implicitele generatorului):
+  - rural = Hata: abaterea medie față de articol e 0,9 pp;
+  - 2 GW alăturate: abaterea 1,0 pp. Pe același câmp, al doilea GW adaugă +2,3 / +1,0 pp; articolul dă −1 … 0.
+    Cu GW simetrice, câștigul ar fi +22 / +17 pp;
+  - ideal = Oulu σ 0: e cel mai aproape, dar rămâne cu 6–8 pp sub articol. Nedescifrat.
+- **Proba, înaintea validării** (utilizatorul: întâi ceva scurt, ca să verificăm):
+  - etapa `proba`: brațele validării numai cu 100 de ED, adică 6 rulări, sub un minut. Se înregistrează și
+    vectorii SF / TP / NbTrans ai ED-urilor;
+  - `lora_analysis agricol --etapa proba` compară fiecare braț cu ADR cu perechea lui fără ADR, pe același câmp.
+    Verifică: același câmp, ED cunoscute de server (fără noduri fantomă), comenzi trimise și primite, ED scoase
+    din acoperire de comenzi, câștigul ADR. Dă verdictul OK / ATENȚIE;
+  - testat pe copii modificate ale rulărilor de calibrare: a prins ED-urile împinse intenționat sub sensibilitate.
+- **Urmează:** proba (`bash ~/dev/omnet/flora/simulations/ruleaza_agricol.sh ETAPA=proba`), apoi validarea
+  (`ETAPA=validare`, 60 de rulări, estimat ~1–1,5 h).
+
+## 2026-10-15 (noaptea, ultima) — cronometru în toate rulatoarele de simulări
+
+Cerut de utilizator: „să avem în toate scenariile un timer, să știm exact cât a rulat, ca să putem calcula pe
+viitor”.
+
+- **`scripturi/tools/cronometru.sh`.** Fiecare rulator de simulări îl încarcă imediat după linia `set ...`:
+  70 de scripturi ns-3 (`fastrun-*.sh`, `scratch/*/run*.sh`), FLoRa (`omnet/flora/simulations`,
+  `flora_fec128`) și din `scripturi/`.
+  - La ieșire (normală, eroare sau Ctrl-C), scrie durata totală în jurnalul rulatorului.
+  - Adaugă un rând în `rezultate/durate_rulari.tsv`: început, sfârșit, secunde, script, argumente, cod,
+    procese (`JOBS`), gazdă.
+  - Unde rulatorul își cunoaște folderul de rezultate (`CRON_DIR`), adaugă același rând în
+    `<folder>/durate.tsv`.
+  - Rulările `DRY_RUN=1` nu se trec în tabel.
+- **Durata fiecărei simulări**: cele 32 de apeluri GNU parallel au `--joblog`, cu coloana `JobRuntime` în
+  `joblog_<rulator>.tsv`. Lângă rezultate în ns-3 (`RUN_DIR`) și în FLoRa (`OUT`, etapa agricolă); în
+  `rezultate/joblog/` la celelalte.
+- **Pe părți** (`cron_pas`): variantă × scenariu în `flora_straturi` (articolul 1, validarea, ADR) și părțile
+  din `flora_fec128/ruleaza.sh`.
+- **`ruleaza_agricol.sh`** își șterge fișierele temporare prin `cron_la_iesire`, nu cu `trap ... EXIT`
+  (care ar fi înlocuit cronometrul).
+- **Verificat fără simulări:**
+  - toate cele 71 de fișiere trec `bash -n`;
+  - pe scripturi de probă: ieșire normală, eroare sub `set -e`, Ctrl-C (cod 130, simularea se oprește
+    imediat), `trap` existent păstrat, `DRY_RUN` netrecut, `--joblog` adăugat;
+  - o compilare reală (`ruleaza_articol1.sh DOAR_COMPILARE=1`) a ajuns în ambele tabele.
+- **Raportul**: `bash ~/dev/scripturi/tools/cronometru.sh raport [text] [număr]`.
+- **Rulările de dinainte, reconstituite** (`python3 -m lora_analysis durate` → `rezultate/durate_estimate.tsv`
+  și `.txt`, cerut de utilizator).
+  - FLoRa: durata pe simulare, din pornirea scrisă în antetul `.sca` și ora scrierii fișierului.
+  - ns-3: tot durata pe simulare. Jurnalul fiecărei simulări (`logs/<simulare>.log`) se creează când ea
+    pornește, iar rezumatul ei (`summaries/<simulare>.csv`) se scrie la sfârșit. Ora creării se citește
+    cu statx.
+  - Excluse: copiile (o rulare se numără o dată, cu cea mai veche oră de scriere), folderele copiate și
+    rescrierile în masă ale arhivelor (`full_rerun_archive_clean`, `sca_backup`, `pre_rerun_backup`,
+    `flora_2609`, `flora_2809`: 9602 fișiere în total).
+  - Rămân 17 155 de simulări FLoRa și 17 130 ns-3, din 95 de rulări. Celelalte 12 181 de simulări ns-3
+    sunt rulările PHY, fără jurnal pe simulare.
+  - Pe folder FLoRa: intervalul (prima pornire → ultimul sfârșit) nu e timpul de rulare, pentru că
+    rulatoarele FLoRa scriu mai multe rulări în același folder de set. De aceea apar și coloanele „activ”
+    (cât timp a rulat ceva) și „loturi”.
+    - Exemplu `results/saved_dense1k`: 122 h de interval, din care 31 h 52 min active, în 6 loturi.
+  - ns-3: fiecare rulare are folderul ei. Calculat din duratele pe simulare, cu aceleași coloane:
+    - niciuna dintre cele 95 de rulări nu are mai multe loturi, nici cele 22 de peste o oră (ex. baleiajul
+      SNR din iunie, 7 h 05 min);
+    - cel mai mare gol între simulări într-o rulare e de 1 min 58 s;
+    - deci durata rulării e și timpul activ;
+    - ED-urile și timpul simulat vin din rezumate.
+  - Medianele ns-3 pe simulare la 65 000 s simulate: 100 de ED-uri 14 s, 250 de ED-uri 1 min 14 s,
+    500 de ED-uri 4 min 06 s, 1000 de ED-uri 12 min 18 s (p90 26 min 39 s).
+  - Medianele FLoRa pe simulare, la 200 de pachete pe ED la 300 s, cu mai multe simulări în paralel:
+    100 de ED-uri 2 min 21 s, 250 de ED-uri 5 min 25 s, 500 de ED-uri 25 min 40 s, 1000 de ED-uri 1 h 44 min
+    (p90 5 h 06 min).
+
+## 2026-10-15 (noaptea, târziu) — ADR într-un scenariu simplu pe straturile FLoRa: FLoRa 1.x comandă SF-uri pe care ED-urile depărtate nu le mai pot folosi
+
+Cerut de utilizator: un scenariu simplu în care să se vadă ADR acționând. Rulat de Claude, la cererea
+explicită a utilizatorului („rulează acum”), câteva secunde pe variantă.
+
+- **Scenariul** (`scripturi/tools/flora_straturi/adr/adr_simplu.ini`, rulatorul `ruleaza_adr.sh`):
+  - 1 GW și 5 ED-uri, toate pornind de la SF12 / 14 dBm;
+  - pierderea pe drum din articolul 1, fără umbrire (determinist);
+  - 15 B la 200 s (sub 1 %), emisii decalate, deci nicio coliziune;
+  - ADR pe server (`avg`, o decizie la 20 de cadre) și pe ED;
+  - configurațiile Aproape (20–400 m, 12 h) și Departe (1–16 km, 24 h);
+  - cele patru variante ale articolului 1.
+  - Analiza: `python3 -m lora_analysis adr_straturi` → `rezultate/flora/adr_straturi/analiza/`.
+- **ADR acționează în toate variantele.** Prima comandă vine la al 20-lea cadru (minutul 67–69).
+  - Aproape: toate ED-urile trec la SF7 / 2 dBm, cu livrare 100 % peste tot.
+- **Departe: FLoRa 1.x greșește comanda.** FLoRa 1.3.2, stratul AFLoRa și ramura cu corecțiile noastre
+  dau rezultate identice.
+  - Peste 1 km, serverul comandă un SF la care ED-ul ajunge sub sensibilitate. Exemplu, 2 km:
+    SF7 / 2 dBm, RSSI −128,2 dBm față de −124.
+  - ED-ul nu se mai aude până când își crește singur SF-ul (după 96 de cadre fără comandă).
+  - Livrarea: 100 % (1 km), 56 % (2 și 4 km), 78 % (8 km), 19 % (16 km, oscilează SF10 ↔ SF11).
+  - AFLoRa original livrează 100 % la toate distanțele (SF7, SF7, SF8, SF11, SF12).
+- **Cauza.** SNR-ul pe care îl vede serverul, măsurat din marja ADR înregistrată:
+  - în FLoRa 1.x este RSSI − sensibilitatea SF-ului (SF7 RSSI + 124 … SF12 RSSI + 137 dB). Zgomotul de
+    fond al porții e chiar tabelul de sensibilitate (`LoRaAnalogModel::getBackgroundNoisePower`), iar
+    regula ADR mai scade o dată SNR-ul cerut de SF;
+  - în AFLoRa original este RSSI + 126,5 dB la orice SF. Același tabel există și în codul AFLoRa, dar
+    poarta ajunge la valoarea implicită; de ce nu se aplică tabelul nu e încă verificat;
+  - în ns-3, SNR = RSSI + 117 dB (−174 + 10 log10(125 kHz) + NF 6 dB).
+- **De verificat** înainte de orice afirmație ADR-TTN FLoRa față de ns-3: ce SNR folosește ADR-ul din
+  fork-ul vechi (ADR-TTN și ADRopt).
+
+## 2026-10-15 (noaptea) — graficele fără culori: `celula` și `snr` reparate, graficele regenerate
+
+Semnalat de utilizator: graficele din `rezultate/analize/ned_topology` nu au culori. Verificate apoi toate
+cele 1312 grafice din `rezultate/analize/`.
+
+- **Cauza.** `lora_analysis/celula.py` avea culori numai pentru numele de braț din `CMAP`.
+  - Toate celelalte brate ieșeau gri (`#999`) în toate cele cinci figuri: verificarea `ho_*`, pornirea
+    flotei `rw_*` și bratele campaniei finale.
+  - Panourile stăteau pe un singur rând, de până la 36 750 px lățime.
+  - Titlul barelor spunea mereu „Dense 1k (1 GW, 1 km)”.
+- **Reparat în `celula.py`** (tabelele `dense1k_summary.txt` rămân identice):
+  - culori din `PALETTE` pentru celelalte brate, aceeași culoare în toate figurile rulării;
+  - grilă de cel mult 4 coloane;
+  - bare orizontale, cu simulatorul și setul în titlu;
+  - puncte mai vizibile în SF față de distanță.
+- **Găsite tot acum, în `snr.py`: figuri goale.** Nu se mai scriu:
+  - figurile 3 și 4 ale lucrării pe baleiajele fără seriile lor;
+  - figurile pe porți cu o singură poartă;
+  - histograma rafalelor fără cadre pierdute.
+  - Titlul `plr_vs_snr_*` nu mai spune „Paper Fig. 4”.
+- **`tools/ruleaza_analizoarele.sh`.**
+  - La SNR fără codare, `ls | grep -q` sub `pipefail` eticheta uneori baleiajul ADRopt drept `adrttn`.
+    Reparat cu un glob.
+  - Ambele rulatoare primesc acum `NUME=valoare` și `NUMAI_GRAFICE=1`.
+- **Regenerate** (numai analiza):
+  - campania finală (`densa_n500`, `densa_n1000`, `verificare`, `pornire_flota`, `snr_cu_codare`,
+    `snr_fara_codare`);
+  - campania n100 (`densa_n100`, `verificare_n100`, `flota_n100`, `snr_fec128`);
+  - arhiva `ned_topology`, din rulările din iulie și august, copiate numai unde tabelul a ieșit identic:
+    `dense1k_plots_ns3`, `dense1k_plots_ns3_rw`, `holdout_plots_ns3`, `holdout_plots_flora`,
+    `dense1k_plots_flora_rw`, `dense1k_plots`.
+  - `dense1k_plots_flora` rămâne cum era: avea deja culori, iar două brate ale ei au fost reluate după
+    analiză, deci sursa exactă nu mai există.
+- **Rămase**: 47 de grafice vechi pe care analizoarele nu le mai scriu (copii cu numele vechi, figuri
+  goale, figuri pe porți cu o singură poartă), până la acordul utilizatorului.
+  - `campania_finala/4km/fig3_*` e lăsat intenționat în stilul figurii din articol.
+
+## 2026-10-15 (noaptea) — AFLoRa original reproduce ns-3 pe articolul 1: diferența FLoRa–ns-3 vine din modelul de captură introdus în FLoRa 1.0
+
+Rulat de utilizator: AFLoRa original (FLoRa 0.8, INET 3.6.8, OMNeT++ 5.6.2) pe BASE, COLLISION și CAPTURE.
+
+- **Prima pornire a căzut** la construirea rețelei.
+  - Linia `**.LoRaMedium.pathLossType = ${pathLossType=LoRaLogNormalShadowing}` din ini-urile articolului
+    ajunge fără ghilimele.
+  - În INET 4 parametrul nu există, așa că linia nu are efect. În INET 3 există, iar valoarea era citită ca
+    nume de parametru.
+  - Repararea: `articol1/retea_inet3.ini` setează acum valoarea cu ghilimele, înaintea ini-ului articolului.
+- **Rezultatul** (`rezultate/analize/flora_straturi/articol1/comparatie/`):
+
+  | Scenariul | AFLoRa original față de ns-3 | Familia FLoRa 1.x față de ns-3 |
+  |---|---|---|
+  | BASE | 0 / 2028 | 0 / 2028 |
+  | COLLISION | 0 / 14 (DER și rezultate) | 5 / 14 |
+  | CAPTURE | 0 / 294 (DER și rezultate) | 18 / 294 |
+
+  Familia FLoRa 1.x înseamnă fork-ul vechi, FLoRa 1.3.2, portarea AFLoRa și varianta cu corecțiile noastre;
+  toate patru sunt identice între ele.
+- **Cauza:**
+  - AFLoRa n-a atins receptorul, deci are modelul din FLoRa 0.8: prag fix de 6 dB, coliziuni doar pe același
+    SF.
+  - FLoRa a trecut la modelul neortogonal (`nonOrthDelta`, 1 dB pe același SF) în 1.0.0: commit `a401d30`,
+    2019-04-28, „Change colision model into nonorthogonal”.
+
+  Asta confirmă explicația articolului 1, dar și o completează: pe aceste scenarii, cu modelul de dinainte de
+  1.0, FLoRa dădea exact ce dă ns-3. Scris și în `AFLORA.md` de pe ramură (commit `ea95cad`, urcat pe
+  GitHub).
+- **Analizorul atribuia greșit pachetele pe ED la AFLoRa original.** Serverul lui nu scrie scalarii
+  `numReceivedFromNode`, iar cele două ED-uri emit în aceleași momente, deci potrivirea după momentul emisiei
+  nu le deosebea.
+  - Acum fiecare vector al serverului merge, unu la unu, la ED-ul al cărui RSSI prezis se potrivește cu RSSI-ul
+    măsurat (`ns_received_by_rssi` în `lora_analysis/phy/flora/loaders/common.py`).
+  - Exporturile articolului dau aceleași `detailed.csv`.
+
+## 2026-10-15 (seara) — articolul 1 pe straturi: rezultatele FLoRa nu depind de versiune, de AFLoRa sau de corecțiile noastre
+
+Rulat de utilizator: BASE, COLLISION și CAPTURE pe trei variante, cu ini-urile articolului. Variantele:
+FLoRa 1.3.2, FLoRa 1.3.2 + AFLoRa și FLoRa 1.3.2 + AFLoRa + corecțiile noastre. Analiza și comparația
+le-am rulat eu (`analizeaza_articol1.sh`; ieșirea în `rezultate/analize/flora_straturi/articol1/comparatie/`).
+
+- **Rezultatul:** toate trei variantele dau, celulă cu celulă, exact rezultatele FLoRa din articol (fork-ul
+  vechi, rulările din 2026-07-20):
+
+  | Scenariul | Celule diferite între variante și față de articol | Față de ns-3 |
+  |---|---|---|
+  | BASE | 0 / 2028 | 0 / 2028 |
+  | COLLISION | 0 / 14 | 5 / 14 |
+  | CAPTURE | 0 / 294 | 18 / 294 |
+
+  Diferențele față de ns-3 sunt aceleași ca în articol.
+- **Presetele au avut efect.** Parametrii din `.sca` o confirmă: formula AFLoRa, ciclul de lucru, RX1 de 0,2 s
+  și cadrul real. Energia pe ED la SF12 cu 9 pachete e 2,43 / 1,84 / 2,48 J.
+- **Codul compilat e cel corect** (verificat la întrebarea utilizatorului):
+  - runner-ul a recompilat complet fiecare worktree imediat înainte de rulare (toate cele 29 de `.cc`);
+  - bibliotecile conțin exact parametrii stratului lor: `baza` nimic din AFLoRa, `aflora` parametrii AFLoRa
+    fără ai noștri, `strat` pe toți;
+  - primul cadru BASE (100 m, SF12) ajunge la server după 1,427 / 1,329 / 1,820 s, adică timpul în aer al
+    fiecărei variante plus aceleași 10 ms de rețea.
+
+  Runner-ul compilează acum și AFLoRa original la fiecare pornire și are modul `DOAR_COMPILARE=1`. Figura BASE
+  a comparației arată DER-ul fiecărei surse (`base_der.png`) în loc de diferențe, care ieșeau albe.
+- **Timpul în aer al unui cadru SF12 diferă între variante:**
+
+  | Varianta | Formula, lungimea | Timpul în aer |
+  |---|---|---|
+  | FLoRa 1.3.2 | formula FLoRa, 20 B | 1,417 s |
+  | FLoRa 1.3.2 + AFLoRa | Semtech cu LDRO, 20 B | 1,319 s |
+  | + corecțiile noastre | Semtech, cadru de 32 B | 1,810 s |
+  | fork-ul vechi (articolul) | formula FLoRa, 32 B | 1,745 s |
+- **De ce nu schimbă nimic:**
+  - În BASE decide doar puterea primită față de sensibilitate.
+  - În COLLISION și CAPTURE ambele ED-uri pornesc în același moment, deci se suprapun oricât ar dura
+    cadrul. Decide atunci diferența de putere față de pragurile de captură FLoRa.
+  - Nu există downlink-uri, iar 377,8 s între pachete depășesc orice pauză de ciclu de lucru.
+
+  Diferențele FLoRa–ns-3 din articol vin deci numai din modelul de captură (~1 dB în FLoRa, 6 dB în ns-3),
+  nu din versiunea FLoRa. Straturile vor conta în scenariile dense și cu ADR.
+- **AFLoRa original a căzut la toate rulările**, la construirea rețelei. Mesajul nu s-a păstrat:
+  - `opp_runall` pornește redirectarea ieșirii, iar ini-ul articolului o trimite în `logs/` din folderul lui.
+    Rulările de azi au creat acolo `omnet/flora/simulations/examples/logs/` și au scris una peste alta.
+  - Folderul nu exista înainte și l-am șters.
+  - Acum fiecare rulare își scrie ieșirea în folderul ei (`cmdenv-output-file`), iar runner-ul afișează
+    prima eroare.
+  - Verificările statice (parametrii citiți de cod, atribuirile din NED, energia) nu găsesc cauza.
+- **O celulă BASE lipsea la FLoRa 1.3.2:** două fișiere JSON trunchiate, lăsate de o primă pornire
+  întreruptă a analizei. La reluare au fost sărite, pentru că nu erau goale.
+  - Exportul scrie acum temporar și mută fișierul la loc doar dacă reușește; un fișier existent contează ca
+    gata doar dacă e întreg.
+  - Am refăcut exportul și analiza: 2028 de celule.
+
+## 2026-10-15 — FLoRa pe straturi (1.3.2, AFLoRa, corecțiile noastre) și articolul 1 pe fiecare strat
+
+Cerința: „ultima versiune de FLoRa + AFLoRa și abia apoi corecțiile noastre”, ca ramură proprie pe GitHub-ul
+nostru. Apoi BASE, COLLISION și CAPTURE, cu setările din articolul 1, pe patru variante:
+- FLoRa 1.3.2;
+- AFLoRa;
+- FLoRa 1.3.2 + AFLoRa;
+- FLoRa 1.3.2 + AFLoRa + corecțiile noastre.
+
+Nu s-a rulat nicio simulare.
+
+- **Ramura** `flora-1.3.2-straturi` din `andreicezar/lorawan-adr-omnetpp-flora-fork`:
+  - copia de lucru `omnet/flora132`; INET 4.6.0 în `omnet/inet4.6`; OMNeT++ 6.2;
+  - straturile:
+    1. FLoRa 1.3.2 (`454633f`);
+    2. AFLoRa v0.9, portat mecanism cu mecanism: 9 commit-uri până la `61bf7f9` (`AFLORA.md`, presetul
+       `simulations/aflora.ini`);
+    3. corecțiile noastre active în scenariile PHY: 4 commit-uri, `783e3ea`..`ccd8ff0` (`OURS.md`,
+       presetul `simulations/ours.ini`):
+       - `PL_d0_db` ca parametru, folosit și de `computeRange`;
+       - fadingul Rayleigh și modul cu SNR fix;
+       - timpul în aer din cadrul real (`airtimePayload = "frame"`: antetul CsmaCaMac de 17 B plus sarcina);
+       - vectorii `trace_*`.
+  - Fiecare mecanism are un parametru cu valoarea implicită a stratului de dedesubt. Compilat fără
+    avertismente, nesimulat.
+  - Rămân de portat: ADRopt, FEC, NbTrans, mai multe canale, ADR-TTN ca metodă separată, regula de putere și
+    ciclul de lucru calculat din timpul real în aer.
+- **Validarea straturilor:** `scripturi/tools/flora_straturi/valideaza_straturi.sh` și `compara_straturi.py`.
+  FLoRa 1.3.2 față de ramură cu valorile implicite trebuie să dea scalari identici. Implicit e acum o singură
+  repetare: exemplele FLoRa sunt stocastice, dar identitatea se vede pe o singură sămânță.
+- **Articolul 1 pe straturi:** `ruleaza_articol1.sh`, `analizeaza_articol1.sh` și comanda nouă
+  `python3 -m lora_analysis phy_straturi`.
+  - Fiecare rulare include neschimbat ini-ul scenariului din articol
+    (`omnet/flora/simulations/examples/omnetpp-scenario-{base,collision,capture}.ini`, cele indicate de
+    `scenarios/phy_prevalidation`). Deasupra pune doar ce ține de variantă: ieșirea în folderul rulării
+    (ini-ul articolului scrie în `../results`, peste rezultatele lui), modul express, `d0`, fișierele
+    XML, vectorii, presetele. OMNeT++ ia prima intrare potrivită.
+  - Scenariile sunt deterministe, deci o rulare pe configurație: 2336 pe variantă.
+  - FLoRa 1.3.2 și AFLoRa au 127,41 dB scriși în cod. Cu d0 = 1468,503548 m dau exact pierderea pe drum din
+    articol: 103,139 dB la 100 m, γ = 2,08. Diferența maximă în grilă e 3·10⁻⁹ dB, iar cea mai mică marjă
+    față de un prag e 0,0004 dB.
+  - AFLoRa original (FLoRa 0.8, API-ul INET 3), instalat cu acordul utilizatorului:
+    - OMNeT++ 5.6.2 în `~/tools/omnetpp-5.6.2`, fără Qtenv și OSG;
+    - INET 3.6.8 în `omnet/inet3.6`;
+    - AFLoRa copiat în `omnet/aflora_original` și compilat ca `libflora.so`;
+    - arhivele și sumele SHA256 în `omnet/_descarcare_aflora/`.
+
+    Toate se compilează (14, 14 și 6 avertismente, niciunul pe căile folosite). Ini-ul lui
+    (`articol1/retea_inet3.ini`) e verificat doar pe NED-uri, nu și rulat.
+  - Ieșirile: `rezultate/flora/articol1_straturi/` și `rezultate/analize/flora_straturi/articol1/`.
+- **Analizorul PHY FLoRa** (`lora_analysis/phy/flora/loaders`) citește acum și:
+  - numele de vectori din FLoRa 1.3 (cu adresa MAC);
+  - vectorii AFLoRa: SF/TP din MAC și recepțiile pe ED din vectorii serverului, când lipsesc scalarii
+    `numReceivedFromNode`.
+
+  Pe exporturile articolului 1 dă aceleași `detailed.csv` (verificat pe toate trei scenariile).
+
+## 2026-10-15 — scenariul agricol (Yascaribay et al. 2022) pregătit în FLoRa: întâi calibrare, apoi validare
+
+Cerința: un scenariu folosit în practică și luat dintr-un articol, cu cel mult 1000 de ED și puține GW
+(agricultură, industrie, piscicultură), rulat întâi cu ADR standard, apoi cu ADRopt. Ales: Yascaribay, Huerta,
+Silva, Clotet, *Performance Evaluation of Communication Systems Used for Internet of Things in Agriculture*,
+Agriculture 12(6):786, 2022 (PDF în `articol_3`). Nu s-a rulat nicio simulare.
+
+- **Scenariul din articol** (FLoRa):
+  - zona rurală de coastă a Ecuadorului (Manabí): 5 × 5 km, ED distribuite omogen, 100–3000 de ED (pas 100), 1 sau 2 GW;
+  - pachete de 10 B, un canal, fără ciclu de funcționare (banda 902–928 MHz);
+  - o zi simulată, 5 repetiții; ADR pornit (în ED și în server) sau oprit;
+  - propagare „ideală” și „moderată (rurală)”;
+  - rezultate: livrarea (Fig. 10–12), energia pe ED (Fig. 13), coliziunile la GW (Fig. 14).
+- **Ce nu spune articolul:** valorile propagării, traficul, SF / TP inițiale, pozițiile GW.
+  - Le-am dedus dintr-un calcul de acoperire fără coliziuni: SF inițial 7–12 și TP {2, 5, 8, 11, 14} dBm, aleatoare,
+    ca în exemplele FLoRa.
+  - Rezultatul e comparat cu livrarea fără ADR la 100 de ED:
+
+  | Ipoteza | Acoperirea (%) | Articolul |
+  |---|---|---|
+  | 1 GW în centru, `LoRaHataOkumura` (implicit: 127,5 + 35,2·log10 d[km] dB) | 58–61 | rural, 1 GW: 59 |
+  | 1 GW în centru, `LoRaPathLossOulu` cu σ = 0 | 79 | ideal, 1 GW: 84–85 |
+  | 1 GW în centru, Oulu cu σ = 7,8 dB | 72 | – |
+  | 2 GW alăturate (la 50 m) în centru, Hata | 59–61 (= 1 GW) | rural, 2 GW: 58 (= 1 GW) |
+  | 2 GW simetrice, (1250, 2500) și (3750, 2500) m, Hata | 75 | – |
+  | 1 GW la (544, 544) m, ca în exemplele FLoRa | Hata 24–31, Oulu σ0 52–56 | – |
+
+  - Concluzia: cazul rural = Hata cu GW-ul în centru. Pentru ideal, cel mai aproape e Oulu σ0, dar rămâne la
+    5–6 pp sub articol.
+  - Cele două GW sunt probabil alăturate. Fără ADR, al doilea GW nu adaugă nimic, cum spune articolul, iar
+    coliziunile din Fig. 14 se dublează.
+  - Fig. 9 arată 100 de ED pe o grilă 10 × 10 cu pasul de 500 m. Folosim distribuția uniformă: acoperirea
+    diferă cu cel mult 2 pp.
+- **Fișierele noi:**
+  - `scripturi/ned_topology/gen_agricol_inis.py` scrie `omnet/flora/simulations/examples/agricol_<etapa>_<braț>.ini`
+    și `agricol_<etapa>.lista`. Brațul e `<propagare>_<GW>_<ADR>`; opțiunile `--rural`, `--ideal`, `--gw2` aleg
+    validarea.
+  - `omnet/flora/simulations/ruleaza_agricol.sh`, în stilul casei: GNU parallel, `REIA=1`, `DRY_RUN=1`,
+    `GEN_ARGS`. Folosește biblioteca din `flora_fec128/src` și scrie în `rezultate/flora/agricol/<etapa>/`.
+  - `scripturi/lora_analysis/agricol.py` (`python3 -m lora_analysis agricol --etapa calibrare|validare`).
+    - Calibrarea: tabelul cu alegerea propagării și a GW, plus comanda validării.
+    - Validarea: comparația cu figurile articolului (`livrare.png`, `energie.png`, `coliziuni.png`), cu
+      `agricol_<etapa>.csv`, în `rezultate/analize/agricol/<etapa>/`.
+    - Punctele articolului sunt citite de pe figuri (±1 pp la livrare).
+    - Testat numai pe `.sca` sintetice: copii ale unei rulări n100, în scratchpad.
+- **Etapele** (o rulare pe braț și N):
+  - calibrare: fără ADR, N = 100 și 500. Brațele: `hata`, `oulu0`, `oulu78` cu 1 GW; `hata` cu `gw2a` și
+    `gw2s`. În total 10 rulări, estimat ~10 min;
+  - validare: N = 100 … 1000. Rural cu 1 și cu 2 GW, ideal cu 1 GW, fiecare fără ADR și cu ADR standard.
+    În total 60 de rulări, estimat ~2,5 h (o rulare cu 1000 de ED: ~36 min cu 6 procese în paralel).
+- **De ce o singură rulare** (decizia utilizatorului, 2026-10-15):
+  - rularea e deterministă pentru sămânța ei; o repetiție schimbă câmpul: pozițiile ED, SF / TP inițiale,
+    momentele de trimitere;
+  - pe un câmp fixat, cu Hata și fără ADR, livrarea variază doar prin coliziuni (zecimi de pp);
+  - `seed-set = ${repetition}`: toate brațele văd același câmp la același N, deci se compară pe același câmp;
+  - limita: articolul a mediat 5 rulări. Între câmpuri, abaterea standard a livrării fără ADR e ~5 pp la 100
+    de ED, ~2 pp la 500 și ~1,6 pp la 1000 (calcul fără simulator, 300 de câmpuri). Nivelul nostru poate ieși
+    deci alături de articol doar din câmp, mai ales la N mic. `--repetitii` (în `GEN_ARGS`) dă mai multe
+    câmpuri.
+- **Estimarea duratei** vine din jurnalele rulărilor FLoRa existente (celulele cu 100–1000 de ED):
+  - ~2,5 evenimente pe cadru și pe radio;
+  - ~0,55–0,64 milioane de evenimente pe secundă în total pe mașină, cu 6 sau 10 procese;
+  - un ED trimite aici ~86 de cadre pe zi.
+- **Prima calibrare (23:31, 4 min 51 s) n-a folosit modelele cerute — eroarea era în ini-urile mele:**
+  - am ales modelul cu `**.LoRaMedium.pathLossType`, ca în exemplele FLoRa (`n1000-gw1-*.ini`). În FLoRa 1.x
+    pe INET 4, `LoRaMedium.ned` nu mai are parametrul ăsta (îl citește doar `LoRaMediumCache`, nefolosit);
+  - OMNeT++ ignoră fără avertisment o cheie care nu se potrivește cu niciun parametru. Toate cele cinci brațe
+    au rulat deci `LoRaLogNormalShadowing` al fork-ului (103,139 dB la 40 m, γ 2,08); difera numai σ
+    (3,57 / 0 / 7,8). Rezultatul: 48–52 % la 1 GW, oricare ar fi fost „modelul”;
+  - reparat: modelul se alege cu `**.LoRaMedium.pathLoss.typename` (și `pathLoss.sigma`);
+  - `lora_analysis agricol` citește acum modelul din liniile `par` ale fiecărui `.sca` și sare rulările făcute cu
+    alt model decât cere brațul;
+  - restul proiectului nu e atins: ini-urile articolului 1 iterează `${pathLossType=LoRaLogNormalShadowing}`,
+    adică tot modelul implicit, iar celelalte apariții sunt comentate sau sunt în AFLoRa original și INET 3.6,
+    unde cheia există;
+  - calibrarea se reia fără `REIA` (fișierele vechi se suprascriu).
+- **Timpii măsurați în prima calibrare** (costul nu depinde de modelul de propagare: fiecare cadru ajunge la
+  toate radiourile):
+  - o rulare: 13 s la 100 de ED, ~4,3 min la 500;
+  - ~1,9–2,1 evenimente pe cadru și pe radio, ~160–270 de mii de evenimente pe secundă pe proces;
+  - estimarea validării scade la ~1–1,5 h.
+- **ADR standard = ADR-TTN din campanie:**
+  - `adrMethod = "adrttn"`, `adrOptTrueSnr = true`, marja de 15 dB, fereastra de 20 de cadre, NbTrans 1–3, plus
+    revenirea din ED;
+  - articolul a folosit ADR-ul din FLoRa original: max / avg, fereastra de 19 cadre, pași de 3 dB, `round`, SNIR
+    liniar până la 1.3.0 și în dB peste sensibilitate de la 1.3.1;
+  - de aceea, curbele cu ADR se compară numai calitativ. Curbele fără ADR verifică scenariul.
+- **Limita unei zile:**
+  - revenirea din ED urcă SF-ul abia după 64 + 32 de uplink-uri fără downlink. Constantele sunt aceleași în FLoRa
+    original, în AFLoRa și în fork;
+  - la un uplink la ~1000 s, asta înseamnă ~1,1 zile. Un ED care nu ajunge la GW nu se recuperează în ziua
+    simulată;
+  - ADR-TTN pornește după 20 de cadre primite: ~6 h pentru un ED bine conectat;
+  - cu Hata, fără umbrire, ADR poate câștiga numai din coliziuni. Câștigul din articol (+10 pp la 100 de ED, rural,
+    1 GW) nu are de unde veni în acest model. Validarea va măsura cât rămâne.
+- **Abateri asumate:**
+  - purtătoarea de 868 MHz: modelele de propagare din FLoRa nu depind de frecvență;
+  - CR 4/8 și setările inițiale aleatoare din exemplele FLoRa;
+  - fără ciclu de funcționare, ca în articol. Regula UE de 1 % se aplică în etapa ADRopt, printr-o variantă EU868
+    cu ciclul de 1 %.
+- **Urmează:**
+  - calibrarea (o rulează utilizatorul), alegerea propagării, apoi validarea;
+  - apoi brațele ADRopt pe același scenariu (+ limită, + marjă, + prag), varianta EU868 cu 1 % și, eventual, un
+    orizont mai lung de o zi, ca ADR să apuce să conveargă.
+
 ## 2026-10-14 — `~/dev` pe tipuri: `documente/`, `scripturi/`, `rezultate/`
 
 Cerința: „o locație unde avem toate rezultatele, una pentru scripturi și tot așa”. Harta e în `~/dev/README.md`.

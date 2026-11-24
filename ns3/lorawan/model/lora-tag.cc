@@ -11,6 +11,8 @@
 #include "ns3/tag.h"
 #include "ns3/uinteger.h"
 
+#include <limits>
+
 namespace ns3
 {
 namespace lorawan
@@ -37,7 +39,8 @@ LoraTag::LoraTag(uint8_t sf, uint8_t destroyedBy)
       m_destroyedBy(destroyedBy),
       m_receivePower(0),
       m_dataRate(0),
-      m_frequencyHz(0)
+      m_frequencyHz(0),
+      m_maxInterferenceW(std::numeric_limits<double>::quiet_NaN())
 {
 }
 
@@ -49,8 +52,8 @@ uint32_t
 LoraTag::GetSerializedSize() const
 {
     // Each datum about a spreading factor is 1 byte + receivePower (the size of a double) +
-    // frequency (4 bytes)
-    return 3 + sizeof(double) + 4;
+    // frequency (4 bytes) + maxInterferenceW (the size of a double)
+    return 3 + sizeof(double) + 4 + sizeof(double);
 }
 
 void
@@ -61,6 +64,7 @@ LoraTag::Serialize(TagBuffer i) const
     i.WriteDouble(m_receivePower);
     i.WriteU8(m_dataRate);
     i.WriteU32(m_frequencyHz);
+    i.WriteDouble(m_maxInterferenceW);
 }
 
 void
@@ -71,6 +75,7 @@ LoraTag::Deserialize(TagBuffer i)
     m_receivePower = i.ReadDouble();
     m_dataRate = i.ReadU8();
     m_frequencyHz = i.ReadU32();
+    m_maxInterferenceW = i.ReadDouble();
 }
 
 void
@@ -137,6 +142,18 @@ void
 LoraTag::SetDataRate(uint8_t dataRate)
 {
     m_dataRate = dataRate;
+}
+
+void
+LoraTag::SetMaxInterferencePower(double powerW)
+{
+    m_maxInterferenceW = powerW;
+}
+
+double
+LoraTag::GetMaxInterferencePower() const
+{
+    return m_maxInterferenceW;
 }
 
 } // namespace lorawan

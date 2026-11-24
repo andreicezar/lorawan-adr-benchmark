@@ -14,6 +14,7 @@
 # Sim time is extended to 24h (86400s) with 300s packet interval (paper).
 # =============================================================================
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -147,7 +148,8 @@ export NS3_ROOT EXPORT_LD_LIBRARY_PATH=1
 
 echo -e "${BLUE}Starting ${TOTAL} simulations...${NC}"
 
-parallel --colsep ' ' -j "${NUM_JOBS}" run_single_sim :::: "${JOB_LIST}" \
+CRON_DIR=$(realpath -m "$RUN_DIR")   # cronometru: duratele langa rezultate
+parallel --joblog "$(cron_joblog run_parallel_base_adropt)" --colsep ' ' -j "${NUM_JOBS}" run_single_sim :::: "${JOB_LIST}" \
   | tee "${RUN_DIR}/logs/run_status.log" \
   | while IFS='|' read -r STATUS COUNTER TOTALX MODEL SF TP DIST _REST; do
       PERCENT=$((COUNTER * 100 / TOTALX))

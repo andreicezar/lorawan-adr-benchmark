@@ -64,6 +64,15 @@ class SubBand : public SimpleRefCount<SubBand>
     double GetDutyCycle() const;
 
     /**
+     * Change the duty cycle enforced on this SubBand (fraction, (0, 1]). 1 means no off-time:
+     * used for scenarios without a regulatory duty cycle (e.g. 902-928 MHz), where the
+     * application enforces its own minimum interval, as FLoRa's SimpleLoRaApp does.
+     *
+     * @param dutyCycle The new duty cycle, as a fraction.
+     */
+    void SetDutyCycle(double dutyCycle);
+
+    /**
      * Update the next transmission time.
      *
      * This function is used by LogicalLoraChannelHelper, which computes the time

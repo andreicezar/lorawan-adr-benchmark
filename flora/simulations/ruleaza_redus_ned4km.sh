@@ -9,6 +9,7 @@
 #   DRY_RUN=1 ...   numara rularile si iese
 #   REIA=1 ...      numai rularile fara .sca
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 cd "$(dirname "$0")"               # simulations/
 SIM=$PWD
 JOBS=${JOBS:-9}
@@ -56,7 +57,8 @@ export -f run_one
 export OUT NED_PATH FLORA_SRC INET_SRC INI
 # jurnalele se creeaza dinainte: REIA recunoaste dupa ele rularile neterminate
 for r in $runs; do : > "$OUT/logs/run$r.log"; done
-tr ' ' '\n' <<< "$runs" | grep -v '^$' | parallel -j "$JOBS" --no-notice run_one {}
+CRON_DIR=$(realpath -m "$OUT")   # cronometru: duratele langa rezultate
+tr ' ' '\n' <<< "$runs" | grep -v '^$' | parallel --joblog "$(cron_joblog ruleaza_redus_ned4km)" -j "$JOBS" --no-notice run_one {}
 
 cd "$SIM"
 got=$(ls "$OUT"/*.sca 2>/dev/null | wc -l)

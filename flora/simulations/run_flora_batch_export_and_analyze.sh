@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 # ============================================================================
 # Batch pipeline for OMNeT++/FLoRa
@@ -613,7 +614,7 @@ analyze_manifest() {
   }' "$manifest" > "$tmplist"
 
   if command -v parallel >/dev/null 2>&1; then
-    cat "$tmplist" | parallel -j "$jobs" --colsep '\t' \
+    cat "$tmplist" | parallel --joblog "$(cron_joblog run_flora_batch_export_and_analyze_export)" -j "$jobs" --colsep '\t' \
       'analyze_one "{1}" "{2}" "{3}" "'"$flora_analysis_root"'" "'"$analysis_base"'"'
   else
     while IFS=$'\t' read -r jd sc pr; do
@@ -834,7 +835,7 @@ done
 
 start_ts=$(date +%s)
 if command -v parallel >/dev/null 2>&1; then
-  cat "$merged_job_list" | parallel -j "$SIM_JOBS" --silent --lb --colsep '	' 'run_one "{1}" "{2}" "{3}" "{4}" "{5}" "{6}"'
+  cat "$merged_job_list" | parallel --joblog "$(cron_joblog run_flora_batch_export_and_analyze)" -j "$SIM_JOBS" --silent --lb --colsep '	' 'run_one "{1}" "{2}" "{3}" "{4}" "{5}" "{6}"'
 else
   while IFS=$'\t' read -r r ini_full_j log_dir_j total_runs_j label g_ord; do
     run_one "$r" "$ini_full_j" "$log_dir_j" "$total_runs_j" "$label" "$g_ord"

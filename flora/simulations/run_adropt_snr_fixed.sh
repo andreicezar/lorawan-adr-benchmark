@@ -20,6 +20,7 @@
 #     *.png  (12 plots, identical set to ns-3 side)
 # =============================================================================
 set -euo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FLORA_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

@@ -20,6 +20,7 @@
 #include "ns3/pointer.h"
 
 #include <iostream>
+#include <limits>
 
 namespace ns3
 {
@@ -138,6 +139,8 @@ class EndDeviceStatus : public Object
         Address gwAddress; //!< Address of the gateway that received the packet.
         Time receivedTime; //!< Time at which the packet was received by this gateway.
         double rxPower;    //!< Reception power of the packet at this gateway.
+        //! Largest co-channel interference power [W] during the reception (NaN: not measured).
+        double maxInterferenceW = std::numeric_limits<double>::quiet_NaN();
     };
 
     /**
@@ -216,9 +219,9 @@ class EndDeviceStatus : public Object
     /**
      * Get the received packet list.
      *
-     * @return The received packet list.
+     * @return The received packet list (a reference: no copy per call).
      */
-    ReceivedPacketList GetReceivedPacketList() const;
+    const ReceivedPacketList& GetReceivedPacketList() const;
 
     /**
      * Set the spreading factor this device is using in the first receive window.
@@ -287,6 +290,20 @@ class EndDeviceStatus : public Object
      * @param gwAddress The address of the receiver gateway.
      */
     void InsertReceivedPacket(Ptr<const Packet> receivedPacket, const Address& gwAddress);
+
+    /**
+     * Opt-in limits for long simulations (scratch/reale, 2026-10-18), for every ED: keep at most
+     * maxHistory received packets (0 = all, the default) and look for an earlier copy of a received
+     * packet (another GW, an NbTrans repetition) only among the last searchDepth entries (0 = the
+     * whole list, the default). With the defaults nothing changes. Unlimited, every insertion of a
+     * new packet walks the whole list (copying each packet to read its frame counter), so a run costs
+     * O(n^2) in the packets per ED; and with the 16-bit frame counter, after 65,536 uplinks a new
+     * packet would match an old entry and be merged into it.
+     *
+     * @param maxHistory The number of packets kept per ED (0 = all).
+     * @param searchDepth The number of last entries searched for a copy (0 = all).
+     */
+    static void SetHistoryLimits(uint32_t maxHistory, uint32_t searchDepth);
 
     /**
      * Return the last packet that was received from this device.
@@ -363,6 +380,8 @@ class EndDeviceStatus : public Object
     EventId m_receiveWindowEvent; //!< Event storing the next scheduled downlink transmission
 
     ReceivedPacketList m_receivedPacketList; //!< List of received packets
+    static uint32_t s_maxHistory;            //!< Packets kept per ED, 0 = all (SetHistoryLimits)
+    static uint32_t s_searchDepth;           //!< Last entries searched for a copy, 0 = all
 
     /// @note Using this attribute is 'cheating', since we are assuming perfect
     /// synchronization between the info at the device and at the network server

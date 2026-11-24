@@ -30,19 +30,22 @@ def main(argv=None):
             m = flora.REP.match(os.path.basename(sca))
             if m:
                 arms[(d, m.group(1))].append(flora.tx_counts(sca))
-    print("%-38s %-34s %4s %12s %12s %10s %9s" % ("folder", "brat", "rep", "transmisii", "pachete",
-                                                  "tx/pachet", "NbTrans"))
+    print("%-38s %-34s %4s %12s %12s %10s %12s %10s %9s" % ("folder", "brat", "rep", "transmisii", "pachete",
+                                                            "tx/pachet", "la MAC", "tx/la MAC", "NbTrans"))
     bad = 0
     for (d, arm), rows in sorted(arms.items()):
         tx = sum(r[0] for r in rows) / len(rows)
         pk = sum(r[1] for r in rows) / len(rows)
         nb = sum(r[2] for r in rows) / len(rows)
+        mac = sum(r[3] for r in rows) / len(rows)        # nan daca vreo rulare n-are statisticile cozii
         ratio = tx / pk if pk else float("nan")
+        ratio_mac = tx / mac if mac == mac and mac else ratio
         flag = ""
-        if nb > 1.2 and ratio < 1.05:
+        if nb > 1.2 and ratio_mac < 1.05:
             flag = "  <-- NbTrans > 1 dar fara repetitii"
             bad += 1
-        print("%-38s %-34s %4d %12.0f %12.0f %10.3f %9.2f%s" % (d, arm, len(rows), tx, pk, ratio, nb, flag))
+        print("%-38s %-34s %4d %12.0f %12.0f %10.3f %12.0f %10.3f %9.2f%s" % (
+            d, arm, len(rows), tx, pk, ratio, mac, ratio_mac, nb, flag))
     print("brate suspecte: %d" % bad)
     return 1 if bad else 0
 

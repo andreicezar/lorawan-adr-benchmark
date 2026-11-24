@@ -141,6 +141,14 @@ SimpleEndDeviceLoraPhy::StartReceive(Ptr<Packet> packet,
         // - It's on frequency we are listening on
         // - It uses the spreading factor we are configured to look for
         // - Its receive power is above the device sensitivity for that spreading factor
+        // UPGRADE v0.3.7 (PR #221): there is no I/Q polarity check, so in RX1 (uplink channel,
+        // RX1 data rate) the ED can lock onto another ED's uplink that starts in the window. A
+        // lock that lasts past the RX2 opening (long SF11/12 frames) skips RX2: an RX2 downlink
+        // for this ED and its remaining unconfirmed repetitions are then lost
+        // (ClassAEndDeviceLorawanMac). Upstream listens to DOWN polarity only and drops uplinks
+        // here; downlinks for other EDs are still locked onto and discarded by the MAC.
+        // Unmeasured in our runs: the narrow ns-3 counterpart of FLoRa's receiver takeover (D9 in
+        // documente/DIFERENTE_DE_MODEL_DOWNLINK.md).
 
         // Flag to signal whether we can receive the packet or not
         bool canLockOnPacket = true;

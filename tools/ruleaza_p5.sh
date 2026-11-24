@@ -15,6 +15,7 @@
 #
 # Folosire:  bash ~/dev/scripturi/tools/ruleaza_p5.sh 2>&1 | tee -a ~/dev/rezultate/flora/redus/p5.log
 set -uo pipefail
+source /home/andrei/dev/scripturi/tools/cronometru.sh   # durata rularii in ~/dev/rezultate/durate_rulari.tsv
 NS=/home/andrei/dev/ns3/ns-3-dev
 SIM=/home/andrei/dev/omnet/flora/simulations
 FS=/home/andrei/dev/omnet/flora/src

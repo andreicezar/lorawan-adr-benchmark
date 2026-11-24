@@ -37,6 +37,7 @@ set(source_files
     model/lora-utils.cc
     model/adr-component.cc
     model/adr-opt-component.cc
+    model/flora-adr-component.cc
     model/gf256.cc
     model/fec-header.cc
     model/fec-encoder-app.cc
@@ -93,6 +94,7 @@ set(header_files
     model/lora-utils.h
     model/adr-component.h
     model/adr-opt-component.h
+    model/flora-adr-component.h
     model/gf256.h
     model/fec-header.h
     model/fec-encoder-app.h
