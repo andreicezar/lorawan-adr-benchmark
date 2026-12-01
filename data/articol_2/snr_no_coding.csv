@@ -1,0 +1,5 @@
+method,simulator,threshold_snr_db,mean_error_at_snr_ge_0db,runs
+adropt,ns3,6.0,0.010313961904761906,405
+adropt,flora,-11.5,0.0026223326763219956,405
+adrttn,ns3,,0.22113772380952382,405
+adrttn,flora,,0.1739575894344942,405

@@ -1,5 +1,47 @@
 # ADRopt Replication — Change History
 
+## 2026-12-01 — articolul 2: disponibilitatea codului și a datelor
+
+Deciziile utilizatorului:
+- `lorawan-adr-benchmark` devine public, cu DOI de la Zenodo;
+- scripturile noastre sunt sub MIT, iar ns-3 (GPL-2.0) și FLoRa (LGPL-3.0) își păstrează licențele;
+- se publică tabelele-rezumat pe rulări, iar datele brute rămân la cerere;
+- `main` avansează la `restructurare` (fast-forward), cu tagul `v1.0.0` pe `main`.
+
+Fapte constatate:
+- repo-ul e privat (GitHub îl ascunde fără autentificare);
+- `gh` din WSL are tokenul expirat;
+- datele brute citite de articol au circa 4,5 GB de `.sca` FLoRa, plus seturile `_fec128`, și 25 MB de CSV ns-3;
+- IEEE încurajează publicarea codului și a datelor, dar nu impune o formă pentru declarație.
+
+Lucrul făcut:
+- **`scripturi/tools/articol_2/exporta_date.py`** (nou) citește datele exact ca articolul (`date_ue` cu suprapunerile
+  `date_fec128` și `date_plasa`). Scrie în `articol_2/trimitere/date/` 8 CSV-uri (168 KB), un README (fiecare
+  coloană, codurile scenariilor și ale brațelor, figura sau tabelul fiecărui fișier) și SHA256SUMS:
+  - `runs.csv`: 306 rulări, P1/P2/RW/HO, ambele simulatoare, cu sursa fiecăreia;
+  - curbele și pragurile SNR, inclusiv fără codare;
+  - 4 km, blocarea downlink-ului și campania pragului (Fig. 9, ns-3);
+  - acordul PHY (Fig. 1, din articolul 1).
+  Constantele figurilor 1 și 9 se citesc cu `ast` din scripturile lor, fără să le ruleze.
+- **Verificat pe CSV-uri, independent:** Tabelul I (cele 8 diferențe, pragurile la 1 și la 8 GW, erorile fără
+  codare), Fig. 3 (6,8–12,5 pp; 89,6 % față de 98,7 %) și Fig. 9 (k = 40: 522.161 de cadre, 99,1002 %) ies exact ca
+  în articol.
+- **Articolul RO și EN:** un paragraf cu eticheta îngroșată „Code and data availability:” / „Disponibilitatea
+  codului și a datelor:”, între concluzii și mulțumiri. Dă adresa repo-ului, versiunea v1.0.0 și spune că datele
+  brute sunt la cerere. `verifica.py` NOI îl cere.
+  - Cu titlu separat și o frază mai lungă, după F9 ultima referință trecea pe pagina 14.
+  - În forma finală, textul EN se termină pe pagina 13, la 24,6 cm, dar Word numără 14 pagini: cele trei paragrafe
+    goale de după referințe trec pe o pagină 14 goală.
+  - RO rămâne la 14 pagini după F9, ca înainte.
+- **Repo (clona locală, necomis):**
+  - `LICENSE` (MIT) și `CITATION.cff`;
+  - README: date, licențe pe componente, citare;
+  - `docs/SCRIPTS.md` (`tools/articol_2/` și cele două suprapuneri);
+  - `sync_from_dev.sh` copiază și `data/articol_2/` și `date_fec128.py` / `date_plasa.py`.
+  - Sincronizarea a adus și scripturile articolului 3 schimbate între timp; ele devin publice odată cu repo-ul.
+- **Proba** `rezultate/proba_articol_2_20261201b/` (`verifica.py` 0); varianta finală a articolelor în
+  `…_20261201e/` (`verifica.py` 0, Word după F9: EN text pe 13 pagini, RO 14).
+
 ## 2026-11-24 — prezentarea articolului 2: LoRaSim numai ca literatură; sursa pragului de captură al FLoRa
 
 - **Regula utilizatorului:** proiectul are doar ns-3 și FLoRa (AFLoRa ține de FLoRa). Nicăieri nu scriem că am folosit
@@ -37,6 +79,16 @@
   - `verifica.py` pe documentele din proiect: 0 probleme.
   - Cele trei deck-uri sunt valide, cu textul, notele și imaginile identice cu proba.
   - În notele lor, „Bor” nu mai apare, iar „Croce” apare o dată (slide-ul 5, RO și EN).
+- **GitHub, `andreicezar/lorawan-adr-benchmark`** (clona `~/repos/lorawan-adr-benchmark`, ramura `restructurare`;
+  ultima sincronizare era din 2026-10-14). La cererea utilizatorului:
+  - `sync_from_dev.sh`, apoi commit-ul `060a8c5a`, „Sync from ~/dev: the work since 2026-10-14”: 115 fișiere
+    modificate, 366 noi, niciunul șters;
+  - înainte de commit, fișierele au fost scanate: nu conțin e-mailul utilizatorului, chei sau parole;
+  - push, împreună cu cele 2 commituri locale din 14 octombrie; verificat că ramura de pe GitHub e identică cu cea
+    locală.
+  - Prima sincronizare a fost anulată la 20:19 de comanda de anulare, oferită ca bloc rulabil, și a fost refăcută
+    identic.
+  - Generatoarele articolelor, deck-urile, `comisie/` și documentele articolului nu intră în repo.
 
 ## 2026-11-23 — articolul 2: pregătirea prezentării la comisia doctorală
 

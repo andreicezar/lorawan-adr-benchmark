@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this software or its data, please cite it as below."
+type: software
+title: "LoRaWAN ADR benchmark: ADRopt in ns-3 and FLoRa"
+abstract: >-
+  Source code and per-run data of a two-simulator study of the ADRopt adaptive data rate algorithm
+  (Coutaud, Heusse, Tourancheau, IEEE WiMob 2020) and of the corrections proposed for it. Every
+  experiment runs in ns-3 and in OMNeT++/FLoRa; an effect is attributed to the algorithm only when it
+  appears in both. Includes the LoRaWAN sources of both simulators with ADRopt, inter-packet coding and
+  the corrections, the scenarios, the campaign runners, the analysis package, and the per-run results
+  behind the article's figures and tables (data/articol_2).
+authors:
+  - family-names: Puiu
+    given-names: Andrei-Cezar
+    affiliation: Technical University of Cluj-Napoca
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+repository-code: "https://github.com/andreicezar/lorawan-adr-benchmark"
+license:
+  - MIT
+  - GPL-2.0-only
+  - LGPL-3.0-or-later
+version: v1.0.0
+date-released: 2026-12-01
+keywords:
+  - LoRaWAN
+  - adaptive data rate
+  - ADRopt
+  - ns-3
+  - FLoRa
+  - OMNeT++
+  - simulation

@@ -1,0 +1,4 @@
+scenario,configurations,divergent,agreement_pct
+BASE (path loss + sensitivity),2028,0,100.0
+COLLISION (same SF),14,5,64.28571428571429
+CAPTURE (power difference),294,18,93.87755102040816

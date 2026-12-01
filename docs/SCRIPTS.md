@@ -261,6 +261,8 @@ and the analyses for every scenario.
 |---|---|
 | `date_ue.py` | Loads the final-campaign results of both simulators (folders, statistics, steps, verdicts); used by the analyzers and the history. |
 | `date_n100.py` | Points `date_ue.py` at the 100-device campaign folders. |
+| `date_fec128.py` | Overlay used by the article: FLoRa runs with coding taken from the reruns with the corrected FEC decoder (`<set>_fec128`). |
+| `date_plasa.py` | Overlay used by the article: on the verification topology, the ns-3 coded arms without power control from the rerun with the faithful fallback. |
 
 ## Downlink difference (`tools/downlink_starvation/`)
 
@@ -269,3 +271,16 @@ and the analyses for every scenario.
 | `reproduce.sh` | Reproduces the ns-3 / FLoRa downlink difference over every initial SF (18 + 18 configurations), then prints the grid (`python3 -m lora_analysis downlink`). |
 | `reproduce_ue.sh` | The same grid under final conditions. |
 | `README.md` | The mechanism and how to read the grid. |
+
+## Article 2 (`tools/articol_2/`)
+
+The article's documents are built from generators of the working tree that are not in this repository; these
+scripts check them and export the article's data.
+
+| Script | Purpose |
+|---|---|
+| `exporta_date.py` | Exports the per-run data behind every figure and table into `data/articol_2/` (CSV, README, SHA256SUMS), from the raw outputs, with both overlays applied. |
+| `cifre.py` | Prints the article's numbers that do not come straight from `date_ue.py` (steps with sigma, energy, NbTrans, SNR thresholds, 4 km, commands received in FLoRa). |
+| `proba.sh` | Builds every document of the article into a separate folder and checks it, without touching the originals. |
+| `verifica.py` | Checks that the documents hold no superseded value and every new one. |
+| `prezentare.py` | Helper for the English deck's translation table. |

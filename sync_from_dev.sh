@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Refresh this repository from the working tree in ~/dev.
-# Copies source code and scripts only: no results, no build outputs, no generated files.
+# Copies source code and scripts only: no results, no build outputs, no generated files; the one exception is
+# the exported per-run data of article 2 (data/articol_2).
 # Review with `git status` / `git diff --stat` afterwards and commit what you want to keep.
 #
 #   bash sync_from_dev.sh                 # DEV defaults to ~/dev
@@ -25,7 +26,12 @@
 #   flora/fec128/               <- $DEV/omnet/flora_fec128                runner and checks for the fixed build
 #   tools/                      <- $DEV/scripturi/tools                   campaign runners, analyzers, history
 #   tools/ned_topology/         <- $DEV/scripturi/ned_topology            topologies and .ini generators
-#   tools/data/                 <- $DEV/articol_2/{date_ue,date_n100}.py  result loaders shared by the analyzers
+#   tools/data/                 <- $DEV/articol_2/{date_ue,date_n100,date_fec128,date_plasa}.py  result loaders
+#                                                                         shared by the analyzers, with the two
+#                                                                         overlays the article applies
+#   data/articol_2/             <- $DEV/articol_2/trimitere/date          per-run data behind article 2 (CSV,
+#                                                                         README, SHA256SUMS), written by
+#                                                                         tools/articol_2/exporta_date.py
 #   tools/downlink_starvation/  <- $DEV/scripturi/downlink_starvation     reproduction of the downlink difference
 #   docs/                       <- $DEV/documente/ADROPT_{REPLICATION_HANDOFF,HISTORY,CHANGELOG}.md
 set -euo pipefail
@@ -113,8 +119,14 @@ code "$SCR/ned_topology" "$REPO/tools/ned_topology" --exclude='*_plots*/' "${EX_
      --include='*.json' --include='*.csv'
 for f in "${SKIP_TOOLS[@]}"; do rm -f "$REPO/tools/$f"; done
 for f in "${SKIP_TOPO[@]}"; do rm -f "$REPO/tools/ned_topology/$f"; done
-top "$DEV/articol_2" "$REPO/tools/data" 'date_ue.py' 'date_n100.py'
+top "$DEV/articol_2" "$REPO/tools/data" 'date_ue.py' 'date_n100.py' 'date_fec128.py' 'date_plasa.py'
 code "$SCR/downlink_starvation" "$REPO/tools/downlink_starvation"
+
+# ---------------------------------------------------------------- published data of article 2
+# the only results in this repository: the per-run tables behind the article's figures and tables
+mkdir -p "$REPO/data/articol_2"
+rsync -a --delete "${JUNK[@]}" --include='*.csv' --include='README.md' --include='SHA256SUMS' --exclude='*' \
+      "$DEV/articol_2/trimitere/date/" "$REPO/data/articol_2/"
 
 # ---------------------------------------------------------------- project documentation
 top "$DEV/documente" "$REPO/docs" 'ADROPT_REPLICATION_HANDOFF.md' 'ADROPT_HISTORY.md' 'ADROPT_CHANGELOG.md'

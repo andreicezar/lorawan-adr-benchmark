@@ -39,13 +39,17 @@ NOI = {"articol RO": ["3,19", "7,39", "0,00–0,39", "Șapte nu se reproduc", "3
                       "Fiecare dintre propunerile de nivel de rețea de mai sus",       # 2026-10-29: secțiunea II
                       "Un audit al codului, făcut după campanie",                       # 2026-11-22: abaterile
                       "Trei detalii ale implementărilor noastre",                       # din AUDIT_MODIFICARI §5
-                      "Lucrarea originală nu spune cât de des decide ADRopt"],
+                      "Lucrarea originală nu spune cât de des decide ADRopt",
+                      "Disponibilitatea codului și a datelor:",                        # 2026-12-01
+                      "github.com/andreicezar/lorawan-adr-benchmark (versiunea v1.0.0)"],
        "articol EN": ["3.19", "7.39", "0.00–0.39", "Seven do not reproduce", "30–85%", "32-packet coding window",
                       "65,000 s, about 216", "40 differ", "−0.32", "+1.21", "+7.71",
                       "Each network-level proposal above is therefore evaluated",     # 2026-10-29: Section II
                       "A code audit after the campaign found smaller differences",    # 2026-11-22: abaterile
                       "Three details of our implementations depart",                  # din AUDIT_MODIFICARI §5
-                      "The original paper does not state how often ADRopt decides"],
+                      "The original paper does not state how often ADRopt decides",
+                      "Code and data availability:",                                  # 2026-12-01
+                      "github.com/andreicezar/lorawan-adr-benchmark (version v1.0.0)"],
        "raport": ["−3,19", "7,39", "0,00–0,39", "Cinci nu se reproduc", "30–85%", "6.12", "fereastra de codare",
                   "+7,71", "−0,32", "+1,21", "71,86", "cinci exemple proprii",
                   "Lucrarea originală nu spune cât de des decide ADRopt",                 # 2026-11-22

@@ -6,8 +6,9 @@ Every experiment is run in two independently developed simulators, ns-3 and OMNe
 is attributed to the algorithm only when it appears in both.
 
 The repository holds the complete LoRaWAN sources of both simulators, with our ADRopt, inter-packet
-FEC and corrections, plus the scenarios, campaign runners and analyzers. **No simulation results are
-stored here.**
+FEC and corrections, plus the scenarios, campaign runners and analyzers. **Raw simulation results are not
+stored here**; `data/articol_2/` holds the per-run results behind the figures and tables of the article on
+the corrections ([Article data](#article-data)).
 
 ## Layout
 
@@ -29,8 +30,12 @@ flora/
   fec128/            runner and checks of the FEC-window fix (2026-10-12)
 tools/               cross-simulator campaign runners, analysis runners, checks, history builder
   ned_topology/      frozen topologies and the .ini generators
-  data/              result loaders shared by the analyzers (final campaign, 100-device campaign)
+  data/              result loaders shared by the analyzers (final campaign with its two overlays,
+                     100-device campaign)
   downlink_starvation/  reproduction of the ns-3 / FLoRa downlink difference
+  articol_2/         checks of the article's documents and the export of its data (exporta_date.py)
+data/
+  articol_2/         per-run results behind the article's figures and tables (CSV, with a README)
 scenarios/           one README per scenario, across both simulators: what it answers, what we get,
                      setup, the ns-3 and FLoRa scripts, analyzers, measured run time, status
 docs/
@@ -39,7 +44,9 @@ docs/
   ADROPT_CHANGELOG.md             dated changes
   SCRIPTS.md                      what every script does
 VERSIONS.md          upstream versions and what we changed
-sync_from_dev.sh     refreshes this repository from the working tree (code and scripts only)
+LICENSE              MIT, for everything not covered by a third-party license ([License](#license))
+CITATION.cff         how to cite this repository
+sync_from_dev.sh     refreshes this repository from the working tree (code, scripts and the article data)
 ```
 
 ## Versions
@@ -86,6 +93,18 @@ make MODE=release -j"$(nproc)"
 Per scenario (what to run in each simulator, what it produces, how long it takes):
 [scenarios/README.md](scenarios/README.md). Every script, by folder: [docs/SCRIPTS.md](docs/SCRIPTS.md).
 
+## Article data
+
+`data/articol_2/` holds the per-run results behind every figure and table of *Structural Limitations of the
+ADRopt Algorithm and Their Corrections, Tested in Two Independent LoRaWAN Simulators*: one row per run of the
+final campaign in both simulators, plus the SNR sweeps, the 4 km study, the downlink starvation grid, the
+retransmission-threshold campaign and the physical-layer agreement. The data are read exactly as the article
+reads them (`tools/data/date_ue.py`, with the FLoRa runs with the corrected FEC decoder from
+`date_fec128.py` and the ns-3 verification arms with the faithful fallback from `date_plasa.py`) and exported
+by `python3 tools/articol_2/exporta_date.py`, which needs the raw outputs of the working tree. Its README defines
+every column and names the figure or table each file supports, and `SHA256SUMS` checks the files. The raw
+simulator outputs (ns-3 summaries and FLoRa `.sca` files) are available from the authors on request.
+
 ## Paths
 
 The scripts were written for a working tree at `~/dev` and use absolute paths
@@ -100,7 +119,8 @@ The scripts were written for a working tree at `~/dev` and use absolute paths
 | `flora/` | `~/dev/omnet/flora/` (sources from `~/dev/omnet/flora_fec128/src/`) |
 | `flora/fec128/` | `~/dev/omnet/flora_fec128/` |
 | `tools/`, `tools/ned_topology/` | `~/dev/scripturi/tools/`, `~/dev/scripturi/ned_topology/` |
-| `tools/data/` | `~/dev/articol_2/` (`date_ue.py`, `date_n100.py`) |
+| `tools/data/` | `~/dev/articol_2/` (`date_ue.py`, `date_n100.py`, `date_fec128.py`, `date_plasa.py`) |
+| `data/articol_2/` | `~/dev/articol_2/trimitere/date/` (written by `tools/articol_2/exporta_date.py`) |
 | `tools/downlink_starvation/` | `~/dev/scripturi/downlink_starvation/` |
 | `docs/` | `~/dev/documente/` (`ADROPT_*.md`) |
 
@@ -111,5 +131,23 @@ into `~/dev/rezultate/`, which holds every result. None of it comes into this re
 ## Updating the repository
 
 ```bash
-bash sync_from_dev.sh      # copies code and scripts only from ~/dev; then review git status
+bash sync_from_dev.sh      # copies code, scripts and the article data from ~/dev; then review git status
 ```
+
+## License
+
+This repository contains third-party code, which keeps its license:
+
+- `ns3/lorawan/` is the ns-3 LoRaWAN module with our changes: GPL-2.0-only, like ns-3
+  ([ns3/lorawan/LICENSE](ns3/lorawan/LICENSE)). So is any file whose header says so, such as
+  `ns3/scratch/adr-example/adr-example.cc`.
+- `flora/src/` and the files that come from FLoRa are FLoRa with our changes: LGPL-3.0-or-later
+  ([flora/LICENSE.md](flora/LICENSE.md) and each file's header).
+
+Everything else is MIT ([LICENSE](LICENSE)). That covers the analysis package, the tools, the runners, our scenario
+programs and configurations, and the data in `data/`.
+
+## How to cite
+
+Use [CITATION.cff](CITATION.cff); GitHub shows it as "Cite this repository". Each release is archived on Zenodo
+with its own DOI, given on the release page.
