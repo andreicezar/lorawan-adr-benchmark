@@ -113,10 +113,11 @@ SKIP_TOPO=(article_figures.py explainer_figures.py)
 skip() { local f; for f in "$@"; do printf -- '--exclude=%s\n' "$f"; done; }
 mapfile -t EX_TOOLS < <(skip "${SKIP_TOOLS[@]}")
 mapfile -t EX_TOPO < <(skip "${SKIP_TOPO[@]}")
-# the article-3 scripts stay private (user, 2026-12-01): never copied, and removed if present
+# the article-3 scripts stay private (user, 2026-12-01): never copied, and removed if present;
+# so does the figure map (harta_figuri, 2026-12-03), which runs the article figure builders
 code "$SCR/tools" "$REPO/tools" --filter='P ned_topology/' --filter='P data/' --filter='P downlink_starvation/' \
-     --exclude='articol_3/' "${EX_TOOLS[@]}"
-rm -rf "$REPO/tools/articol_3"
+     --exclude='articol_3/' --exclude='harta_figuri/' "${EX_TOOLS[@]}"
+rm -rf "$REPO/tools/articol_3" "$REPO/tools/harta_figuri"
 code "$SCR/ned_topology" "$REPO/tools/ned_topology" --exclude='*_plots*/' "${EX_TOPO[@]}" \
      --include='*.json' --include='*.csv'
 for f in "${SKIP_TOOLS[@]}"; do rm -f "$REPO/tools/$f"; done
