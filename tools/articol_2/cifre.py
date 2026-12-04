@@ -23,7 +23,7 @@ def liv(scen, a):
 
 def pas(lbl, scen, a, b):
     s3, sf = U.step(scen, "ns3", a, b), U.step(scen, "flora", a, b)
-    print("  %-44s ns-3 %+6.2f (%+5.1f σ, E %+4.0f%%)  FLoRa %+6.2f (%+5.1f σ, E %+4.0f%%)  %s" % (
+    print("  %-44s ns-3 %+6.2f (z = %+5.1f, E %+4.0f%%)  FLoRa %+6.2f (z = %+5.1f, E %+4.0f%%)  %s" % (
         lbl, s3[0], s3[1], s3[3] or 0, sf[0], sf[1], sf[3] or 0, U.verdict(s3, sf)))
 
 

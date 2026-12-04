@@ -257,7 +257,7 @@ def _f(x, d=2):
 
 def _row(lbl, scen, a, b):
     s3, sf = step(scen, "ns3", a, b), step(scen, "flora", a, b)
-    cell = lambda s: "—" if s is None else "%s (%s σ; cadre %s; E %s)" % (
+    cell = lambda s: "—" if s is None else "%s (z = %s; cadre %s; E %s)" % (
         _f(s[0]), _f(s[1], 1), _f(s[2], 0) + "%" if s[2] is not None else "—",
         _f(s[3], 0) + "%" if s[3] is not None else "—")
     print("| %s | %s | %s | %s |" % (lbl, cell(s3), cell(sf), verdict(s3, sf)))
@@ -349,7 +349,7 @@ if __name__ == "__main__":
             a, b = ned4km_stat(sim, "adropt", n), ned4km_stat(sim, "adrttn", n)
             sp = ((a[1] ** 2 + b[1] ** 2) / 2.0) ** 0.5
             s = (a[0] - b[0]) / (sp * (2.0 / min(a[3], b[3])) ** 0.5) if sp else float("inf")
-            cells.append("%s %.2f / %.2f (%+.2f, %+.1f σ; pierdere %.2f / %.2f)" % (
+            cells.append("%s %.2f / %.2f (%+.2f, z = %+.1f; pierdere %.2f / %.2f)" % (
                 sim, a[0], b[0], a[0] - b[0], s, a[2], b[2]))
         print("  %3d disp.  %s   %s" % (n, cells[0], cells[1]))
     print("\n== 2026-10-05 SNR fara codare (Tabelul I): prag DER < 0,01 / eroarea medie la SNR >= 0 dB")

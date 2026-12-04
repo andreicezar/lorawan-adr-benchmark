@@ -4,8 +4,9 @@
 
 The final campaign is read exactly as the article reads it: ~/dev/articol_2/date_ue.py with the two overlays the
 documents apply (date_fec128: the FLoRa runs with the corrected FEC decoder; date_plasa: on the verification
-topology, the ns-3 coded arms rerun with the faithful fallback). Fig. 1 comes from article 1 and Fig. 9 from the
-2026-08/09 retransmission-threshold campaign (ns-3 only); their numbers are taken from the figure scripts' own
+topology, the ns-3 coded arms rerun with the faithful fallback). Fig. 1 comes from article 1 and the 2026-08/09
+retransmission-threshold campaign (ns-3 only; cited in Section VII.A, the article's Fig. 9 until 2026-12-03, when
+the figure left the article) from its own figure script; their numbers are taken from the figure scripts' own
 constants, parsed without running the scripts. Read-only on the results; writes only into OUT: the CSV files,
 README.md and SHA256SUMS.
 
@@ -251,9 +252,9 @@ faithful fallback (the device keeps its current power, as in FLoRa and in the or
 
 ## runs.csv
 
-One row per run (one repetition of one arm in one simulator). Steps between arms, their sigma and the
-two-simulator verdicts of Tables II and III are computed from these rows with `lora_analysis/stats.py`
-(`step`, `verdict`).
+One row per run (one repetition of one arm in one simulator). Steps between arms, their significance z (the
+difference of the means in standard errors, as in the article) and the two-simulator verdicts of Tables II and III
+are computed from these rows with `lora_analysis/stats.py` (`step`, `sigma` for z, `verdict`).
 
 Scenarios:
 
@@ -314,20 +315,20 @@ Columns:
 - `downlink_starvation.csv`: EDs at 500 m from one GW, 1 / 50 / 200 EDs and initial SF 7..12, ADRopt with coding.
   FLoRa also gives the dominant final SF and the downlink commands its GW dropped.
 - `threshold_campaign_ns3.csv`: ns-3 only, 1000 EDs, R = {R}, the retransmission threshold k (`p_hat` = k / (R + k)),
-  per repetition. Fig. 9 plots the means over repetitions and the price per extra delivered packet with
-  {total} source packets. Its frames are ns-3's `mac_sent`, as in the figure.
+  per repetition, behind the longer threshold campaign cited in Section VII.A (means over repetitions; the price
+  per extra delivered packet is computed with {total} source packets). Its frames are ns-3's `mac_sent`.
 - `phy_validation.csv`: from article 1, the configurations in which ns-3 and FLoRa agree at the physical layer.
 """
 
 FILES = [  # (file, content, figures / tables)
     ("runs.csv", "per-run results of the final campaign, P1 / P2 / RW / HO, both simulators",
-     "Figs. 4-8, 10, 11; Tables I-III"),
+     "Figs. 4-10; Tables I-III"),
     ("snr_threshold_curves.csv", "delivery against SNR, single ED, 1/2/4/8 GWs", "Fig. 2"),
     ("snr_thresholds.csv", "SNR threshold (delivery >= 0.99) and the original paper's", "Fig. 2; Table I"),
     ("snr_no_coding.csv", "threshold and error without coding", "Table I"),
     ("ned4km_runs.csv", "one GW at 4 km, 1-200 EDs", "Fig. 3"),
-    ("downlink_starvation.csv", "downlink starvation, 500 m, 1/50/200 EDs", "Fig. 12"),
-    ("threshold_campaign_ns3.csv", "retransmission-threshold campaign, ns-3", "Fig. 9"),
+    ("downlink_starvation.csv", "downlink starvation, 500 m, 1/50/200 EDs", "Fig. 11"),
+    ("threshold_campaign_ns3.csv", "retransmission-threshold campaign, ns-3", "Section VII.A"),
     ("phy_validation.csv", "physical-layer agreement (article 1)", "Fig. 1"),
 ]
 

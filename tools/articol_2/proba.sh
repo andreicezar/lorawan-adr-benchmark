@@ -62,4 +62,7 @@ python3 "$A/prezentare/comisie/fa_deck_comisie.py" "$T/Prezentare_RO.pptx" "$T/P
 tail -2 "$T/fa_deck_comisie.py.log"
 python3 "$A/prezentare/pptxskill/office/validate.py" "$T/Prezentare_RO_comisie.pptx" 2>&1 | tail -1
 echo "== verificarea cifrelor"
-python3 "$H/verifica.py" --proba "$T"
+python3 "$H/verifica.py" --proba "$T"; rez=$?
+echo "== verificarea citarilor"     # 2026-12-03: fiecare [n] din articole, si din tabele, e camp Zotero
+python3 "$H/verifica_citari.py" --proba "$T" || rez=1
+exit $rez

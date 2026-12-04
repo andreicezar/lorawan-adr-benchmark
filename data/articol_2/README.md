@@ -1,7 +1,7 @@
 # Data behind article 2: ADRopt in ns-3 and FLoRa
 
 Per-run results behind every figure and table of the article *Structural Limitations of the ADRopt Algorithm and
-Their Corrections, Tested in Two Independent LoRaWAN Simulators*. They were exported on 2026-12-01 by
+Their Corrections, Tested in Two Independent LoRaWAN Simulators*. They were exported on 2026-12-03 by
 `tools/articol_2/exporta_date.py` from the raw simulator outputs (ns-3 summary CSV files and FLoRa `.sca` scalar
 files). The raw outputs are not in this repository; they are available from the authors on request. The code that
 produced them is in this repository; `VERSIONS.md` gives the simulator versions.
@@ -15,22 +15,22 @@ faithful fallback (the device keeps its current power, as in FLoRa and in the or
 
 | file | rows | content | in the article |
 |---|---:|---|---|
-| `runs.csv` | 306 | per-run results of the final campaign, P1 / P2 / RW / HO, both simulators | Figs. 4-8, 10, 11; Tables I-III |
+| `runs.csv` | 306 | per-run results of the final campaign, P1 / P2 / RW / HO, both simulators | Figs. 4-10; Tables I-III |
 | `snr_threshold_curves.csv` | 928 | delivery against SNR, single ED, 1/2/4/8 GWs | Fig. 2 |
 | `snr_thresholds.csv` | 32 | SNR threshold (delivery >= 0.99) and the original paper's | Fig. 2; Table I |
 | `snr_no_coding.csv` | 4 | threshold and error without coding | Table I |
 | `ned4km_runs.csv` | 60 | one GW at 4 km, 1-200 EDs | Fig. 3 |
-| `downlink_starvation.csv` | 36 | downlink starvation, 500 m, 1/50/200 EDs | Fig. 12 |
-| `threshold_campaign_ns3.csv` | 54 | retransmission-threshold campaign, ns-3 | Fig. 9 |
+| `downlink_starvation.csv` | 36 | downlink starvation, 500 m, 1/50/200 EDs | Fig. 11 |
+| `threshold_campaign_ns3.csv` | 54 | retransmission-threshold campaign, ns-3 | Section VII.A |
 | `phy_validation.csv` | 3 | physical-layer agreement (article 1) | Fig. 1 |
 
 `SHA256SUMS` holds the checksum of every CSV file.
 
 ## runs.csv
 
-One row per run (one repetition of one arm in one simulator). Steps between arms, their sigma and the
-two-simulator verdicts of Tables II and III are computed from these rows with `lora_analysis/stats.py`
-(`step`, `verdict`).
+One row per run (one repetition of one arm in one simulator). Steps between arms, their significance z (the
+difference of the means in standard errors, as in the article) and the two-simulator verdicts of Tables II and III
+are computed from these rows with `lora_analysis/stats.py` (`step`, `sigma` for z, `verdict`).
 
 Scenarios:
 
@@ -91,6 +91,6 @@ Columns:
 - `downlink_starvation.csv`: EDs at 500 m from one GW, 1 / 50 / 200 EDs and initial SF 7..12, ADRopt with coding.
   FLoRa also gives the dominant final SF and the downlink commands its GW dropped.
 - `threshold_campaign_ns3.csv`: ns-3 only, 1000 EDs, R = 20, the retransmission threshold k (`p_hat` = k / (R + k)),
-  per repetition. Fig. 9 plots the means over repetitions and the price per extra delivered packet with
-  250,000 source packets. Its frames are ns-3's `mac_sent`, as in the figure.
+  per repetition, behind the longer threshold campaign cited in Section VII.A (means over repetitions; the price
+  per extra delivered packet is computed with 250,000 source packets). Its frames are ns-3's `mac_sent`.
 - `phy_validation.csv`: from article 1, the configurations in which ns-3 and FLoRa agree at the physical layer.
