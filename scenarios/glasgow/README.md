@@ -103,21 +103,20 @@ per run). FLoRa also has `diag` (as `proba`, `xflora` only, with every vector of
 
 | | |
 |---|---|
-| Build | Its own: `flora/src` with [`flora/reala/src/`](../../flora/reala/README.txt) copied over it. It adds the traffic groups (`SimpleLoRaApp.trafficMode`) and the correlated shadowing (`LoRaLogNormalShadowing.correlatedSigma`). `install.sh` does not install it; see below. |
+| Build | Its own: `flora/src` with [`flora/reala/src/`](../../flora/reala/README.txt) copied over it. It adds the traffic groups (`SimpleLoRaApp.trafficMode`) and the correlated shadowing (`LoRaLogNormalShadowing.correlatedSigma`). `install.sh --flora-reala DIR` installs it; see below. |
 | Configurations | `flora/simulations/examples/citoni_<stage>_<arm>.ini`, with `citoni_gw.ini.inc` and `citoni_noduri_{grupuri,tabel}.ini.inc`, written by [`gen_citoni.py`](../../tools/ned_topology/gen_citoni.py), which the runner calls |
 | Runner | [`flora/simulations/ruleaza_citoni.sh`](../../flora/simulations/ruleaza_citoni.sh) `ETAPA=proba\|complet\|diag\|eroare` → `~/dev/rezultate/flora/citoni/<stage>/`; it takes the build from `FLORA_SRC` (`~/dev/omnet/flora_reala/src`) and INET from `~/dev/omnet/inet4.4` |
 
-**Building the FLoRa tree.** The Glasgow build is a second copy of the FLoRa sources, kept next to the FLoRa
-project so that the relative INET path of the generated `src/Makefile` (`../../inet4.4`) still holds. In the
-working tree it is `~/dev/omnet/flora_reala/src`. From a FLoRa project `$FLORA` in which `install.sh --flora`
-installed and built this repository's `flora/src`, run from the repository root:
+**Building the FLoRa tree.** The Glasgow build is a second FLoRa project, beside the one `install.sh --flora`
+fills; in the working tree it is `~/dev/omnet/flora_reala/`. From the repository root:
 
 ```bash
-mkdir -p "$FLORA/../flora_reala"
-cp -r "$FLORA/src" "$FLORA/../flora_reala/src"          # a copy of the built sources, Makefile included
-cp -r flora/reala/src/. "$FLORA/../flora_reala/src/"     # the Glasgow sources over the copy
-make -C "$FLORA/../flora_reala/src" MODE=release -j"$(nproc)"
+bash install.sh --flora ~/workspace/flora --flora-reala ~/workspace/flora_reala --build
 ```
+
+`--flora-reala` puts FLoRa's project files and `flora/src` into that folder, copies `flora/reala/src/` over
+it and, with `--build`, builds it against the INET and OMNeT++ of the FLoRa project. It also works alone,
+finding INET and OMNeT++ as `--flora` does (`../inet4.4`, or `--inet` and `--omnetpp`).
 
 Then point `FLORA_SRC` in `ruleaza_citoni.sh` at that `src/`. The runner stops if one of the changed sources
 (`SimpleLoRaApp`, `LoRaLogNormalShadowing`, `NetworkServerApp`, `LoRaMac`) is newer than the library.

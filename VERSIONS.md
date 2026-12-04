@@ -92,8 +92,9 @@ Relative to flora-1.1.0:
 
   It predates the water-meter options: its `LoRa/LoRaMac.{cc,h,ned}` are the earlier files (the same as in
   `istoric/flora_fec128_inainte_garlisi_20261117/`), and its `SimpleLoRaApp` has no `minIntervalPerSF`.
-  ADRopt, the FEC encoder and decoder and the gateway are the same as in `flora/src`. `install.sh` does not
-  install it ([scenarios/glasgow](scenarios/glasgow/README.md#flora)).
+  ADRopt, the FEC encoder and decoder and the gateway are the same as in `flora/src`.
+  `install.sh --flora-reala DIR` installs it in a folder of its own
+  ([scenarios/glasgow](scenarios/glasgow/README.md#flora)).
 - Compared with a pristine flora-1.3.2 checkout, other files differ too: the message definitions
   (`LoRaMacFrame.msg`, `LoRaTagInfo.msg`, `LoRaAppPacket.msg`), `LoRaGWMac`, `LoRaGWRadio`,
   `PacketForwarder`, `LoRaPhy/*`, `LoRaEnergyConsumer` and the `*Serializer.cc` files. Part of that is

@@ -27,6 +27,8 @@ LoRa/LoRaMac.{cc,h,ned}, LoRaApp/SimpleLoRaApp.{cc,h,ned} si LoRaPhy/LoRaLogNorm
 PacketForwarder) si restul surselor sunt identice. libflora.so e mai nou decat toate sursele.
 
 Repo-ul public (sync_from_dev.sh): flora/reala/src are numai fisierele de aici care difera de flora_fec128/src;
-flora/src cu ele copiate peste el da exact acest arbore.
+flora/src cu ele copiate peste el da exact acest arbore. install.sh --flora-reala DIR il pune intr-un folder
+separat (fisierele de proiect FLoRa + flora/src + flora/reala/src) si il compileaza cu --build. Verificat
+2026-12-04 in rezultate/proba_instalare/ws110/flora_reala: aceleasi surse ca aici, compilat fara erori.
 
 Build: cd ~/dev/omnet/flora_reala/src && make MODE=release -j4

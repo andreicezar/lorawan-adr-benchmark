@@ -40,7 +40,7 @@ rebuilds a published network in both simulators, with its own settings.
 | [Water meters](water_meters/README.md) (Garlisi et al. 2021) | ADRopt on a real metering network (268 ED, 1 GW): ADRopt + limită +1.0 … +2.7 pp over the network's static allocation in ns-3 under EU rules; in FLoRa the dynamic arms collapse from 2000–3000 packets per day (downlink). | 216 / 132 | 3.9 / 8.4 | Done with Poisson traffic; FLoRa repetitions 1–2 at 3000–8000 packets per day optional. |
 
 The Glasgow FLoRa runs need their own build, `flora/src` with [`flora/reala/src/`](../flora/reala/README.txt)
-copied over it.
+copied over it; `install.sh --flora-reala DIR` installs and builds it.
 
 **Cost of one full pass of the final campaign:** about 10 h on the clock in ns-3 and 41 h in FLoRa, i.e. 32 and 157 compute hours.
 
@@ -56,7 +56,8 @@ copied over it.
 **Repository:**
 - [`sync_from_dev.sh`](../sync_from_dev.sh): refreshes this repository from `~/dev`.
 - [`install.sh`](../install.sh): installs the ns-3 parts, the FLoRa parts or both into your simulator trees,
-  after checking their versions ([README](../README.md#build)).
+  after checking their versions, and the FLoRa build of the Glasgow runs into a folder of its own
+  ([README](../README.md#build)).
 
 **Project history** ([docs/ADROPT_HISTORY.md](../docs/ADROPT_HISTORY.md)):
 [`tools/build_history.py`](../tools/build_history.py) builds it, using

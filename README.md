@@ -77,6 +77,7 @@ bash install.sh --check --ns3 ~/ns-3.45 --flora ~/workspace/flora    # versions 
 bash install.sh --ns3 ~/ns-3.45                                       # ns-3 only
 bash install.sh --flora ~/workspace/flora --omnetpp ~/omnetpp-6.2.0   # FLoRa only
 bash install.sh --ns3 ~/ns-3.45 --flora ~/workspace/flora --build     # both, then build them
+bash install.sh --flora-reala ~/workspace/flora_reala --build         # the Glasgow build (below)
 ```
 
 - **ns-3:** our LoRaWAN module replaces yours (`src/lorawan`, or `contrib/lorawan` if yours is there), our
@@ -86,9 +87,10 @@ bash install.sh --ns3 ~/ns-3.45 --flora ~/workspace/flora --build     # both, th
   copied over yours, file by file; `simulations/lora_analysis` is linked. INET is the one `INET_DIR` in
   FLoRa's `Makefile` points to (`../inet4.4`, next to FLoRa) unless you give `--inet DIR`; OMNeT++ is the
   one its `setenv` set up, or `--omnetpp DIR`.
-- **The Glasgow build:** `install.sh` installs `flora/src` only. The FLoRa runs of the Glasgow scenario use a
-  second build, `flora/src` with `flora/reala/src/` copied over it
-  ([scenarios/glasgow](scenarios/glasgow/README.md#flora)).
+- **The Glasgow build:** the FLoRa runs of the Glasgow scenario use a second build, `flora/src` with
+  `flora/reala/src/` copied over it. `--flora-reala DIR` installs it into a folder of its own, beside the
+  FLoRa project (FLoRa's project files and those sources), and `--build` builds it like FLoRa, against the
+  same INET and OMNeT++ ([scenarios/glasgow](scenarios/glasgow/README.md#flora)).
 - **Nothing is deleted:** what is replaced moves to `<tree>/.lorawan-adr-benchmark/backup/<date>/`, and
   `<tree>/.lorawan-adr-benchmark/install.txt` records every installation (commit, versions, backup).
 - **`--build`** then builds: ns-3 with `./ns3 configure --enable-examples --enable-tests` (in a tree configured
