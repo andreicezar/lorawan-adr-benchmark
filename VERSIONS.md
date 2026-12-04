@@ -2,12 +2,25 @@
 
 | Component | Version used | In this repository |
 |---|---|---|
-| ns-3 | 3.45 | not included (upstream); `ns3/install.sh` adds our parts to it |
-| ns-3 LoRaWAN module | signetlabdei/lorawan v0.3.5, commit `9abb0a0` | `ns3/lorawan/`, with our changes |
+| ns-3 | 3.45 | not included (upstream); `install.sh` adds our parts to it |
+| ns-3 LoRaWAN module | signetlabdei/lorawan v0.3.5, commit `9abb0a0` (it declares ns-3.46.1; we build it on 3.45) | `ns3/lorawan/`, with our changes |
 | OMNeT++ | 6.2.0 | not included |
 | INET | 4.4.2 | not included; expected at `../inet4.4` next to `flora/` |
 | FLoRa | base flora-1.1.0 (florasim/flora) | `flora/`, with our changes |
 | AFLoRa | lluiscas/AFLoRa v0.9, commit `9b1a049` (Casals, Gomez, Vidal, *Sensors* 21(19):6478, 2021) | mechanisms ported into our FLoRa |
+
+## Which versions install.sh accepts
+
+| Component | Accepted | Why |
+|---|---|---|
+| ns-3 | 3.45 | every ns-3 result in this repository comes from it |
+| ns-3 | 3.46.1 | the version our module's release declares (`ns3/lorawan/NS3-VERSION`: lorawan v0.3.4 declared 3.45, v0.3.5 declares 3.46.1); our module and scenarios build there too (checked 2026-12-04), but no result here comes from it |
+| FLoRa | flora-1.1.0 | `flora/src/` is a complete tree on that base. From 1.2.0 on, upstream changed the MAC, gateway, radio, PHY and energy sources (13 files in 1.2.0, 27 by 1.3.2) and finds INET through `INET_ROOT` instead of `../inet4.4` |
+| INET | 4.4.x (4.4.2 tested) | flora-1.1.0 builds against INET 4.4 |
+| OMNeT++ | 6.x (6.2.0 tested) | INET 4.4 needs OMNeT++ 6 |
+
+Anything else is refused unless `--force` is given. The lists sit at the top of `install.sh`; the ns-3.46.1
+entry is read from `ns3/lorawan/NS3-VERSION`.
 
 ## ns-3 LoRaWAN module: what we changed
 

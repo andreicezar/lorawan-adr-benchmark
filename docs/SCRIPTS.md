@@ -12,7 +12,8 @@ decision every 20 frames, the same propagation model in both simulators.
 | Script | Purpose |
 |---|---|
 | `sync_from_dev.sh` | Refreshes this repository from `~/dev`: code and scripts only, no results, no build outputs. |
-| `ns3/install.sh` | Installs the LoRaWAN module, the scenarios and the helpers into an ns-3.45 tree (copy or `--link`) and links the analysis package into it. |
+| `install.sh` | Installs the ns-3 part (LoRaWAN module, scenarios, helpers), the FLoRa part (sources, simulations) or both into simulator trees you already have, after checking their versions (ns-3.45 or 3.46.1; flora-1.1.0 with INET 4.4.x and OMNeT++ 6.x). Moves what it replaces to `<tree>/.lorawan-adr-benchmark/backup/`, links the analysis package, and builds with `--build` (in an ns-3 tree configured with only some modules, it adds lorawan, config-store and wifi). `--check` only reports. |
+| `ns3/install.sh` | The former ns-3 installer, kept as a wrapper: `bash install.sh --ns3 <tree> [--link]`. |
 
 ## Analysis package (`lora_analysis/`)
 

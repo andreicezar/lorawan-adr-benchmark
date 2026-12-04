@@ -43,7 +43,8 @@ This covers ns-3 now; FLoRa follows. The analyzers of the early campaigns are ke
 
 **Repository:**
 - [`sync_from_dev.sh`](../sync_from_dev.sh): refreshes this repository from `~/dev`.
-- [`ns3/install.sh`](../ns3/install.sh): installs the ns-3 parts into an ns-3.45 tree.
+- [`install.sh`](../install.sh): installs the ns-3 parts, the FLoRa parts or both into your simulator trees,
+  after checking their versions ([README](../README.md#build)).
 
 **Project history** ([docs/ADROPT_HISTORY.md](../docs/ADROPT_HISTORY.md)):
 [`tools/build_history.py`](../tools/build_history.py) builds it, using
