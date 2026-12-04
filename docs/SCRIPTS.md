@@ -37,6 +37,17 @@ link to the package). Details and the mapping from the former scripts:
 | `campanii` | The same variants in two campaigns: delivery, energy, share at 14 dBm, bit identity (ns-3). |
 | `repetitii` | FLoRa: the NbTrans repetitions are transmitted (physical transmissions per packet, per arm). |
 
+| Scenarios from the literature | Purpose |
+|---|---|
+| `agricol` | Agricultural field (FLoRa): every stage against the paper's figures; delivery, ADR gain, energy per ED, GW collisions, ED pushed out of or brought into coverage. |
+| `agricol_ns3` | Agricultural field in ns-3: `--camp` exports the fields of the FLoRa runs without ADR as ns-3 topologies; `--etapa` compares ns-3 with FLoRa on the same field and with the paper, ED by ED. |
+| `downlink_diag` | FLoRa runs with the diagnostic library (agricultural stage `diag`): every ADR command, step by step from the server to the ED's MAC, and the signals that take the ED receiver over. |
+| `citoni` | Glasgow deployment, both simulators: per-ED PDR against the measured Table I and the authors' Fig. 5, the paper's mean \|ΔPDR\| per ED, PDR per group, GW–ED pairs, the fate of FLoRa's packets. |
+| `garlisi` | Water meters, both simulators: delivery per arm, rate and regime, over the whole run and its second half, against Fig. 9-b; the checks of the probe. |
+
+`date_reale.py` holds the published data of the Glasgow paper (Tables I–II transcribed, Figs. 2–5
+digitized); `umbrire.py` is the Python twin of the deterministic correlated shadowing of both simulators.
+
 | Comparison of the two simulators | Purpose |
 |---|---|
 | `pasi` | The ADRopt correction chain step by step, with and without FEC (`--set p2p3`, `p5`, `putere`, `verificare_putere`, `permax`). |
@@ -65,7 +76,8 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 
 | Program | Purpose |
 |---|---|
-| `adropt/adropt.cc` | The ADRopt scenario used by every campaign: SNR sweep, dense cell, verification topology, multi-device distance studies, fleet join; ADRopt or standard ADR, with or without inter-packet FEC; every correction is a command-line option. |
+| `adropt/adropt.cc` | The ADRopt scenario used by every campaign: SNR sweep, dense cell, verification topology, multi-device distance studies, fleet join, and the agricultural and water-meter scenarios; ADRopt, standard ADR or FLoRa's ADR, with or without inter-packet FEC; every correction is a command-line option. |
+| `reale/reale.cc` | Real deployments; the first is the Glasgow network of Citoni et al. 2022: topology and per-ED traffic from a CSV, five traffic modes, deterministic correlated shadowing, the original SX1301 GW sensitivity on request. |
 | `base/base.cc` | PHY pre-validation BASE: one device, one gateway; attenuation and sensitivity (article 1). |
 | `collisions_1gw_2eds/collisions_1gw_2eds.cc` | PHY pre-validation COLLISION: two devices on the same SF (article 1). |
 | `collisions_1gw_2eds_single_channel/…cc` | The COLLISION scenario on a single channel. |
@@ -95,6 +107,15 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 | `run_fec_t_sweep.sh` | Retransmission floor t swept with FEC over two measurement windows (20 and 40 frames). |
 | `run_fec_check.sh` | FEC correctness scenario, cross-checked by `istoric/tools/verify_fec_correctness.py` (its outputs no longer exist). |
 | `run_poc_parallel-adropt.sh` | Early proof of concept: N devices, K gateways, FEC. |
+
+### Runners of the scenarios from the literature (`ns3/scratch/`)
+
+| Script | Purpose |
+|---|---|
+| `adropt/run_agricol.sh` | Agricultural field (Yascaribay et al. 2022) on the fields of the FLoRa runs without ADR: stages `proba`, `validare`, `articol`, `exemple`. |
+| `adropt/run_garlisi.sh` | Water meters (Garlisi et al. 2021): stages `proba`, `lucrare` (as in the paper) and `ue` (EU rules), Poisson or FLoRa traffic; gives every option of `adropt.cc` and stops if its list differs from the source. |
+| `adropt/verifica_neschimbat.sh` | The `adropt` binary gives the same results, bit for bit, after a module change that should change nothing: reruns the agricultural probe and compares the outputs byte by byte. |
+| `reale/run_citoni.sh` | Glasgow deployment (Citoni et al. 2022): eight arms, stages `proba` and `complet`; the topologies come from `tools/ned_topology/gen_citoni.py`. |
 
 ### PHY pre-validation and other runners (`ns3/scratch/`)
 
@@ -156,6 +177,9 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 | `adropt_ned_*` | 9 | Multi-device studies: fixed SNR, real distance, spread topology, channel grid. |
 | `redus_ned4km*`, `redus_dlstarv*` | 2 | 4 km study and downlink saturation, final campaign. |
 | `adropt_downlink*`, `adropt_fec*`, `fec*`, `adropt_compare*`, `adrttn*` | 5 | Single-purpose checks (downlink starvation, FEC, no-FEC diagnostic, standard ADR). |
+| `agricol_*` | 76 | Agricultural field: calibration, probe, validation, diagnostic, unchanged FLoRa 1.3.2, the paper's setup, FLoRa 1.0.0's examples. |
+| `citoni_*` | 10 | Glasgow deployment, with `citoni_gw.ini.inc` and `citoni_noduri_{grupuri,tabel}.ini.inc`; they need the `flora/reala/` build. |
+| `garlisi_*` | 176 | Water meters: probe, as in the paper, EU rules; Poisson traffic and FLoRa traffic (`_traficflora`), with `garlisi_ed.ini.inc`. |
 
 ### Runners (`flora/simulations/`)
 
@@ -181,6 +205,9 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 | `ruleaza_redus_holdout.sh` | Verification topology with frozen corrections, final campaign. |
 | `ruleaza_redus_ned4km.sh` | 4 km study, final campaign. |
 | `ruleaza_redus_snr_prag.sh` | SNR sweep in the threshold region, final campaign. |
+| `ruleaza_agricol.sh` | Agricultural field: writes the configurations and runs a stage (`calibrare`, `proba`, `validare`, `diag`, `pristin`, `articol`, `exemple`); `REIA=1` resumes. |
+| `ruleaza_citoni.sh` | Glasgow deployment, on the `flora/reala/` build: stages `proba`, `complet`, `diag`, `eroare`. |
+| `ruleaza_garlisi.sh` | Water meters: stages `proba`, `lucrare`, `ue`, started through `tools/planificator_memorie.py` within a memory budget. |
 
 ### FEC-window fix (`flora/fec128/`)
 
@@ -192,6 +219,13 @@ result is recorded: [istoric/README.md](../istoric/README.md).
 | `stare.sh` | Progress of the rerun: memory, processes, completed runs per set. |
 | `viteza.sh` | Speed of the reruns compared with the original runs. |
 | `README.txt` | The bug, the fix and how the fixed tree is built. |
+
+### The Glasgow build (`flora/reala/`)
+
+| File | Purpose |
+|---|---|
+| `src/` | The sources of the Glasgow build that differ from `flora/src`: traffic groups (`SimpleLoRaApp`), correlated shadowing (`LoRaLogNormalShadowing`) and the `LoRaMac` from before the water-meter options. Copy them over a copy of `flora/src` and build it ([scenarios/glasgow](../scenarios/glasgow/README.md#flora)). |
+| `README.txt` | What the build adds and lacks, and how it was checked against `flora/src`. |
 
 ### Analysis
 
@@ -211,6 +245,10 @@ Since 2026-10-14 the FLoRa analyses are commands of `lora_analysis` (`--sim flor
 | `ruleaza_actualizare.sh` | Remaining figures rerun under final conditions (power, 4 km, fleet join, energy). |
 | `porneste_actualizare.ps1` | Windows launcher for `ruleaza_actualizare.sh` that keeps the computer awake while it runs. |
 | `ruleaza_n100.sh` | ns-3 side of the 100-device campaign. |
+| `agricol_continua.sh` | Agricultural field, overnight: waits until no simulation runs, runs the FLoRa stages and then the ns-3 ones (with `REIA=1`), writes the reports, and can shut the computer down. |
+| `agricol_opreste_dupa.sh` | Stops the running agricultural FLoRa stage cleanly once all its runs with a given N have started. |
+| `agricol_reporneste.sh` | Stops the `agricol_continua.sh` chain without killing a simulation, so it can be started again with other settings. |
+| `planificator_memorie.py` | Starts runs like GNU parallel, within a memory budget; watches each run's memory and progress and postpones the newest run if the sum would exceed the budget (FLoRa, water meters). |
 
 ### Analysis runners (read results only)
 
@@ -238,6 +276,7 @@ and the analyses for every scenario.
 |---|---|
 | `verifica_regula_putere.py` | The paper's power rule applies in both implementations (short run). |
 | `verifica_repetabilitate_flora.sh` | FLoRa repeatability: the same run, repeated. |
+| `verifica_parametri/verifica.py` | Water meters: every parameter of every run is set explicitly or is a reviewed default (`implicite_flora.tsv`, `implicite_ns3.tsv`); both runners call it at the end. |
 
 ## Topologies and configuration generators (`tools/ned_topology/`)
 
@@ -255,6 +294,10 @@ and the analyses for every scenario.
 | `gen_dlstarv_ue_ini.py` | Downlink saturation, final conditions. |
 | `gen_n100_inis.py` | The 100-device campaign. |
 | `gen_phy_random_inis.sh` | PHY pre-validation configurations with randomness on. |
+| `gen_agricol_inis.py` | Agricultural field: the FLoRa configurations and run lists of every stage. |
+| `gen_citoni.py` | Glasgow deployment: the rebuilt topology, the ns-3 topology CSVs (`scratch/reale/citoni/`) and the FLoRa configurations. |
+| `citoni_digitizare/` | Digitization of the Glasgow paper's map and figures (GW positions, ED distances, simulated PDR); the values are in `lora_analysis/date_reale.py`. |
+| `gen_garlisi.py`, `garlisi_topologie.{csv,json}` | Water meters: the common topology from the paper's RSSI histogram, the FLoRa configurations and the run list. |
 
 ## Result loaders (`tools/data/`)
 

@@ -30,6 +30,18 @@ This covers ns-3 now; FLoRa follows. The analyzers of the early campaigns are ke
 | [FEC checks](fec_checks/README.md) | The inter-packet code recovers what it should; verification of the window fix. | — | — | Done. |
 | [Multi-device studies](multi_ed/README.md) | Exploratory scaling and channel-effect studies that led to the final campaign. | — | — | Initial campaigns, kept for reference. |
 
+**Scenarios from the literature** (October–November 2026). They are not part of the final campaign: each
+rebuilds a published network in both simulators, with its own settings.
+
+| Scenario | What we get from it | Runs, ns-3 / FLoRa | Hours on the clock, ns-3 / FLoRa | Status of the results |
+|---|---|---|---|---|
+| [Agricultural field](agricultural/README.md) (Yascaribay et al. 2022) | A published FLoRa ADR study: reproduced without ADR; ns-3 = FLoRa within 0.3–0.5 pp without ADR and 1.0–1.3 pp with the paper's ADR (average variant); the paper's ADR gain appears in neither simulator. | 630 / 703 | 2.2 / 20.7 | Done; ADRopt arms planned. |
+| [Glasgow deployment](glasgow/README.md) (Citoni et al. 2022) | A measured network (20 ED, 15 GW): with ADR, both simulators are 19–25 pp per ED from the measurement (the authors' simulation: 21.3); with an ED queue of one packet, FLoRa = ns-3 within 0.8 pp per ED. | 40 / 20 | 0.1 / 0.3 | Done. |
+| [Water meters](water_meters/README.md) (Garlisi et al. 2021) | ADRopt on a real metering network (268 ED, 1 GW): ADRopt + limită +1.0 … +2.7 pp over the network's static allocation in ns-3 under EU rules; in FLoRa the dynamic arms collapse from 2000–3000 packets per day (downlink). | 216 / 132 | 3.9 / 8.4 | Done with Poisson traffic; FLoRa repetitions 1–2 at 3000–8000 packets per day optional. |
+
+The Glasgow FLoRa runs need their own build, `flora/src` with [`flora/reala/src/`](../flora/reala/README.txt)
+copied over it.
+
 **Cost of one full pass of the final campaign:** about 10 h on the clock in ns-3 and 41 h in FLoRa, i.e. 32 and 157 compute hours.
 
 **The 100-device check after the FEC fix:** cell, verification topology and fleet join, in both simulators, took 4 minutes in ns-3 and 5.6 compute hours in FLoRa.

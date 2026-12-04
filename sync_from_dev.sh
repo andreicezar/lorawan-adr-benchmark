@@ -24,6 +24,11 @@
 #                                                                         lora_analysis is a link to the package,
 #                                                                         as in $DEV
 #   flora/fec128/               <- $DEV/omnet/flora_fec128                runner and checks for the fixed build
+#   flora/reala/src/            <- $DEV/omnet/flora_reala/src             the build of the Citoni (Glasgow) runs:
+#                                                                         only its files that differ from
+#                                                                         flora_fec128/src, so flora/src with
+#                                                                         these copied over it is that tree
+#   flora/reala/README.txt      <- $DEV/omnet/flora_reala/README.txt
 #   tools/                      <- $DEV/scripturi/tools                   campaign runners, analyzers, history
 #   tools/ned_topology/         <- $DEV/scripturi/ned_topology            topologies and .ini generators
 #   tools/data/                 <- $DEV/articol_2/{date_ue,date_n100,date_fec128,date_plasa}.py  result loaders
@@ -68,8 +73,10 @@ top() {
 # ---------------------------------------------------------------- ns-3
 mkdir -p "$REPO/ns3/lorawan"
 "${RSYNC[@]}" "${JUNK[@]}" --exclude=.git/ --exclude=build/ "$NS3/src/lorawan/" "$REPO/ns3/lorawan/"
+# reale/ is the real Glasgow deployment (Citoni 2022); its topologies (reale/citoni/*.csv) are written by
+# tools/ned_topology/gen_citoni.py and, like every generated file, stay out
 for s in adropt adropt-smoke adropt_compare adr-example adr-ttn base capture_1gw_2eds \
-         collisions_1gw_2eds collisions_1gw_2eds_single_channel common; do
+         collisions_1gw_2eds collisions_1gw_2eds_single_channel common reale; do
   code "$NS3/scratch/$s" "$REPO/ns3/scratch/$s"
 done
 top "$NS3/scratch" "$REPO/ns3/scratch" 'run-all.sh'
@@ -103,6 +110,23 @@ rm -f "$REPO/flora/simulations/paper_plots.py"
 ln -sfn ../../lora_analysis "$REPO/flora/simulations/lora_analysis"
 top "$OMN/flora_fec128" "$REPO/flora/fec128" 'ruleaza.sh' 'fec128.py' 'verifica_repetabilitate.sh' \
     'stare.sh' 'viteza.sh' 'README.txt'
+# the Citoni (Glasgow) runs use their own build, ~/dev/omnet/flora_reala/src (2026-10-17): flora_fec128/src of that
+# day plus the traffic groups (SimpleLoRaApp) and the correlated shadowing (LoRaLogNormalShadowing), without the
+# opt-in MAC / application options flora_fec128 got on 2026-11-17 for Garlisi. Only its sources that differ
+# from flora_fec128/src are copied; flora/src with flora/reala/src copied over it is the tree those runs used.
+REALA=$OMN/flora_reala/src
+srcs() { (cd "$1" && find . -type f \( -name '*.cc' -o -name '*.h' -o -name '*.ned' -o -name '*.msg' \) \
+          ! -name '*_m.cc' ! -name '*_m.h' | sed 's#^\./##' | LC_ALL=C sort); }
+rm -rf "$REPO/flora/reala/src"
+mkdir -p "$REPO/flora/reala/src"
+srcs "$REALA" | while IFS= read -r f; do
+  cmp -s "$REALA/$f" "$OMN/flora_fec128/src/$f" || printf '%s\n' "$f"
+done | rsync -a --files-from=- "$REALA/" "$REPO/flora/reala/src/"
+# a source that only flora_fec128 has would stay in the overlaid tree, which would then not be flora_reala's
+only_fec128=$(LC_ALL=C comm -13 <(srcs "$REALA") <(srcs "$OMN/flora_fec128/src"))
+[ -z "$only_fec128" ] || printf 'WARNING: only in flora_fec128/src, so flora/src + flora/reala/src is not the Citoni tree:\n%s\n' \
+                                "$only_fec128" >&2
+top "$OMN/flora_reala" "$REPO/flora/reala" 'README.txt'
 
 # ---------------------------------------------------------------- analysis and generators
 # article, abstract and report builders (and their figure layouts) are not part of this repository;

@@ -19,8 +19,9 @@ lora_analysis/       the analysis package, single source of the Python analyses 
 istoric/             analyzers of the early campaigns, unchanged, with what each computed
 ns3/
   lorawan/           complete ns-3 LoRaWAN module (src/lorawan), with ADRopt and inter-packet FEC
-  scratch/           our scenarios: adropt/ (all ADRopt campaigns), PHY pre-validation
-                     (base, collisions_*, capture_*), and smaller checks
+  scratch/           our scenarios: adropt/ (all ADRopt campaigns, the agricultural and water-meter
+                     scenarios), reale/ (the Glasgow deployment), PHY pre-validation (base, collisions_*,
+                     capture_*), and smaller checks
   scripts/           fast-run drivers and helpers used from the ns-3 root
   install.sh         the former ns-3 installer, now a wrapper around ../install.sh
 flora/
@@ -28,6 +29,8 @@ flora/
   simulations/       omnetpp.ini, examples/*.ini, runners, redus/ campaign runners; lora_analysis is a link
                      to the package (../../lora_analysis)
   fec128/            runner and checks of the FEC-window fix (2026-10-12)
+  reala/             the build of the Glasgow runs: only its sources that differ from src/ (traffic groups,
+                     correlated shadowing); src/ with them copied over it is that build
 tools/               cross-simulator campaign runners, analysis runners, checks, history builder
   ned_topology/      frozen topologies and the .ini generators
   data/              result loaders shared by the analyzers (final campaign with its two overlays,
@@ -83,6 +86,9 @@ bash install.sh --ns3 ~/ns-3.45 --flora ~/workspace/flora --build     # both, th
   copied over yours, file by file; `simulations/lora_analysis` is linked. INET is the one `INET_DIR` in
   FLoRa's `Makefile` points to (`../inet4.4`, next to FLoRa) unless you give `--inet DIR`; OMNeT++ is the
   one its `setenv` set up, or `--omnetpp DIR`.
+- **The Glasgow build:** `install.sh` installs `flora/src` only. The FLoRa runs of the Glasgow scenario use a
+  second build, `flora/src` with `flora/reala/src/` copied over it
+  ([scenarios/glasgow](scenarios/glasgow/README.md#flora)).
 - **Nothing is deleted:** what is replaced moves to `<tree>/.lorawan-adr-benchmark/backup/<date>/`, and
   `<tree>/.lorawan-adr-benchmark/install.txt` records every installation (commit, versions, backup).
 - **`--build`** then builds: ns-3 with `./ns3 configure --enable-examples --enable-tests` (in a tree configured
@@ -111,6 +117,10 @@ make MODE=release -j"$(nproc)"
 - FLoRa campaigns: `flora/simulations/ruleaza_redus*.sh` (the reduced cells); with the corrected FEC decoder,
   `flora/fec128/ruleaza.sh`.
 - Both simulators: `tools/ruleaza_*.sh`.
+- Scenarios from the literature: the agricultural field (`ns3/scratch/adropt/run_agricol.sh`,
+  `flora/simulations/ruleaza_agricol.sh`), the Glasgow deployment (`ns3/scratch/reale/run_citoni.sh`,
+  `flora/simulations/ruleaza_citoni.sh`, on the `flora/reala/` build) and the water meters
+  (`ns3/scratch/adropt/run_garlisi.sh`, `flora/simulations/ruleaza_garlisi.sh`).
 - Analysis only: `tools/ruleaza_analizoarele*.sh` runs every analysis of every scenario; one analysis:
   `python3 -m lora_analysis <analysis>` from the ns-3 root, `python3 -m lora_analysis <analysis> --sim flora`
   from `flora/simulations/`, and the comparisons of the two simulators (`pasi`, `eta`, `prag`, …) from
@@ -145,6 +155,7 @@ The scripts were written for a working tree at `~/dev` and use absolute paths
 | `ns3/scratch/`, `ns3/scripts/` | `~/dev/ns3/ns-3-dev/{scratch,.}/` |
 | `flora/` | `~/dev/omnet/flora/` (sources from `~/dev/omnet/flora_fec128/src/`) |
 | `flora/fec128/` | `~/dev/omnet/flora_fec128/` |
+| `flora/reala/` | `~/dev/omnet/flora_reala/` (`README.txt`, and only the files of `src/` that differ from `~/dev/omnet/flora_fec128/src/`) |
 | `tools/`, `tools/ned_topology/` | `~/dev/scripturi/tools/`, `~/dev/scripturi/ned_topology/` |
 | `tools/data/` | `~/dev/articol_2/` (`date_ue.py`, `date_n100.py`, `date_fec128.py`, `date_plasa.py`) |
 | `data/articol_2/` | `~/dev/articol_2/trimitere/date/` (written by `tools/articol_2/exporta_date.py`) |

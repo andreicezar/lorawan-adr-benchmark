@@ -37,6 +37,22 @@ Relative to signetlabdei/lorawan `9abb0a0`:
   `model/correlated-shadowing-propagation-loss-model.cc`, `test/lorawan-test-suite.cc`,
   `CMakeLists.txt`: the hooks these features need in the MAC, PHY, network server and shadowing model,
   and their tests.
+- **For the scenarios from the literature** (2026-10-16 … 18; [scenarios/README.md](scenarios/README.md)),
+  all opt-in, with defaults that keep the earlier behaviour:
+  - new `model/flora-adr-component.{cc,h}`: `FloraAdrComponent`, the server ADR of FLoRa 1.0.0 (maximum or
+    average SNIR, FLoRa's power grid), for the agricultural scenario and the FLoRa-paired arms of the Glasgow
+    one;
+  - `model/lora-interference-helper.{cc,h}` and `model/lora-tag.{cc,h}`: the strongest co-channel interference
+    during a reception, measured at the GW and carried to the server, read only by `FloraAdrComponent`;
+  - `model/end-device-status.{cc,h}`: limits on the server's packet history (`SetHistoryLimits`), for the
+    ~25-day Glasgow runs;
+  - `model/sub-band.{cc,h}` and `model/logical-lora-channel-helper.{cc,h}`: a settable sub-band duty cycle,
+    for scenarios outside the EU limit;
+  - `model/end-device-lorawan-mac.{cc,h}`: FLoRa's ED back-off (`FloraAdrBackoff`), the ED coding rate and the
+    automatic LDRO switch;
+  - `model/gateway-lora-phy.h`: the GW sensitivity table is no longer `const`, so that `scratch/reale` can set
+    it back to the SX1301 values of the original module (−130 … −142.5 dBm). Our table is FLoRa's
+    (−124 … −137 dBm), in every scenario.
 
 The 1% device duty cycle is upstream behaviour: the EU region (the default) configures the
 868.0–868.6 MHz sub-band at 1% and the end-device MAC enforces it.
@@ -55,6 +71,29 @@ Relative to flora-1.1.0:
   here optional, `LoRaMac.dutyCycleEnabled` (default false) and `dutyCyclePercent`, together with
   AFLoRa-inspired MAC queueing and retransmission helpers in `LoRa/LoRaMac.{cc,h,ned}`. Original FLoRa
   enforces a duty cycle only on the gateway (`LoRaGWMac`).
+- **FLoRa 1.0.0's server ADR**, for the agricultural scenario: `adrMethod = "flora"` in `LoRa/NetworkServerApp`,
+  with `adrFloraCombining` "max" or "avg". It is the ADR that scenario's paper ran (the same from FLoRa 1.0.0 to
+  1.3.2), kept apart because our "max" and "avg" methods were changed since (window, floor, cadence).
+- **Options for the water-meter scenario** (2026-11-17), all off by default:
+  `SimpleLoRaApp.minIntervalPerSF` (false: the next interval is exactly `timeToNextPacket`, so
+  `exponential(T)` gives Poisson traffic, without FLoRa's per-SF minimum), `LoRaMac.deferFsmEntryActions` (the
+  entry actions of the MAC states run after the state machine has settled, as `FSMA_Delay_Action` in FLoRa
+  1.3.2, so the MAC no longer sends a frame twice) and `LoRaMac.keepQueuedDuringDutyCycle` (a queued packet
+  waits for the end of the duty-cycle off-time instead of being deleted). The files as they were before are in
+  `istoric/flora_fec128_inainte_garlisi_20261117/`.
+- **The Glasgow build, `flora/reala/`** (2026-10-17): the sources of the Glasgow runs that differ from
+  `flora/src`; `flora/src` with them copied over it is the tree those runs used. It adds, both off by default:
+  - traffic groups in `LoRaApp/SimpleLoRaApp` (`trafficMode` fix / uniform / rapid / rapid3 / zinoapte, with
+    `trafficP1`, `trafficP2`, `trafficStart`, `stopTime`); "rapid" uses the standard LoRaWAN time on air, as
+    `ns3/scratch/reale`;
+  - correlated shadowing in `LoRaPhy/LoRaLogNormalShadowing` (`correlatedSigma`, `correlationDistance`,
+    `shadowingSeed`): the algorithm of ns-3's `CorrelatedShadowingPropagationLossModel` with its grid corners
+    drawn deterministically, the same field as `ns3/scratch/reale`.
+
+  It predates the water-meter options: its `LoRa/LoRaMac.{cc,h,ned}` are the earlier files (the same as in
+  `istoric/flora_fec128_inainte_garlisi_20261117/`), and its `SimpleLoRaApp` has no `minIntervalPerSF`.
+  ADRopt, the FEC encoder and decoder and the gateway are the same as in `flora/src`. `install.sh` does not
+  install it ([scenarios/glasgow](scenarios/glasgow/README.md#flora)).
 - Compared with a pristine flora-1.3.2 checkout, other files differ too: the message definitions
   (`LoRaMacFrame.msg`, `LoRaTagInfo.msg`, `LoRaAppPacket.msg`), `LoRaGWMac`, `LoRaGWRadio`,
   `PacketForwarder`, `LoRaPhy/*`, `LoRaEnergyConsumer` and the `*Serializer.cc` files. Part of that is
