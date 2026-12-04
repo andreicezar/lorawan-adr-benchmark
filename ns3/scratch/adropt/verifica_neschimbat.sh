@@ -5,6 +5,9 @@
 # referinta (ns-3 e repetabil bit cu bit). Prima folosire, 2026-10-17: GatewayLoraPhy::sensitivity nu mai e
 # const (scratch/reale il poate trece pe valorile SX1301); referinta = proba din 2026-10-17 10:20, facuta cu
 # binarul din 2026-10-16 23:32.
+# 2026-11-17 22:27 (dupa constructia Garlisi): 6 / 9; cele 3 rulari faraadr difereau (+0,2 pp), pentru ca
+# --edAdrBit (implicit true) pornea bitul ADR si fara ADR la server. Reparat 2026-12-04 (--edAdrBit=auto,
+# iar run_agricol.sh da bitul explicit).
 #
 # Folosire:
 #   bash ~/dev/ns3/ns-3-dev/scratch/adropt/verifica_neschimbat.sh

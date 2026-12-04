@@ -26,7 +26,8 @@
 # Cazuri (CAZURI=..., cu virgule): ideal = oulu0_gw1, rural = hata_gw1, rural2 = hata_gw2a (implicit ideal;
 #   articol: toate trei); exemple: ex357 = lns357_gw1e, ex0 = lns0_gw1e, ex357gw2 = lns357_gw2e, ex0gw2 =
 #   lns0_gw2e (implicit toate patru)
-# Brate: faraadr, adrflora (ADR FLoRa max), adrfloraavg (ADR FLoRa avg)
+# Brate: faraadr, adrflora (ADR FLoRa max), adrfloraavg (ADR FLoRa avg). Bitul ADR al ED-urilor e dat explicit
+#   (--edAdrBit): oprit in faraadr, ca FLoRa cu evaluateADRinNode = false, pornit in celelalte (2026-12-04)
 # Repetitii (REPS=..., cu virgule): campurile FLoRa rep<k>, cu rngRun = k + 1; implicit 0 (proba, validare)
 #   sau 0..4 (articol, exemple). Rularile fara camp FLoRa se sar si se numara.
 #
@@ -89,9 +90,9 @@ pl_of() {   # propagarea FLoRa ca log-distance cu d0 = 1 m: PL(d) = L0 + 10 n lo
 }
 adr_of() {
   case $1 in
-    faraadr) echo "--enableAdr=false" ;;
-    adrflora) echo "--enableAdr=true --adrType=ns3::FloraAdrComponent --floraAdrAverage=false --floraAdrBackoff=true --deviceMargin=15" ;;
-    adrfloraavg) echo "--enableAdr=true --adrType=ns3::FloraAdrComponent --floraAdrAverage=true --floraAdrBackoff=true --deviceMargin=15" ;;
+    faraadr) echo "--enableAdr=false --edAdrBit=false" ;;
+    adrflora) echo "--enableAdr=true --edAdrBit=true --adrType=ns3::FloraAdrComponent --floraAdrAverage=false --floraAdrBackoff=true --deviceMargin=15" ;;
+    adrfloraavg) echo "--enableAdr=true --edAdrBit=true --adrType=ns3::FloraAdrComponent --floraAdrAverage=true --floraAdrBackoff=true --deviceMargin=15" ;;
   esac
 }
 COMUN="--simTime=86400 --pktInterval=1000 --pktSize=14 --traffic=flora --singleChannel=true --noDutyCycle=true"

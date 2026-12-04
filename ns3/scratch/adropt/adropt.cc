@@ -215,9 +215,13 @@ struct Params
     bool floraAdrAverage = false;   // FloraAdrComponent: media SNIR in loc de maxim ("avg")
     uint32_t codingRate = 1;        // 1 = 4/5 ... 4 = 4/8 (FLoRa: CR 4)
     bool autoLdro = true;           // false = fara LDRO, ca formula de durata din FLoRa
-    // 2026-11-17 (scenariul Garlisi, G10): bitul ADR al ED-urilor; false = fara ADRACKReq si fara revenire,
-    // o alocare statica adevarata (ca FLoRa cu evaluateADRinNode = false). Implicitul lasa rularile vechi.
-    bool edAdrBit = true;
+    // Bitul ADR al ED-urilor (Garlisi, G10): "auto" = pornit exact cand --enableAdr=true, ca in
+    // toate rularile de dinainte de 2026-11-17; "false" = fara ADRACKReq si fara revenire, o
+    // alocare statica adevarata (ca FLoRa cu evaluateADRinNode = false); "true" = pornit. Intre
+    // 2026-11-17 si 2026-12-04 implicitul era true si pornea bitul si fara ADR la server
+    // (verifica_neschimbat.sh: cele 3 rulari faraadr diferite); Garlisi da optiunea in fiecare
+    // brat, deci nu a fost atins.
+    std::string edAdrBit = "auto";
     // 2026-11-17 (scenariul Garlisi): fisier text cu valoarea fiecarui atribut al fiecarui obiect, plus
     // implicitele si valorile globale (ConfigStore, RawText), scris inainte de pornire; "" = nimic.
     std::string attributeDumpFile = "";
@@ -1089,9 +1093,10 @@ main(int argc, char* argv[])
                  "Low data rate optimization at SF11/12 (LoRaWAN); false = never, as FLoRa's airtime",
                  p.autoLdro);
     cmd.AddValue("edAdrBit",
-                 "ED ADR bit (EndDeviceLorawanMac::ADR). false = the EDs never send ADRACKReq and never "
-                 "back off: a truly static allocation without ADR, as FLoRa with evaluateADRinNode = false. "
-                 "Default true (LoRaWAN; all runs before 2026-11-17)",
+                 "ED ADR bit (EndDeviceLorawanMac::ADR): auto, true or false. auto = on exactly "
+                 "when --enableAdr=true (every run before 2026-11-17 and since 2026-12-04). "
+                 "false = the EDs never send ADRACKReq and never back off: a truly static "
+                 "allocation without ADR, as FLoRa with evaluateADRinNode = false",
                  p.edAdrBit);
     cmd.AddValue("attributeDumpFile",
                  "Write every attribute value of every object, every default and every global value "
@@ -1228,8 +1233,21 @@ main(int argc, char* argv[])
 
     // ADR bit on every uplink, so ADR triggers (only when ADR is enabled
     // on the NS — if --enableAdr=false, the ED keeps the bit cleared so no
-    // ADR-requested downlinks are ever produced).
-    Config::SetDefault("ns3::EndDeviceLorawanMac::ADR", BooleanValue(p.enableAdr));
+    // ADR-requested downlinks are ever produced). --edAdrBit=true / false
+    // overrides it; the bit is set once, below, with the rest of the ED MAC.
+    bool edAdrBitOn = p.enableAdr;
+    if (p.edAdrBit == "true")
+    {
+        edAdrBitOn = true;
+    }
+    else if (p.edAdrBit == "false")
+    {
+        edAdrBitOn = false;
+    }
+    else if (p.edAdrBit != "auto")
+    {
+        NS_FATAL_ERROR("--edAdrBit must be auto, true or false, not " << p.edAdrBit);
+    }
     if (p.enableAdr && p.adrType == "ns3::AdrOptComponent")
     {
         Config::SetDefault("ns3::AdrOptComponent::HistoryRange", IntegerValue(p.historyRange));
@@ -1280,7 +1298,7 @@ main(int argc, char* argv[])
         NS_FATAL_ERROR("--traffic=" << p.traffic << " works without FEC (--fec=false)");
     }
     // MAC-ul ED pentru reproducerea FLoRa; implicitele lasa rularile vechi neschimbate.
-    Config::SetDefault("ns3::EndDeviceLorawanMac::ADR", BooleanValue(p.edAdrBit));
+    Config::SetDefault("ns3::EndDeviceLorawanMac::ADR", BooleanValue(edAdrBitOn));
     Config::SetDefault("ns3::EndDeviceLorawanMac::FloraAdrBackoff", BooleanValue(p.floraAdrBackoff));
     Config::SetDefault("ns3::EndDeviceLorawanMac::CodingRate", UintegerValue(p.codingRate));
     Config::SetDefault("ns3::EndDeviceLorawanMac::AutoLowDataRateOptimization",

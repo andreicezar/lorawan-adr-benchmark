@@ -54,6 +54,7 @@ run_case() {
       --initialTP=${INITIAL_TP} \
       --fadingModel=${FADING_MODEL} \
       --enableAdr=false \
+      --edAdrBit=false \
       --fec=true \
       --fecWindow=${FEC_WINDOW} \
       --fecRedundancy=${FEC_REDUNDANCY} \
